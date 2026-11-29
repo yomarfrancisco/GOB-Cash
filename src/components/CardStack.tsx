@@ -35,6 +35,7 @@ import {
   vaultHasSupply,
 } from '@/store/vault'
 import { noteInUseShare } from '@/lib/vault/deliveryNote'
+import { useDeskChromeStore, type DeskChromeMode } from '@/store/deskChrome'
 
 // Temporary FX rate (will be wired to real API later)
 const FX_USD_ZAR_DEFAULT = 18.1
@@ -128,20 +129,26 @@ function homeCardsForAdmin(_isAdmin: boolean): CardData[] {
   })
 }
 
-/** While Earn is unfunded it stays pinned at the back — MZN/ZAR keep flipping alone. */
+/**
+ * Desk (lamp): MZN/ZAR flip; Earn stays pinned at the back.
+ * Earn (Phantom): Earn stays front; corridor cards are not reachable.
+ */
 function cycleStackOrder(
   prevOrder: number[],
   cardsData: CardData[],
-  earnUnlocked: boolean
+  deskMode: DeskChromeMode
 ): number[] {
   if (prevOrder.length <= 1) return prevOrder
   const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
-  if (earnUnlocked || earnIdx < 0) {
+  if (deskMode === 'earn') {
+    return pinEarnAtFront(prevOrder, cardsData)
+  }
+  if (earnIdx < 0) {
     return [...prevOrder.slice(1), prevOrder[0]]
   }
   const rotatable = prevOrder.filter((i) => i !== earnIdx)
   if (rotatable.length <= 1) {
-    return earnIdx >= 0 ? [...rotatable, earnIdx] : rotatable
+    return [...rotatable, earnIdx]
   }
   const nextRotatable = [...rotatable.slice(1), rotatable[0]]
   return [...nextRotatable, earnIdx]
@@ -152,6 +159,13 @@ function pinEarnAtBack(order: number[], cardsData: CardData[]): number[] {
   if (earnIdx < 0) return order
   const rest = order.filter((i) => i !== earnIdx)
   return [...rest, earnIdx]
+}
+
+function pinEarnAtFront(order: number[], cardsData: CardData[]): number[] {
+  const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
+  if (earnIdx < 0) return order
+  const rest = order.filter((i) => i !== earnIdx)
+  return [earnIdx, ...rest]
 }
 
 // Card labels mapping
@@ -227,13 +241,14 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   const [order, setOrder] = useState<number[]>(initialOrder)
   const { wallets, demoMode } = useWalletStore()
   const vaultPosition = useVaultStore((s) => s.position)
-  const earnUnlocked = vaultHasSupply(vaultPosition)
+  const deskMode = useDeskChromeStore((s) => s.mode)
+  const deskModeRef = useRef(deskMode)
+  deskModeRef.current = deskMode
+  const earnFunded = vaultHasSupply(vaultPosition)
   // Home Earn pill always shows "N% in 24h"; bar = share in use once funded.
-  const earnBarPercent = earnUnlocked
+  const earnBarPercent = earnFunded
     ? Math.round(noteInUseShare(vaultPosition) * 100)
     : 0
-  const earnUnlockedRef = useRef(earnUnlocked)
-  earnUnlockedRef.current = earnUnlocked
   const isBalanceReady = useAppModeStore((s) => s.isBalanceReady())
   const walletMzn = Number(wallets?.cashMZN?.fiatBalance || 0)
   const walletZar = Number(wallets?.cashZAR?.fiatBalance || 0)
@@ -350,23 +365,27 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       const middle = cardsData
         .map((_, i) => i)
         .filter((i) => i !== dominantIdx && i !== earnIdx)
-      // Earn stays at the back — USDC supply behind MZN → ZAR.
-      return earnIdx >= 0
-        ? [dominantIdx, ...middle, earnIdx]
-        : [dominantIdx, ...middle]
+      // Lamp desk: Earn behind corridor. Phantom: Earn in front.
+      if (earnIdx < 0) return [dominantIdx, ...middle]
+      if (deskModeRef.current === 'earn') {
+        return [earnIdx, dominantIdx, ...middle]
+      }
+      return [dominantIdx, ...middle, earnIdx]
     })
   }, [isAuthed, isBalanceReady, demoMode, liveMzn, walletMzn, walletZar, walletTransitZar, cardsData])
 
-  // Unfunded Earn must never sit on top / mid-stack from a prior flip.
+  // FAB chrome mode owns which card family is reachable.
   useEffect(() => {
-    if (earnUnlocked) return
     setOrder((prev) => {
-      const next = pinEarnAtBack(prev, cardsData)
+      const next =
+        deskMode === 'earn'
+          ? pinEarnAtFront(prev, cardsData)
+          : pinEarnAtBack(prev, cardsData)
       if (next.every((v, i) => v === prev[i])) return prev
       orderRef.current = next
       return next
     })
-  }, [earnUnlocked, cardsData])
+  }, [deskMode, cardsData])
 
   const [flashDirection, setFlashDirection] = useState<Record<CardType, 'up' | 'down' | null>>({
     savings: null,
@@ -505,8 +524,10 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   // Flip to a specific card type
   const flipToCard = useCallback(
     async (targetCardType: CardType, _direction: 'forward' | 'back' = 'forward'): Promise<void> => {
-      // Earn is not reachable until vault has supply — conversion stories stay on MZN/ZAR.
-      if (targetCardType === 'earn' && !earnUnlockedRef.current) return
+      const mode = deskModeRef.current
+      // Lamp desk never surfaces Earn; Phantom mode stays on Earn only.
+      if (mode === 'desk' && targetCardType === 'earn') return
+      if (mode === 'earn' && targetCardType !== 'earn') return
 
       const targetIndex = getCardIndex(targetCardType)
       if (targetIndex === -1) return
@@ -521,10 +542,15 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       const targetPosition = liveOrder.indexOf(targetIndex)
       if (targetPosition <= 0) return
 
-      // When Earn is locked, count cycles only among rotatable cards (Earn stays last).
       const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
-      const earnLocked = !earnUnlockedRef.current && earnIdx >= 0
-      const rotatable = earnLocked ? liveOrder.filter((i) => i !== earnIdx) : liveOrder
+      const rotatable =
+        mode === 'earn'
+          ? earnIdx >= 0
+            ? [earnIdx]
+            : liveOrder
+          : earnIdx >= 0
+            ? liveOrder.filter((i) => i !== earnIdx)
+            : liveOrder
       const targetInRotatable = rotatable.indexOf(targetIndex)
       if (targetInRotatable < 0) return
       const cyclesNeeded = targetInRotatable
@@ -562,7 +588,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
 
           setTimeout(() => {
             setOrder((prevOrder) => {
-              const next = cycleStackOrder(prevOrder, cardsData, earnUnlockedRef.current)
+              const next = cycleStackOrder(prevOrder, cardsData, deskModeRef.current)
               orderRef.current = next
               return next
             })
@@ -587,13 +613,15 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
 
   const cycle = () => {
     if (isAnimating) return
+    // Phantom mode: Earn stays front — no corridor flip.
+    if (deskModeRef.current === 'earn') return
 
     setIsAnimating(true)
     setPhase('animating')
 
     setTimeout(() => {
       setOrder((prevOrder) => {
-        const next = cycleStackOrder(prevOrder, cardsData, earnUnlockedRef.current)
+        const next = cycleStackOrder(prevOrder, cardsData, deskModeRef.current)
         orderRef.current = next
         return next
       })
