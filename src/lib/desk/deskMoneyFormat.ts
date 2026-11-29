@@ -105,25 +105,25 @@ export function formatEarnCardMajorUsd(amount: number): { major: string; cents?:
 }
 
 /**
- * Earn-card minor only: MZN equivalent of $ earn.
- * Independent of the $ major floor — dust $ can still show positive MZN cents.
- * < 0.01 MZN → "≈ 0 MZN earned"; ≤ 10 → 2dp; > 10 → whole units.
+ * Earn-card minor: PAGA equivalent of $ earn (same ≈ amount CURRENCY shape as other cards).
+ * Independent of the $ major floor — dust $ can still show positive PAGA cents.
+ * < 0.01 → "≈ 0 PAGA"; ≤ 10 → 2dp; > 10 → whole units.
  */
 export function formatDeskEarnMznMinor(amountMzn: number): string {
   const n = Math.max(0, Number(amountMzn) || 0)
   if (n < 0.01) {
-    return '≈ 0 MZN earned'
+    return '≈ 0 PAGA'
   }
   if (n > 10) {
-    return `≈ ${Math.round(n).toLocaleString('en-US')} MZN earned`
+    return `≈ ${Math.round(n).toLocaleString('en-US')} PAGA`
   }
   return `≈ ${n.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })} MZN earned`
+  })} PAGA`
 }
 
-/** @deprecated Use formatDeskEarnMznMinor — Earn minor is MZN, not USD. */
+/** @deprecated Use formatDeskEarnMznMinor — Earn minor is PAGA. */
 export function formatDeskUsdcSuppliedMinor(amount: number): string {
   return formatDeskEarnMznMinor(amount)
 }

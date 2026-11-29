@@ -31,10 +31,14 @@ import { resolveEnRouteBook } from '@/lib/fx/enRouteBook'
 import { useActivityStore } from '@/store/activity'
 import { useVaultStore, vaultHasSupply } from '@/store/vault'
 import {
+  homeEarnExpectedMzn,
   homeEarnExpectedUsdRaw,
   homeEarnPill,
 } from '@/lib/vault/deliveryNote'
-import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
+import {
+  formatDeskEarnMznMinor,
+  formatEarnCardMajorUsd,
+} from '@/lib/desk/deskMoneyFormat'
 
 const FX_USD_ZAR_DEFAULT = 18.1
 
@@ -619,9 +623,11 @@ export default function CardStackCard({
       {showEarnAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
-            // Major = $ earned at the 24h note premium; minor = $PAGA label.
+            // Major = $ earned at the 24h note premium; minor = ≈ N PAGA.
             const earnUsd = homeEarnExpectedUsdRaw(vaultPosition)
+            const earnPaga = homeEarnExpectedMzn(vaultPosition, liveMzn, liveUsdPerZar)
             const { major, cents } = formatEarnCardMajorUsd(earnUsd)
+            const pagaMinor = formatDeskEarnMznMinor(earnPaga)
             return (
               <>
                 <div
@@ -646,10 +652,10 @@ export default function CardStackCard({
                 </div>
                 <div
                   className="card-amounts__usdt"
-                  aria-label="$PAGA"
+                  aria-label={pagaMinor}
                   suppressHydrationWarning
                 >
-                  <span>$PAGA</span>
+                  <span>{pagaMinor}</span>
                 </div>
               </>
             )
