@@ -52,9 +52,18 @@ const HEALTH_CONFIG: Record<CardType, { level: HealthLevel; percent: number }> =
   btc: { level: 'moderate', percent: 15 },
   yieldSurprise: { level: 'moderate', percent: 60 },
   earn: { level: 'good', percent: 100 },
+  vault: { level: 'good', percent: 100 },
 }
 
-export type CardType = 'zwd' | 'savings' | 'yield' | 'mzn' | 'btc' | 'yieldSurprise' | 'earn'
+export type CardType =
+  | 'zwd'
+  | 'savings'
+  | 'yield'
+  | 'mzn'
+  | 'btc'
+  | 'yieldSurprise'
+  | 'earn'
+  | 'vault'
 
 interface CardData {
   type: CardType
@@ -83,6 +92,13 @@ const allCardsData: CardData[] = [
     type: 'earn',
     image: '/assets/cards/card_rewardsA.jpg',
     alt: 'Earn Card',
+    width: 342,
+    height: 213,
+  },
+  {
+    type: 'vault',
+    image: '/assets/cards/card_vault_usdc.jpg',
+    alt: 'Vault Card',
     width: 342,
     height: 213,
   },
@@ -116,12 +132,25 @@ const allCardsData: CardData[] = [
   },
 ]
 
-// Home: MZN + ZAR + Earn. ROUTE (yieldSurprise) stays collapsed into ZAR.
+// Desk: MZN + ZAR + Rewards (Rewards pinned). Phantom: Rewards + Vault + ZAR (ZAR pinned).
 const ALWAYS_HIDDEN_CARD_TYPES: CardType[] = ['yield', 'btc', 'zwd', 'yieldSurprise']
 
-function homeCardsForAdmin(_isAdmin: boolean): CardData[] {
-  const visible = allCardsData.filter((card) => !ALWAYS_HIDDEN_CARD_TYPES.includes(card.type))
-  // Front → back: MZN, ZAR, Earn (USDC supply behind the corridor).
+function cardByType(type: CardType): CardData | undefined {
+  return allCardsData.find((c) => c.type === type)
+}
+
+function homeCardsForMode(deskMode: DeskChromeMode): CardData[] {
+  if (deskMode === 'earn') {
+    const earn = cardByType('earn')
+    const vault = cardByType('vault')
+    const zar = cardByType('savings')
+    return [earn, vault, zar].filter((c): c is CardData => Boolean(c))
+  }
+  const visible = allCardsData.filter(
+    (card) =>
+      !ALWAYS_HIDDEN_CARD_TYPES.includes(card.type) && card.type !== 'vault'
+  )
+  // Front → back: MZN, ZAR, Rewards.
   return [...visible].sort((a, b) => {
     const rank = (type: CardType) =>
       type === 'mzn' ? 0 : type === 'savings' ? 1 : type === 'earn' ? 2 : 3
@@ -129,9 +158,13 @@ function homeCardsForAdmin(_isAdmin: boolean): CardData[] {
   })
 }
 
+function indexOfType(cardsData: CardData[], type: CardType): number {
+  return cardsData.findIndex((c) => c.type === type)
+}
+
 /**
- * Desk (lamp): MZN/ZAR flip; Earn stays pinned at the back.
- * Earn (Phantom): Earn stays front; corridor cards are not reachable.
+ * Desk (lamp): MZN/ZAR flip; Rewards stays pinned at the back.
+ * Phantom: Rewards/Vault flip; ZAR stays pinned at the back.
  */
 function cycleStackOrder(
   prevOrder: number[],
@@ -139,40 +172,41 @@ function cycleStackOrder(
   deskMode: DeskChromeMode
 ): number[] {
   if (prevOrder.length <= 1) return prevOrder
-  const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
-  if (deskMode === 'earn') {
-    return pinEarnAtFront(prevOrder, cardsData)
-  }
-  if (earnIdx < 0) {
+  const pinnedType: CardType = deskMode === 'earn' ? 'savings' : 'earn'
+  const pinnedIdx = indexOfType(cardsData, pinnedType)
+  if (pinnedIdx < 0) {
     return [...prevOrder.slice(1), prevOrder[0]]
   }
-  const rotatable = prevOrder.filter((i) => i !== earnIdx)
+  const rotatable = prevOrder.filter((i) => i !== pinnedIdx)
   if (rotatable.length <= 1) {
-    return [...rotatable, earnIdx]
+    return [...rotatable, pinnedIdx]
   }
   const nextRotatable = [...rotatable.slice(1), rotatable[0]]
-  return [...nextRotatable, earnIdx]
+  return [...nextRotatable, pinnedIdx]
 }
 
-function pinEarnAtBack(order: number[], cardsData: CardData[]): number[] {
-  const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
+function pinModeStack(order: number[], cardsData: CardData[], deskMode: DeskChromeMode): number[] {
+  if (deskMode === 'earn') {
+    const earnIdx = indexOfType(cardsData, 'earn')
+    const vaultIdx = indexOfType(cardsData, 'vault')
+    const zarIdx = indexOfType(cardsData, 'savings')
+    const front = [earnIdx, vaultIdx].filter((i) => i >= 0)
+    const rest = order.filter((i) => !front.includes(i) && i !== zarIdx)
+    if (zarIdx >= 0) return [...front, ...rest, zarIdx]
+    return [...front, ...rest]
+  }
+  const earnIdx = indexOfType(cardsData, 'earn')
   if (earnIdx < 0) return order
   const rest = order.filter((i) => i !== earnIdx)
   return [...rest, earnIdx]
-}
-
-function pinEarnAtFront(order: number[], cardsData: CardData[]): number[] {
-  const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
-  if (earnIdx < 0) return order
-  const rest = order.filter((i) => i !== earnIdx)
-  return [earnIdx, ...rest]
 }
 
 // Card labels mapping
 const CARD_LABELS: Record<CardType, string> = {
   savings: 'CASH CARD', // ZAR fiat card
   mzn: 'CASH CARD', // MZN fiat card
-  earn: 'EARN', // Vault USDC supply
+  earn: 'EARN', // Rewards / PAGA
+  vault: 'VAULT', // USDC supply
   zwd: 'CASH CARD', // ZWD fiat card
   yield: 'INVESTMENT CARD', // ETH crypto card
   btc: 'INVESTMENT CARD', // BTC crypto card
@@ -190,7 +224,8 @@ const CARD_TO_ALLOC_KEY: Record<
   mzn: 'mznCents',
   btc: 'btcCents',
   yieldSurprise: 'earningsCents',
-  earn: 'earningsCents', // unused for Earn — vault store owns the balance
+  earn: 'earningsCents', // unused — vault store owns the balance
+  vault: 'earningsCents', // unused — vault store owns the balance
 }
 
 // Map card type to portfolio symbol
@@ -202,6 +237,7 @@ const CARD_TO_SYMBOL: Record<CardType, 'CASH' | 'ETH' | 'ZWD' | 'MZN' | 'BTC' | 
   btc: 'BTC',
   yieldSurprise: 'CASH',
   earn: 'USD',
+  vault: 'USD',
 }
 
 interface CardStackProps {
@@ -235,15 +271,15 @@ function sleep(ms: number) {
 
 const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack({ onTopCardChange, flipControllerRef: externalFlipControllerRef, aiCycleControllerRef, onCardClick, onCreditSurprise, onApyPillClick, fxRates }, ref) {
   const isAdmin = useIsAdminUser()
-  const cardsData = useMemo(() => homeCardsForAdmin(isAdmin), [isAdmin])
+  const deskMode = useDeskChromeStore((s) => s.mode)
+  const deskModeRef = useRef(deskMode)
+  deskModeRef.current = deskMode
+  const cardsData = useMemo(() => homeCardsForMode(deskMode), [deskMode, isAdmin])
   const VISIBLE_COUNT = Math.min(5, cardsData.length)
   const initialOrder = Array.from({ length: cardsData.length }, (_, i) => i)
   const [order, setOrder] = useState<number[]>(initialOrder)
   const { wallets, demoMode } = useWalletStore()
   const vaultPosition = useVaultStore((s) => s.position)
-  const deskMode = useDeskChromeStore((s) => s.mode)
-  const deskModeRef = useRef(deskMode)
-  deskModeRef.current = deskMode
   const earnFunded = vaultHasSupply(vaultPosition)
   // Home Earn pill shows rate %; bar = share in use once funded.
   const earnBarPercent = earnFunded
@@ -361,15 +397,18 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
     const dominantIdx = cardsData.findIndex((c) => c.type === dominant)
     if (dominantIdx < 0) return
     setOrder(() => {
-      const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
+      if (deskModeRef.current === 'earn') {
+        return pinModeStack(
+          Array.from({ length: cardsData.length }, (_, i) => i),
+          cardsData,
+          'earn'
+        )
+      }
+      const earnIdx = indexOfType(cardsData, 'earn')
       const middle = cardsData
         .map((_, i) => i)
         .filter((i) => i !== dominantIdx && i !== earnIdx)
-      // Lamp desk: Earn behind corridor. Phantom: Earn in front.
       if (earnIdx < 0) return [dominantIdx, ...middle]
-      if (deskModeRef.current === 'earn') {
-        return [earnIdx, dominantIdx, ...middle]
-      }
       return [dominantIdx, ...middle, earnIdx]
     })
   }, [isAuthed, isBalanceReady, demoMode, liveMzn, walletMzn, walletZar, walletTransitZar, cardsData])
@@ -377,10 +416,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   // FAB chrome mode owns which card family is reachable.
   useEffect(() => {
     setOrder((prev) => {
-      const next =
-        deskMode === 'earn'
-          ? pinEarnAtFront(prev, cardsData)
-          : pinEarnAtBack(prev, cardsData)
+      const next = pinModeStack(prev, cardsData, deskMode)
       if (next.every((v, i) => v === prev[i])) return prev
       orderRef.current = next
       return next
@@ -393,6 +429,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
     yield: null,
     mzn: null,
     earn: null,
+    vault: null,
     btc: null,
     yieldSurprise: null,
   })
@@ -407,6 +444,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
     btc: isAuthed ? 0 : ((alloc as any).btcCents ? (alloc as any).btcCents / 100 : 0),
     yieldSurprise: isAuthed ? 0 : alloc.earningsCents / 100,
     earn: 0,
+    vault: 0,
   })
   
   // Track if this is the first hydration for authenticated users (skip flash on first sync)
@@ -425,6 +463,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
         btc: 0,
         yieldSurprise: 0,
         earn: 0,
+        vault: 0,
       }
       isFirstHydrationRef.current = true
     } else {
@@ -437,6 +476,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
         btc: (alloc as any).btcCents ? (alloc as any).btcCents / 100 : 0,
         yieldSurprise: alloc.earningsCents / 100,
         earn: 0,
+        vault: 0,
       }
       isFirstHydrationRef.current = false
     }
@@ -451,7 +491,8 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       mzn: (alloc as any).mznCents ? (alloc as any).mznCents / 100 : 0,
       btc: (alloc as any).btcCents ? (alloc as any).btcCents / 100 : 0,
       yieldSurprise: alloc.earningsCents / 100,
-      earn: 0, // Vault amounts — no SlotCounter flash until ledger is live
+      earn: 0, // Rewards/vault amounts — no SlotCounter flash until ledger is live
+      vault: 0,
     }
 
     const newFlashDirection: Record<CardType, 'up' | 'down' | null> = {
@@ -462,6 +503,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       btc: null,
       yieldSurprise: null,
       earn: null,
+      vault: null,
     }
 
     // Skip flash animation on first hydration for authenticated users
@@ -525,9 +567,10 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   const flipToCard = useCallback(
     async (targetCardType: CardType, _direction: 'forward' | 'back' = 'forward'): Promise<void> => {
       const mode = deskModeRef.current
-      // Lamp desk never surfaces Earn; Phantom mode stays on Earn only.
-      if (mode === 'desk' && targetCardType === 'earn') return
-      if (mode === 'earn' && targetCardType !== 'earn') return
+      // Desk: Rewards inaccessible. Phantom: ZAR inaccessible.
+      if (mode === 'desk' && (targetCardType === 'earn' || targetCardType === 'vault')) return
+      if (mode === 'earn' && targetCardType === 'savings') return
+      if (mode === 'earn' && targetCardType === 'mzn') return
 
       const targetIndex = getCardIndex(targetCardType)
       if (targetIndex === -1) return
@@ -542,15 +585,10 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       const targetPosition = liveOrder.indexOf(targetIndex)
       if (targetPosition <= 0) return
 
-      const earnIdx = cardsData.findIndex((c) => c.type === 'earn')
+      const pinnedType: CardType = mode === 'earn' ? 'savings' : 'earn'
+      const pinnedIdx = indexOfType(cardsData, pinnedType)
       const rotatable =
-        mode === 'earn'
-          ? earnIdx >= 0
-            ? [earnIdx]
-            : liveOrder
-          : earnIdx >= 0
-            ? liveOrder.filter((i) => i !== earnIdx)
-            : liveOrder
+        pinnedIdx >= 0 ? liveOrder.filter((i) => i !== pinnedIdx) : liveOrder
       const targetInRotatable = rotatable.indexOf(targetIndex)
       if (targetInRotatable < 0) return
       const cyclesNeeded = targetInRotatable
@@ -613,8 +651,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
 
   const cycle = () => {
     if (isAnimating) return
-    // Phantom mode: Earn stays front — no corridor flip.
-    if (deskModeRef.current === 'earn') return
+    // Desk cycles MZN/ZAR; Phantom cycles Rewards/Vault (pinned card stays back).
 
     setIsAnimating(true)
     setPhase('animating')
@@ -1091,13 +1128,13 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
                 ? mznCyclePercent
                 : card.type === 'savings'
                   ? zarLiquidBarPercent
-                  : card.type === 'earn'
+                  : card.type === 'earn' || card.type === 'vault'
                     ? isTop
                       ? earnBarPercent
                       : null
                     : null
             }
-            // Earn rate pill sticks out at every stack depth.
+            // Rate pills stick out at every stack depth.
             showRatePill
             displayMajorOffset={
               // Shared drip projection (deterministic) + brief story holds.

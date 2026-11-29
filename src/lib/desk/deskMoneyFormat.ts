@@ -128,6 +128,24 @@ export function formatDeskUsdcSuppliedMinor(amount: number): string {
   return formatDeskEarnMznMinor(amount)
 }
 
+/**
+ * Vault-card minor: funded USDT (same ≈ amount CURRENCY shape as other cards).
+ * Mirrors Earn minor flooring: < 0.01 → 0; ≤ 10 → 2dp; > 10 → whole units.
+ */
+export function formatDeskVaultUsdtMinor(amountUsdt: number): string {
+  const n = Math.max(0, Number(amountUsdt) || 0)
+  if (n < 0.01) {
+    return '≈ 0 USDT'
+  }
+  if (n > 10) {
+    return `≈ ${Math.round(n).toLocaleString('en-US')} USDT`
+  }
+  return `≈ ${n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} USDT`
+}
+
 /** Minor equivalence line on mock cards (comma grouping). */
 export function formatDeskMinorUsd(amount: number): string {
   return `${formatEquivalenceAmount(Math.abs(Number(amount) || 0))} USD`

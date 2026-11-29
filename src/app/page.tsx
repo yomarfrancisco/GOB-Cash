@@ -265,6 +265,7 @@ function HomeContent() {
           btc: 'savings',
           yieldSurprise: 'savings',
           earn: 'savings',
+          vault: 'savings',
         }
         setTransferFromWalletId(cardTypeToWalletId[topCardType])
         setTimeout(() => setOpenInternalTransfer(true), 220)

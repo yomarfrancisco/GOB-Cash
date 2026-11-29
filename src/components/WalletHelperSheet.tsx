@@ -33,6 +33,7 @@ const walletTitleMap: Record<WalletKey, string> = {
   btc: 'BTC wallet',
   yieldSurprise: 'En route wallet',
   earn: 'Earn vault',
+  vault: 'USDC vault',
 }
 
 const cardImages: Record<WalletKey, string> = {
@@ -43,6 +44,7 @@ const cardImages: Record<WalletKey, string> = {
   btc: '/assets/cards/card-BTC.jpg',
   yieldSurprise: '/assets/cards/card_PAGA_SA2.jpg',
   earn: '/assets/cards/card_rewardsA.jpg',
+  vault: '/assets/cards/card_vault_usdc.jpg',
 }
 
 // Helper tile structure
@@ -220,6 +222,29 @@ const HELPER_COPY: Record<WalletKey, HelperCopy> = {
       },
     ],
   },
+  vault: {
+    description: 'USDC supplied into the delivery vault. Pegged 1:1 to the dollar.',
+    apyHeading: 'USDC / USD',
+    apySubtext: 'Stablecoin float behind corridor deliveries',
+    tiles: [
+      { title: 'APY_CARD' },
+      {
+        title: 'Supply',
+        line1: 'Funded USDC',
+        line2: 'Shows what you have put into the vault',
+      },
+      {
+        title: 'Withdraw',
+        line1: 'Uncommitted float',
+        line2: 'Anything not funding a delivery can leave any time',
+      },
+      {
+        title: 'Peg',
+        line1: '1.00 USDC/$',
+        line2: 'Vault units track the dollar',
+      },
+    ],
+  },
 }
 
 // Get APY from card definitions (single source of truth)
@@ -230,7 +255,7 @@ const getApyForWallet = (walletKey: WalletKey): number => {
     const zarCard = getCardDefinition('savings')
     return zarCard.annualYieldBps ? zarCard.annualYieldBps / 100 : 9.38
   }
-  if (walletKey === 'earn') {
+  if (walletKey === 'earn' || walletKey === 'vault') {
     return 8.4
   }
 

@@ -11,6 +11,7 @@ import {
   zarToUsd,
   costMznPerZar,
   sellMznPerZar,
+  sellMznPerUsd,
 } from '@/lib/mznZar'
 import { useWalletAlloc } from '@/state/walletAlloc'
 import { useWalletStore } from '@/store/wallets'
@@ -33,16 +34,24 @@ import { useVaultStore, vaultHasSupply } from '@/store/vault'
 import {
   homeEarnExpectedMzn,
   homeEarnExpectedUsdRaw,
-  homeEarnPill,
 } from '@/lib/vault/deliveryNote'
 import {
   formatDeskEarnMznMinor,
+  formatDeskVaultUsdtMinor,
   formatEarnCardMajorUsd,
 } from '@/lib/desk/deskMoneyFormat'
 
 const FX_USD_ZAR_DEFAULT = 18.1
 
-type CardType = 'zwd' | 'savings' | 'yield' | 'mzn' | 'btc' | 'yieldSurprise' | 'earn'
+type CardType =
+  | 'zwd'
+  | 'savings'
+  | 'yield'
+  | 'mzn'
+  | 'btc'
+  | 'yieldSurprise'
+  | 'earn'
+  | 'vault'
 
 type HealthLevel = 'good' | 'moderate' | 'caution' | 'fragile'
 
@@ -54,6 +63,7 @@ const HEALTH_CONFIG: Record<CardType, { level: HealthLevel; percent: number }> =
   btc: { level: 'moderate', percent: 15 },
   yieldSurprise: { level: 'moderate', percent: 60 },
   earn: { level: 'good', percent: 100 },
+  vault: { level: 'good', percent: 100 },
 }
 
 // Derive health level from percent value
@@ -83,6 +93,7 @@ const CARD_TO_ALLOC_KEY: Record<
   btc: 'btcCents',
   yieldSurprise: 'earningsCents',
   earn: 'earningsCents',
+  vault: 'earningsCents',
 }
 
 const CARD_TO_SYMBOL: Record<CardType, 'CASH' | 'ETH' | 'ZWD' | 'MZN' | 'BTC' | 'USD'> = {
@@ -93,6 +104,7 @@ const CARD_TO_SYMBOL: Record<CardType, 'CASH' | 'ETH' | 'ZWD' | 'MZN' | 'BTC' | 
   btc: 'BTC',
   yieldSurprise: 'CASH',
   earn: 'USD',
+  vault: 'USD',
 }
 
 // Coin mapping for crypto cards
@@ -104,6 +116,7 @@ const COIN_BY_CARD: Record<CardType, { src: string; id: string; label: string } 
   btc: { src: '/assets/Bitcoin-Logo.png', id: 'coin-btc', label: 'BTC' },
   yieldSurprise: null,
   earn: null,
+  vault: null,
 }
 
 type CardStackCardProps = {
@@ -465,17 +478,23 @@ export default function CardStackCard({
     btc: null, // Crypto card, keep APY
     yieldSurprise: null, // Rewards pill, skip exchange rate
     earn: null,
+    vault: null,
   }
 
   const vaultPosition = useVaultStore((s) => s.position)
   const isEarnCard = card.type === 'earn'
+  const isVaultCard = card.type === 'vault'
   // Earn only reaches the front after vault funding — then show the amount stack.
   const showEarnAmounts = isEarnCard && isTop && vaultHasSupply(vaultPosition)
+  const showVaultAmounts = isVaultCard && isTop
+  const mtPerUsd = sellMznPerUsd(liveMzn, liveUsdPerZar)
 
   // Get card definition for annual yield (fallback)
-  // Map yieldSurprise to yield for card definition (yieldSurprise reuses yield card config)
+  // Map yieldSurprise/earn/vault to yield for card definition
   const cardDef = getCardDefinition(
-    card.type === 'yieldSurprise' || card.type === 'earn' ? 'yield' : card.type
+    card.type === 'yieldSurprise' || card.type === 'earn' || card.type === 'vault'
+      ? 'yield'
+      : card.type
   )
   const annualYield = (cardDef.annualYieldBps ?? 938) / 100 // default 9.38% if undefined
   const formattedAnnualYield = annualYield.toFixed(2) // "9.38"
@@ -483,8 +502,18 @@ export default function CardStackCard({
   // Determine what to display in the pill
   const getPillContent = (): { strong: string; label: string } => {
     if (card.type === 'earn') {
-      // Part 19: rate % only — locked if funded, else live note rate. Never APY.
-      return homeEarnPill(vaultPosition)
+      // PAG/$ mirrors the SELL Mt/$ corridor rate.
+      return {
+        strong: `${mtPerUsd.toFixed(2)}PAG/$`,
+        label: '',
+      }
+    }
+
+    if (card.type === 'vault') {
+      return {
+        strong: '1.00USDC/$',
+        label: '',
+      }
     }
 
     if (card.type === 'yieldSurprise') {
@@ -663,8 +692,50 @@ export default function CardStackCard({
         </div>
       ) : null}
 
+      {/* Vault: funded USDC supply — $ major, ≈ N USDT minor. */}
+      {showVaultAmounts ? (
+        <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
+          {(() => {
+            const supplied = Math.max(0, Number(vaultPosition.suppliedUsdc) || 0)
+            const { major, cents } = formatEarnCardMajorUsd(supplied)
+            const usdtMinor = formatDeskVaultUsdtMinor(supplied)
+            return (
+              <>
+                <div
+                  className="card-amounts__zar amount-headline amount-topline"
+                  aria-label={`${supplied} US dollars funded`}
+                  suppressHydrationWarning
+                >
+                  <span className="amt-int card-amounts__whole" suppressHydrationWarning>
+                    ${' '}
+                    {major}
+                  </span>
+                  {cents != null ? (
+                    <>
+                      <span className="amt-dot card-amounts__dot" suppressHydrationWarning>
+                        .
+                      </span>
+                      <span className="amt-cents card-amounts__cents" suppressHydrationWarning>
+                        {cents}
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+                <div
+                  className="card-amounts__usdt"
+                  aria-label={usdtMinor}
+                  suppressHydrationWarning
+                >
+                  <span>{usdtMinor}</span>
+                </div>
+              </>
+            )
+          })()}
+        </div>
+      ) : null}
+
       {/* Amount display with SlotCounter (shifted down) - only show for top card */}
-      {depth === 0 && !isEarnCard && (
+      {depth === 0 && !isEarnCard && !isVaultCard && (
         <div className={`card-amounts card-amounts--${card.type} card-amounts--shifted`} suppressHydrationWarning>
           {showPlaceholder ? (
             // Placeholder/skeleton while auth state is loading
