@@ -82,6 +82,7 @@ function mapPosition(data: Record<string, unknown> | undefined): VaultPosition {
       data?.linkedSolanaWallet == null ? null : String(data.linkedSolanaWallet),
     lastSupply: asLastSupply(data?.lastSupply),
     pendingSupply: asPending(data?.pendingSupply),
+    pagAccrued: data?.pagAccrued == null ? 0 : Math.max(0, Number(data.pagAccrued) || 0),
   }
 }
 

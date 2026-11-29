@@ -25,12 +25,7 @@ import {
 } from '@/lib/desk/openDeskKeypad'
 import { startSupplyUsdcWithPhantom } from '@/lib/vault/supplyUsdcClient'
 import { useDeskChromeStore } from '@/store/deskChrome'
-import { useVaultStore } from '@/store/vault'
-import {
-  EarnVaultVisual,
-  earnVaultSentence,
-  earnVaultTitle,
-} from '@/components/notifications/EarnVaultVisual'
+import { EarnVaultVisual } from '@/components/notifications/EarnVaultVisual'
 import { useRoutingPlaybackStore } from '@/store/routingPlayback'
 import { useAuthStore } from '@/store/auth'
 import { formatRelativeShort } from '@/lib/formatRelativeTime'
@@ -1945,15 +1940,6 @@ export function NotificationsList({
 
   const deskChromeMode = useDeskChromeStore((s) => s.mode)
   const setDeskChromeMode = useDeskChromeStore((s) => s.setMode)
-  const vaultPosition = useVaultStore((s) => s.position)
-  const earnTitle = earnVaultTitle(vaultPosition)
-  const earnSentence = earnVaultSentence(vaultPosition)
-  // Vault / Earn feed speaker — same square casing as desk agents, bear face.
-  const rewardsManager = {
-    name: 'Rewards Manager',
-    avatar: '/assets/bear_square.jpg',
-  } as const
-
   const sectionProps = {
     latestAwaitingId,
     latestActivityId,
@@ -1982,41 +1968,9 @@ export function NotificationsList({
         <div className={`${styles.activityContainer} ${styles.deskFeed}`} ref={listRootRef}>
           {deskChromeMode === 'earn' ? (
             <div className={styles.activityList}>
-              <article className={styles.activityItem} data-desk-speaker="rewards">
-                <div className={styles.activityAvatar}>
-                  <Image
-                    src={rewardsManager.avatar}
-                    alt=""
-                    width={44}
-                    height={44}
-                    className={styles.avatarImg}
-                    style={{
-                      // Face-forward crop — canvas avatar reads tighter than full bust.
-                      objectFit: 'cover',
-                      objectPosition: '50% 22%',
-                      transform: 'scale(1.55)',
-                      transformOrigin: '50% 28%',
-                    }}
-                    unoptimized
-                  />
-                </div>
-                <div className={styles.activityContent}>
-                  <div className={styles.msgHeaderText}>
-                    <div className={styles.activitySpeaker}>{rewardsManager.name}</div>
-                    <div className={styles.activityHeader}>
-                      <div className={styles.activityTitle}>{earnTitle}</div>
-                      <div className={styles.activityTime}>now</div>
-                    </div>
-                  </div>
-                  <p className={styles.activityBody}>{earnSentence}</p>
-                  <EarnVaultVisual
-                    onSupply={() => startSupplyUsdcWithPhantom()}
-                    onWithdraw={() => {
-                      /* Vault withdraw — ledger not wired yet */
-                    }}
-                  />
-                </div>
-              </article>
+              <EarnVaultVisual
+                onSupply={() => startSupplyUsdcWithPhantom()}
+              />
             </div>
           ) : (
             <>

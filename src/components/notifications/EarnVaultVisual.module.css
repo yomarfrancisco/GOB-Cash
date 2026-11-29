@@ -1,0 +1,424 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 8px 0 4px;
+  max-width: 600px;
+  font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
+  color: var(--desk-ink, #18181b);
+}
+
+.vaultShell {
+  position: relative;
+  padding-bottom: 22px;
+}
+
+.vaultCard {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  background:
+    linear-gradient(90deg, rgba(20, 18, 16, 0.4) 0%, rgba(20, 18, 16, 0) 70%),
+    linear-gradient(180deg, rgba(20, 18, 16, 0.05), rgba(20, 18, 16, 0.4)),
+    linear-gradient(rgba(60, 48, 36, 0.35), rgba(60, 48, 36, 0.35)),
+    url('/assets/texture.png'),
+    url('/assets/benjamin_grey.png');
+  background-size: cover, cover, cover, cover, cover;
+  background-position: center, center, center, center, center 22%;
+  background-repeat: no-repeat;
+  background-blend-mode: normal, normal, multiply, multiply, normal;
+  color: #fff;
+}
+
+.vaultInner {
+  position: relative;
+  z-index: 1;
+  padding: 26px 22px 20px;
+}
+
+.vaultWordmark {
+  position: absolute;
+  top: -14px;
+  left: 18px;
+  font-size: 64px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  color: rgba(235, 232, 226, 0.22);
+  letter-spacing: -0.03em;
+  pointer-events: none;
+  user-select: none;
+}
+
+.amount {
+  position: relative;
+  margin: 50px 0 0;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.subLine {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.actionRow {
+  margin-top: 18px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cardPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 7px 14px 7px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.38);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cardPill:disabled {
+  opacity: 0.35;
+}
+
+.iconBubble {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #fff;
+  color: #18181b;
+}
+
+.expandTab {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  width: 64px;
+  height: 36px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: #e4e0fb;
+  color: #18181b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+}
+
+.expanded {
+  margin-top: 14px;
+  padding: 14px 2px 0;
+}
+
+.divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.22);
+  margin-bottom: 14px;
+}
+
+.tileRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  position: relative;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #18181b;
+  padding: 16px 14px 14px;
+  min-height: 106px;
+}
+
+.tile::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  border-radius: 16px 16px 0 0;
+  background: var(--tile-accent, #ab9ff2);
+}
+
+.tileValue {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tileLabel {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5e5e66;
+}
+
+.tileMeta {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #3a3a40;
+}
+
+.expandCopy {
+  margin: 12px 2px 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.rewardsCard,
+.starterCard {
+  border: 1px solid #e2ded3;
+  border-radius: 22px;
+  background: #fff;
+  padding: 16px;
+}
+
+.rewardsTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rewardsAvatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex: 0 0 44px;
+  background: #f3f0e8;
+}
+
+.rewardsAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 54% 24%;
+  transform: scale(1.65);
+  transform-origin: 54% 26%;
+}
+
+.rewardsMeta {
+  min-width: 0;
+  flex: 1;
+}
+
+.rewardsLabel {
+  font-size: 13px;
+  font-weight: 700;
+  color: #5e5e66;
+}
+
+.rewardsValue {
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.claimButton {
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #18181b;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.claimDisabled {
+  opacity: 0.35;
+}
+
+.rewardsRow {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rewardsUsd {
+  font-size: 15px;
+  font-weight: 600;
+  color: #3a3a40;
+  font-variant-numeric: tabular-nums;
+}
+
+.ratePill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f3f0e8;
+  color: #18181b;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rewardsFooter {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #5e5e66;
+}
+
+.starterHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.starterTitle {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.progressPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #e4e0fb;
+  color: #18181b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.progressTrack {
+  margin-top: 12px;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #ece8dd;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: #ab9ff2;
+}
+
+.checklist {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.checkCopy {
+  min-width: 0;
+  flex: 1;
+}
+
+.checkTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.checkTitleDone {
+  text-decoration: line-through;
+  color: #8e8e93;
+}
+
+.checkBody {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #5e5e66;
+}
+
+.checkBodyMuted {
+  color: #a1a1aa;
+}
+
+.statusDot {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 999px;
+  border: 1.5px solid #d6d1c5;
+  background: #fff;
+}
+
+.statusDotDone {
+  border-color: #9bdbc1;
+  background: #9bdbc1;
+  position: relative;
+}
+
+.statusDotDone::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 9px;
+  border: solid #18181b;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.startButton {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #18181b;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.startButtonDisabled {
+  opacity: 0.35;
+}
+
+@media (max-width: 420px) {
+  .tileRow {
+    grid-template-columns: 1fr;
+  }
+
+  .amount {
+    font-size: 40px;
+  }
+}

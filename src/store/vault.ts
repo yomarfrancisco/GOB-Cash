@@ -58,6 +58,8 @@ export type VaultPosition = {
   linkedSolanaWallet: string | null
   lastSupply: VaultLastSupply | null
   pendingSupply: VaultPendingSupply | null
+  /** Optional off-chain PAG accrual until minting goes live. */
+  pagAccrued?: number | null
 }
 
 const EMPTY: VaultPosition = {
@@ -83,6 +85,7 @@ const EMPTY: VaultPosition = {
   linkedSolanaWallet: null,
   lastSupply: null,
   pendingSupply: null,
+  pagAccrued: 0,
 }
 
 /** Part 19 funded mock — placeholders from the canvas. */
@@ -114,6 +117,7 @@ const DEMO_FUNDED: VaultPosition = {
     atMs: Date.now(),
   },
   pendingSupply: null,
+  pagAccrued: 1240,
 }
 
 type VaultState = {
