@@ -266,53 +266,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.claimButton {
-  height: 38px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: #18181b;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.claimDisabled {
-  background: #d8d5ce;
-  color: #fff;
-}
-
-.rewardsRow {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.rewardsUsd {
-  font-size: 15px;
-  font-weight: 500;
-  color: #5e5e66;
-  font-variant-numeric: tabular-nums;
-}
-
-.ratePill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: #f3f0e8;
-  color: #3a3a40;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 .rewardsFooter {
-  margin-top: 12px;
+  margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid #ece8dd;
   font-size: 14px;
