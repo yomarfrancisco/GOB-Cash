@@ -18,17 +18,18 @@
   font-weight: 700;
 }
 
-/* Full-bleed inside the beige watch shell (art to casing edges). */
+/* Same footprint as .miniCard (86/54), clipped inside the beige watch shell. */
 .transferPanel {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: calc(100% + 28px);
-  margin: 0 -14px -14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   aspect-ratio: 86 / 54;
   padding: 16px;
-  border-radius: 0 0 16px 16px;
+  border-radius: 14px;
   background-color: #5a2f4a;
   background-image: url('/assets/cards/card_desk_mzn.jpg');
   background-size: cover;
@@ -150,6 +151,10 @@
   padding: 14px;
   border-radius: 16px;
   background: #f3f0e8;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .watchTitle {
@@ -168,6 +173,8 @@
   flex-direction: column;
   justify-content: center;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   aspect-ratio: 86 / 54;
   padding: 16px 16px 52px;
   border-radius: 14px;
