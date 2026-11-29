@@ -81,7 +81,7 @@ const allCardsData: CardData[] = [
   },
   {
     type: 'earn',
-    image: '/assets/cards/card-ROUTE_23102026.jpg',
+    image: '/assets/cards/card_rewardsA.jpg',
     alt: 'Earn Card',
     width: 342,
     height: 213,
