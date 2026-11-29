@@ -1964,7 +1964,11 @@ export function NotificationsList({
 
   return (
     <>
-      <div className={listStyles.conversationList} data-desk-feed>
+      <div
+        className={listStyles.conversationList}
+        data-desk-feed
+        data-earn-panel={deskChromeMode === 'earn' ? 'true' : undefined}
+      >
         <div className={`${styles.activityContainer} ${styles.deskFeed}`} ref={listRootRef}>
           {deskChromeMode === 'earn' ? (
             <div className={styles.activityList}>

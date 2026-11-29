@@ -507,6 +507,11 @@
   pointer-events: auto;
 }
 
+.activityContent .conversationList[data-earn-panel='true'] {
+  zoom: 1;
+  padding: 92px 20px 28px;
+}
+
 .activityContent .conversationList {
   position: absolute;
   top: 0;

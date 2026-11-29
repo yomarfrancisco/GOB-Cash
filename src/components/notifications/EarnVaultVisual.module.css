@@ -1,8 +1,8 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  margin: 8px 0 4px;
+  gap: 22px;
+  margin: 0 0 24px;
   max-width: 600px;
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
   color: var(--desk-ink, #18181b);
@@ -10,7 +10,7 @@
 
 .vaultShell {
   position: relative;
-  padding-bottom: 22px;
+  padding-bottom: 18px;
 }
 
 .vaultCard {
@@ -18,46 +18,66 @@
   overflow: hidden;
   border-radius: 26px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  color: #fff;
+}
+
+.vaultBackdrop {
+  position: absolute;
+  inset: 0;
+  background-image: url('/assets/benjamin_grey.png');
+  background-size: cover;
+  background-position: center 22%;
+}
+
+.vaultBackdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/assets/texture.png');
+  background-size: cover;
+  background-position: center;
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+}
+
+.vaultBackdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   background:
     linear-gradient(90deg, rgba(20, 18, 16, 0.4) 0%, rgba(20, 18, 16, 0) 70%),
     linear-gradient(180deg, rgba(20, 18, 16, 0.05), rgba(20, 18, 16, 0.4)),
-    linear-gradient(rgba(60, 48, 36, 0.35), rgba(60, 48, 36, 0.35)),
-    url('/assets/texture.png'),
-    url('/assets/benjamin_grey.png');
-  background-size: cover, cover, cover, cover, cover;
-  background-position: center, center, center, center, center 22%;
-  background-repeat: no-repeat;
-  background-blend-mode: normal, normal, multiply, multiply, normal;
-  color: #fff;
+    rgba(60, 48, 36, 0.35);
+  mix-blend-mode: multiply;
 }
 
 .vaultInner {
   position: relative;
   z-index: 1;
-  padding: 26px 22px 20px;
+  padding: 22px 20px 18px;
 }
 
 .vaultWordmark {
   position: absolute;
-  top: -14px;
-  left: 18px;
+  top: -18px;
+  left: 10px;
   font-size: 64px;
   font-weight: 800;
   font-style: italic;
   line-height: 1;
   color: rgba(235, 232, 226, 0.22);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
   pointer-events: none;
   user-select: none;
 }
 
 .amount {
   position: relative;
-  margin: 50px 0 0;
+  margin: 52px 0 0;
   font-size: 46px;
   font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -70,36 +90,39 @@
 }
 
 .actionRow {
-  margin-top: 18px;
-  display: flex;
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  flex-wrap: wrap;
 }
 
 .cardPill {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
-  min-height: 42px;
-  padding: 7px 14px 7px 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px 8px 8px;
   border: 0;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.38);
   color: #fff;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .cardPill:disabled {
   opacity: 0.35;
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .iconBubble {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -112,6 +135,7 @@
   position: absolute;
   left: 50%;
   bottom: 0;
+  z-index: 2;
   transform: translate(-50%, 50%);
   width: 64px;
   height: 36px;
@@ -122,18 +146,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
 }
 
 .expanded {
-  margin-top: 14px;
-  padding: 14px 2px 0;
+  margin-top: 18px;
 }
 
 .divider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.22);
-  margin-bottom: 14px;
+  background: rgba(255, 255, 255, 0.28);
+  margin: 0 2px 14px;
 }
 
 .tileRow {
@@ -144,22 +167,22 @@
 
 .tile {
   position: relative;
+  overflow: hidden;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96);
+  background: #fff;
   color: #18181b;
   padding: 16px 14px 14px;
-  min-height: 106px;
+  min-height: 108px;
 }
 
-.tile::before {
-  content: '';
+.tileCorner {
   position: absolute;
   top: 0;
-  left: 0;
-  width: 100%;
-  height: 4px;
-  border-radius: 16px 16px 0 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
   background: var(--tile-accent, #ab9ff2);
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
 }
 
 .tileValue {
@@ -171,22 +194,23 @@
 
 .tileLabel {
   margin-top: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #5e5e66;
-}
-
-.tileMeta {
-  margin-top: 8px;
-  font-size: 13px;
-  line-height: 1.35;
+  font-size: 14px;
+  font-weight: 600;
   color: #3a3a40;
 }
 
+.tileMeta {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #5e5e66;
+}
+
 .expandCopy {
-  margin: 12px 2px 0;
+  margin: 14px 4px 2px;
+  text-align: center;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .rewardsCard,
@@ -194,19 +218,19 @@
   border: 1px solid #e2ded3;
   border-radius: 22px;
   background: #fff;
-  padding: 16px;
+  padding: 16px 16px 14px;
 }
 
 .rewardsTop {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
 
 .rewardsAvatar {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   flex: 0 0 44px;
   background: #f3f0e8;
@@ -216,9 +240,9 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 54% 24%;
-  transform: scale(1.65);
-  transform-origin: 54% 26%;
+  object-position: 78% 18%;
+  transform: scale(1.85);
+  transform-origin: 78% 18%;
 }
 
 .rewardsMeta {
@@ -228,12 +252,12 @@
 
 .rewardsLabel {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   color: #5e5e66;
 }
 
 .rewardsValue {
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 26px;
   font-weight: 700;
   line-height: 1.1;
@@ -243,7 +267,7 @@
 
 .claimButton {
   height: 38px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 0;
   border-radius: 999px;
   background: #18181b;
@@ -253,7 +277,8 @@
 }
 
 .claimDisabled {
-  opacity: 0.35;
+  background: #d8d5ce;
+  color: #fff;
 }
 
 .rewardsRow {
@@ -266,27 +291,29 @@
 
 .rewardsUsd {
   font-size: 15px;
-  font-weight: 600;
-  color: #3a3a40;
+  font-weight: 500;
+  color: #5e5e66;
   font-variant-numeric: tabular-nums;
 }
 
 .ratePill {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
+  min-height: 28px;
   padding: 0 12px;
   border-radius: 999px;
   background: #f3f0e8;
-  color: #18181b;
+  color: #3a3a40;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .rewardsFooter {
   margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ece8dd;
   font-size: 14px;
   line-height: 1.4;
   color: #5e5e66;
@@ -300,14 +327,14 @@
 }
 
 .starterTitle {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
 }
 
 .progressPill {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
+  min-height: 26px;
   padding: 0 10px;
   border-radius: 999px;
   background: #e4e0fb;
@@ -319,7 +346,7 @@
 .progressTrack {
   margin-top: 12px;
   width: 100%;
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   background: #ece8dd;
   overflow: hidden;
@@ -328,14 +355,13 @@
 .progressFill {
   height: 100%;
   border-radius: inherit;
-  background: #ab9ff2;
+  background: #18181b;
 }
 
 .checklist {
-  margin-top: 14px;
+  margin-top: 4px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .checkRow {
@@ -343,6 +369,41 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+  padding: 14px 0;
+  border-top: 1px solid #ece8dd;
+}
+
+.statusDot {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 999px;
+  border: 1.5px solid #cfc9bc;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.statusDotDone {
+  border-color: #18181b;
+  background: #18181b;
+  position: relative;
+}
+
+.statusDotDone::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.statusDotLocked {
+  border-color: #e2ded3;
+  background: #fff;
 }
 
 .checkCopy {
@@ -351,7 +412,7 @@
 }
 
 .checkTitle {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: #18181b;
 }
@@ -361,6 +422,10 @@
   color: #8e8e93;
 }
 
+.checkTitleLocked {
+  color: #c4c0b6;
+}
+
 .checkBody {
   margin-top: 2px;
   font-size: 13px;
@@ -368,56 +433,21 @@
 }
 
 .checkBodyMuted {
-  color: #a1a1aa;
-}
-
-.statusDot {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  border-radius: 999px;
-  border: 1.5px solid #d6d1c5;
-  background: #fff;
-}
-
-.statusDotDone {
-  border-color: #9bdbc1;
-  background: #9bdbc1;
-  position: relative;
-}
-
-.statusDotDone::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 2px;
-  width: 5px;
-  height: 9px;
-  border: solid #18181b;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+  color: #c4c0b6;
 }
 
 .startButton {
   height: 34px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 0;
   border-radius: 999px;
   background: #18181b;
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
-.startButtonDisabled {
-  opacity: 0.35;
-}
-
 @media (max-width: 420px) {
-  .tileRow {
-    grid-template-columns: 1fr;
-  }
-
   .amount {
     font-size: 40px;
   }
