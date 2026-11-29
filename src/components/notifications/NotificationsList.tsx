@@ -1627,6 +1627,8 @@ export function NotificationsList({
   const listRootRef = useRef<HTMLDivElement>(null)
   const skipScrollRef = useRef(false)
   const bottomPinnedRef = useRef(true)
+  const deskChromeMode = useDeskChromeStore((s) => s.mode)
+  const setDeskChromeMode = useDeskChromeStore((s) => s.setMode)
   const latestAwaitingId = useMemo(
     () => (deskBlocked ? null : latestAwaitingRoutingId(allItems)),
     [allItems, deskBlocked]
@@ -1762,6 +1764,20 @@ export function NotificationsList({
     }
   }, [pagedItems.length, reveal.showDots, reveal.typingId, setActiveAgent, setDeskFocus])
 
+  // Earn panel: keep the vault anchored at the top. Do not pin the feed to the bottom
+  // or the expand would jump the viewport downward.
+  useEffect(() => {
+    const feed = listRootRef.current?.closest('[data-desk-feed]')
+    if (!(feed instanceof HTMLElement)) return
+    if (deskChromeMode === 'earn') {
+      bottomPinnedRef.current = false
+      feed.scrollTop = 0
+      return
+    }
+    bottomPinnedRef.current = true
+    feed.scrollTop = feed.scrollHeight
+  }, [deskChromeMode])
+
   // Keep the latest post pinned while the desk opens and while content grows
   // (typewriter text, grouped ledgers, images). Manual upward scrolling releases the pin.
   useEffect(() => {
@@ -1772,6 +1788,7 @@ export function NotificationsList({
     let frame = 0
     const scrollToBottom = () => {
       if (!bottomPinnedRef.current) return
+      if (feed.getAttribute('data-earn-panel') === 'true') return
       feed.scrollTop = feed.scrollHeight
     }
     const scheduleBottom = () => {
@@ -1798,6 +1815,7 @@ export function NotificationsList({
     if (!bottomPinnedRef.current) return
     const feed = listRootRef.current?.closest('[data-desk-feed]')
     if (!(feed instanceof HTMLElement)) return
+    if (feed.getAttribute('data-earn-panel') === 'true') return
     feed.scrollTop = feed.scrollHeight
   }, [latestActivityId, thinkingItem?.id, pagedItems.length, reveal.typingId, reveal.showDots])
 
@@ -1938,8 +1956,6 @@ export function NotificationsList({
     return latest?.id ?? null
   }, [allItems])
 
-  const deskChromeMode = useDeskChromeStore((s) => s.mode)
-  const setDeskChromeMode = useDeskChromeStore((s) => s.setMode)
   const sectionProps = {
     latestAwaitingId,
     latestActivityId,

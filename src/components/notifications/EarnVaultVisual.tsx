@@ -221,7 +221,6 @@ export function EarnVaultVisual({
             </div>
             {open ? (
               <div className={styles.expanded}>
-                <div className={styles.divider} />
                 <div className={styles.stack}>
                   <div className={styles.zarCard} aria-label="ZAR in use">
                     <span>ZAR</span>
