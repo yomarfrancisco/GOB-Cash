@@ -273,7 +273,7 @@ export function EarnVaultVisual({
         </div>
       </div>
 
-      {!hasSupply ? (
+      {progressDone < 3 ? (
         <div className={styles.starterCard}>
           <div className={styles.starterHead}>
             <div className={styles.starterTitle}>Get started</div>
@@ -291,20 +291,22 @@ export function EarnVaultVisual({
               </div>
             </div>
             <div className={styles.checkRow}>
-              <span className={styles.statusDot} aria-hidden />
+              <span className={`${styles.statusDot} ${hasSupply ? styles.statusDotDone : ''}`} aria-hidden />
               <div className={styles.checkCopy}>
-                <div className={styles.checkTitle}>Deposit USDC</div>
+                <div className={`${styles.checkTitle} ${hasSupply ? styles.checkTitleDone : ''}`}>Deposit USDC</div>
                 <div className={styles.checkBody}>Funds tomorrow&apos;s deliveries</div>
               </div>
-              <button type="button" className={styles.startButton} onClick={() => void handleSupply()}>
-                Start
-              </button>
+              {!hasSupply ? (
+                <button type="button" className={styles.startButton} onClick={() => void handleSupply()}>
+                  Start
+                </button>
+              ) : null}
             </div>
             <div className={styles.checkRow}>
-              <span className={`${styles.statusDot} ${styles.statusDotLocked}`} aria-hidden />
+              <span className={`${styles.statusDot} ${claimLooksEnabled ? styles.statusDotDone : styles.statusDotLocked}`} aria-hidden />
               <div className={styles.checkCopy}>
-                <div className={`${styles.checkTitle} ${styles.checkTitleLocked}`}>Earn PAG</div>
-                <div className={`${styles.checkBody} ${styles.checkBodyMuted}`}>Paid on USDC that delivers</div>
+                <div className={`${styles.checkTitle} ${claimLooksEnabled ? styles.checkTitleDone : styles.checkTitleLocked}`}>Earn PAG</div>
+                <div className={`${styles.checkBody} ${claimLooksEnabled ? '' : styles.checkBodyMuted}`}>Paid on USDC that delivers</div>
               </div>
             </div>
           </div>

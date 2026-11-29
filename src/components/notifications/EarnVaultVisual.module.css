@@ -1,7 +1,7 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 34px;
   margin: 0 0 24px;
   max-width: 600px;
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
@@ -59,14 +59,15 @@
 
 .vaultWordmark {
   position: absolute;
-  top: -18px;
-  left: 10px;
-  font-size: 64px;
-  font-weight: 800;
-  font-style: italic;
+  top: -10px;
+  left: 12px;
+  font-family: 'Fugaz One', cursive;
+  font-size: 62px;
+  font-weight: 400;
+  font-style: normal;
   line-height: 1;
-  color: rgba(235, 232, 226, 0.22);
-  letter-spacing: -0.04em;
+  color: rgba(235, 232, 226, 0.28);
+  letter-spacing: 0.02em;
   pointer-events: none;
   user-select: none;
 }
