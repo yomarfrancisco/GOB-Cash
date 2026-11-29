@@ -116,16 +116,17 @@
   bottom: 0;
   z-index: 2;
   transform: translate(-50%, 50%);
-  width: 64px;
-  height: 36px;
-  border: 3px solid #fff;
-  border-radius: 999px;
-  background: #e4e0fb;
+  width: 40px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: #18181b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+  box-shadow: none;
 }
 
 .expanded {
