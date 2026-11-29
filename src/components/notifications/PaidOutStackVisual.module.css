@@ -47,14 +47,20 @@
 .peekMzn {
   top: 0;
   width: 72%;
-  background: #5a2f4a;
+  background-color: #5a2f4a;
+  background-image: url('/assets/cards/card_desk_mzn.jpg');
+  background-size: cover;
+  background-position: center top;
   z-index: 1;
 }
 
 .peekZar {
   top: 40px;
   width: 86%;
-  background: #2c2c2e;
+  background-color: #2c2c2e;
+  background-image: url('/assets/cards/card_desk_zar.jpg');
+  background-size: cover;
+  background-position: center top;
   z-index: 2;
 }
 
@@ -88,10 +94,13 @@
   justify-content: center;
   aspect-ratio: 86 / 54;
   padding: 16px 16px 52px;
-  background: #fffffe;
-  color: #18181b;
+  background-color: #1c1f2a;
+  background-image: url('/assets/cards/card_desk_bank.jpg');
+  background-size: cover;
+  background-position: center;
+  color: #f5f5f5;
   box-shadow: 0 12px 32px rgba(24, 24, 27, 0.16);
-  border: 1px solid rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .frontLane {
@@ -99,7 +108,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #8a8a8f;
+  color: rgba(255, 255, 255, 0.72);
   margin-bottom: 4px;
 }
 
@@ -110,7 +119,7 @@
   letter-spacing: 0.21px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: #18181b;
+  color: rgba(255, 255, 255, 0.95);
 }
 
 .frontSub {
@@ -118,7 +127,7 @@
   font-size: 19px;
   font-weight: 400;
   letter-spacing: 0.01em;
-  color: #6b6b70;
+  color: rgba(255, 255, 255, 0.78);
   font-variant-numeric: tabular-nums;
 }
 
@@ -133,8 +142,8 @@
   padding: 0 10px;
   border-radius: 8px;
   border: 0;
-  background: #ececf0;
-  color: #18181b;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.09px;
@@ -142,6 +151,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .check {

@@ -38,7 +38,10 @@
   aspect-ratio: 86 / 54;
   padding: 16px 16px 52px;
   border-radius: 14px;
-  background: #2c2c2e;
+  background-color: #2c2c2e;
+  background-image: url('/assets/cards/card_desk_zar.jpg');
+  background-size: cover;
+  background-position: center;
   color: #f5f5f5;
   box-sizing: border-box;
   overflow: hidden;
