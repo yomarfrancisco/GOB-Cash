@@ -24,7 +24,7 @@
 .vaultBackdrop {
   position: absolute;
   inset: 0;
-  background-image: url('/assets/cards/card_vault_btc4.jpg');
+  background-image: url('/assets/cards/card_vault_btc5.jpg');
   background-size: cover;
   background-position: center top;
 }
@@ -160,8 +160,11 @@
   gap: 8px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
-  background: #2a2a2d;
-  color: rgba(255, 255, 255, 0.85);
+  background-color: #2a2a2d;
+  background-image: url('/assets/cards/card_vault_zar_mini.jpg');
+  background-size: cover;
+  background-position: center top;
+  color: rgba(255, 255, 255, 0.9);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -179,8 +182,11 @@
   overflow: hidden;
   padding: 18px 16px 14px;
   border-radius: 16px;
-  background: #fff;
-  color: #18181b;
+  background-color: #1a1f33;
+  background-image: url('/assets/cards/card_vault_pag_mini.jpg');
+  background-size: cover;
+  background-position: center;
+  color: #fff;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
 }
 
@@ -195,6 +201,8 @@
 }
 
 .rewardsMiniValue {
+  position: relative;
+  z-index: 1;
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
@@ -203,10 +211,12 @@
 }
 
 .rewardsMiniLabel {
+  position: relative;
+  z-index: 1;
   margin-top: 8px;
   font-size: 14px;
   font-weight: 500;
-  color: #5e5e66;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .stackBadge {
