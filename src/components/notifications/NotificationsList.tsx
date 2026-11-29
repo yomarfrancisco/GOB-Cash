@@ -2,7 +2,8 @@
 
 import { useMemo, useEffect, useState, useRef, useCallback } from 'react'
 import Image from 'next/image'
-import { Check, Clock, Download, ExternalLink, LampDesk, X } from 'lucide-react'
+import { Check, Clock, Download, ExternalLink, X } from 'lucide-react'
+import { DeskLampIcon } from '@/components/icons/DeskLampIcon'
 import { PhantomGhostIcon } from '@/components/icons/PhantomGhostIcon'
 import { useActivityStore, type ActivityItem } from '@/store/activity'
 import { subscribeToActivityEvents } from '@/lib/activity/activityEvents'
@@ -2067,7 +2068,7 @@ export function NotificationsList({
           aria-pressed={deskChromeMode === 'desk'}
           onClick={() => setDeskChromeMode('desk')}
         >
-          <LampDesk size={22} strokeWidth={2} aria-hidden />
+          <DeskLampIcon size={22} />
         </button>
         <button
           type="button"

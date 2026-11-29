@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import clsx from 'clsx'
-import { LampDesk } from 'lucide-react'
+import { DeskLampIcon } from '@/components/icons/DeskLampIcon'
 import { PhantomGhostIcon } from '@/components/icons/PhantomGhostIcon'
 import { useAiFabHighlightStore } from '@/state/aiFabHighlight'
 import { useAuthStore } from '@/store/auth'
@@ -78,7 +78,7 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
           {isEarnFab ? (
             <PhantomGhostIcon width={34} className="fab-desk-glyph" />
           ) : (
-            <LampDesk size={32} strokeWidth={2.25} className="fab-desk-glyph" aria-hidden />
+            <DeskLampIcon size={32} className="fab-desk-glyph" />
           )}
         </div>
         <div
