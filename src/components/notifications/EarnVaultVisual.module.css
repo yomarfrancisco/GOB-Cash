@@ -24,20 +24,9 @@
 .vaultBackdrop {
   position: absolute;
   inset: 0;
-  background-image: url('/assets/benjamin_grey.png');
+  background-image: url('/assets/cards/card_vault_btc4.jpg');
   background-size: cover;
-  background-position: center 22%;
-}
-
-.vaultBackdrop::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: url('/assets/texture.png');
-  background-size: cover;
-  background-position: center;
-  mix-blend-mode: multiply;
-  opacity: 0.9;
+  background-position: center top;
 }
 
 .vaultBackdrop::after {
@@ -45,31 +34,20 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(20, 18, 16, 0.4) 0%, rgba(20, 18, 16, 0) 70%),
-    linear-gradient(180deg, rgba(20, 18, 16, 0.05), rgba(20, 18, 16, 0.4)),
-    rgba(60, 48, 36, 0.35);
-  mix-blend-mode: multiply;
+    linear-gradient(90deg, rgba(20, 18, 16, 0.45) 0%, transparent 75%),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      transparent 18%,
+      rgba(20, 18, 16, 0.35) 40%,
+      rgba(20, 18, 16, 0.45) 100%
+    );
 }
 
 .vaultInner {
   position: relative;
   z-index: 1;
-  padding: 22px 20px 18px;
-}
-
-.vaultWordmark {
-  position: absolute;
-  top: -10px;
-  left: 12px;
-  font-family: 'Fugaz One', cursive;
-  font-size: 62px;
-  font-weight: 400;
-  font-style: normal;
-  line-height: 1;
-  color: rgba(235, 232, 226, 0.28);
-  letter-spacing: 0.02em;
-  pointer-events: none;
-  user-select: none;
+  padding: 26px 20px 30px;
 }
 
 .amount {
@@ -103,7 +81,7 @@
   justify-content: flex-start;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   padding: 8px 16px 8px 8px;
   border: 0;
   border-radius: 999px;
@@ -116,7 +94,7 @@
 }
 
 .cardPill:disabled {
-  opacity: 0.35;
+  opacity: 0.45;
   color: rgba(255, 255, 255, 0.82);
 }
 
@@ -156,123 +134,117 @@
 
 .divider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.28);
-  margin: 0 2px 14px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 2px 16px;
 }
 
-.tileRow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.tile {
+.stack {
   position: relative;
+  width: 262px;
+  height: 148px;
+  margin-left: 2px;
+}
+
+.zarCard {
+  position: absolute;
+  left: 16px;
+  top: 8px;
+  z-index: 1;
+  width: 214px;
+  height: 70px;
+  box-sizing: border-box;
+  padding: 10px 12px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: #2a2a2d;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rewardsMini {
+  position: absolute;
+  left: 0;
+  top: 42px;
+  z-index: 2;
+  width: 246px;
+  height: 98px;
+  box-sizing: border-box;
   overflow: hidden;
+  padding: 18px 16px 14px;
   border-radius: 16px;
   background: #fff;
   color: #18181b;
-  padding: 16px 14px 14px;
-  min-height: 108px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
 }
 
-.tileCorner {
+.rewardsCorner {
   position: absolute;
   top: 0;
   right: 0;
-  width: 22px;
-  height: 22px;
-  background: var(--tile-accent, #ab9ff2);
+  width: 30px;
+  height: 30px;
+  background: #ab9ff2;
   clip-path: polygon(100% 0, 0 0, 100% 100%);
 }
 
-.tileValue {
-  font-size: 24px;
+.rewardsMiniValue {
+  font-size: 28px;
   font-weight: 700;
+  line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
-.tileLabel {
-  margin-top: 4px;
+.rewardsMiniLabel {
+  margin-top: 8px;
   font-size: 14px;
-  font-weight: 600;
-  color: #3a3a40;
-}
-
-.tileMeta {
-  margin-top: 10px;
-  font-size: 13px;
-  line-height: 1.35;
+  font-weight: 500;
   color: #5e5e66;
 }
 
-.expandCopy {
-  margin: 14px 4px 2px;
-  text-align: center;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.78);
+.stackBadge {
+  position: absolute;
+  left: -2px;
+  top: 18px;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 3px solid #fff;
+  box-sizing: border-box;
+  background: #f3f0e8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
-.rewardsCard,
+.stackBadgeImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 78% 18%;
+  transform: scale(1.9);
+  transform-origin: 78% 18%;
+}
+
+.expandCopy {
+  margin: 14px 4px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.75);
+}
+
 .starterCard {
   border: 1px solid #e2ded3;
   border-radius: 22px;
   background: #fff;
   padding: 16px 16px 14px;
-}
-
-.rewardsTop {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.rewardsAvatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  overflow: hidden;
-  flex: 0 0 44px;
-  background: #f3f0e8;
-}
-
-.rewardsAvatarImg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 78% 18%;
-  transform: scale(1.85);
-  transform-origin: 78% 18%;
-}
-
-.rewardsMeta {
-  min-width: 0;
-  flex: 1;
-}
-
-.rewardsLabel {
-  font-size: 13px;
-  font-weight: 500;
-  color: #5e5e66;
-}
-
-.rewardsValue {
-  margin-top: 1px;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.rewardsFooter {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid #ece8dd;
-  font-size: 14px;
-  line-height: 1.4;
-  color: #5e5e66;
 }
 
 .starterHead {
@@ -334,7 +306,7 @@
   height: 22px;
   flex: 0 0 22px;
   border-radius: 999px;
-  border: 1.5px solid #cfc9bc;
+  border: 1.5px solid #18181b;
   background: #fff;
   box-sizing: border-box;
 }

@@ -7,17 +7,13 @@ import { checkUsdcSupplyRequest } from '@/lib/vault/supplyUsdcClient'
 import { shortenSolanaAddress } from '@/lib/vault/solanaPayUrl'
 import { useVaultStore, type VaultPosition, vaultHasSupply } from '@/store/vault'
 import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
+import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { pagAccrued } from '@/lib/vault/pagRewards'
-import { noteReturnAtMs } from '@/lib/vault/deliveryNote'
-import { sastParts } from '@/lib/routing/routingTime'
 import { requestVaultWithdrawFlow } from '@/lib/vault/requestVaultWithdrawFlow'
 import styles from './EarnVaultVisual.module.css'
 
-const WD_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0')
-}
+const FX_USD_ZAR_DEFAULT = 18.1
+const STARTER_DONE_KEY = 'earnGetStartedComplete'
 
 function formatVaultMajor(amount: number): string {
   const n = Math.max(0, Number(amount) || 0)
@@ -37,22 +33,20 @@ function formatMinorUsdLike(amount: number, unit: string): string {
   })} ${unit}`
 }
 
-function formatPagAmount(amount: number): string {
+function formatSpaceAmount(amount: number): string {
   const n = Math.max(0, Number(amount) || 0)
-  if (n < 0.5) return '0 PAG'
-  return `${Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')} PAG`
+  const { major, cents } = formatCardTopline(n)
+  return cents != null ? `${major}.${cents}` : major
 }
 
-function formatTileUsd(amount: number): string {
-  const n = Math.max(0, Number(amount) || 0)
-  if (n >= 999.995) return `$${Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')}`
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+function formatRandMajor(amount: number): string {
+  return `R ${formatSpaceAmount(amount)}`
 }
 
-function formatBackLabel(ms: number | null): string {
-  if (!ms) return 'Back soon'
-  const p = sastParts(ms)
-  return `Back ${WD_SHORT[p.weekday]} ${pad2(p.hour)}:${pad2(p.minute)}`
+function formatPagFigure(amount: number): string {
+  const n = Math.max(0, Number(amount) || 0)
+  if (n < 0.5) return '0'
+  return Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 }
 
 function ArrowDownIcon() {
@@ -90,8 +84,25 @@ export function earnVaultSentence(position: VaultPosition): string {
   const used = Math.max(0, Number(position.usedUsdc) || Number(position.committedUsdc) || 0)
   const available = Math.max(0, Number(position.withdrawableNowUsd) || Math.max(0, Number(position.suppliedUsdc) - used))
   return used > 0
-    ? `${formatTileUsd(used)} is funding deliveries. ${formatTileUsd(available)} is available to withdraw.`
+    ? `${formatVaultMajor(used)} is funding deliveries. ${formatVaultMajor(available)} is available to withdraw.`
     : 'Deposit USDC to fund deliveries and start earning PAG.'
+}
+
+function readStarterDone(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(STARTER_DONE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markStarterDone() {
+  try {
+    window.localStorage.setItem(STARTER_DONE_KEY, '1')
+  } catch {
+    /* ignore */
+  }
 }
 
 export function EarnVaultVisual({
@@ -104,8 +115,10 @@ export function EarnVaultVisual({
   const position = useVaultStore((s) => s.position)
   const setPendingSupply = useVaultStore((s) => s.setPendingSupply)
   const closeSupplySheet = useSupplyUsdcSheet((s) => s.close)
+  const { rates: fxRates } = useFxRates(['USD'])
   const [open, setOpen] = useState(false)
   const [supplyBusy, setSupplyBusy] = useState(false)
+  const [starterHidden] = useState(readStarterDone)
 
   useEffect(() => {
     if (!position.pendingSupply?.id) return
@@ -137,10 +150,15 @@ export function EarnVaultVisual({
   const hasWithdrawable = available > 0.005
   const linkedWallet = position.linkedSolanaWallet ? shortenSolanaAddress(position.linkedSolanaWallet) : null
 
+  const liveUsdPerZar =
+    typeof fxRates?.rates?.USD === 'number' && fxRates.rates.USD > 0
+      ? fxRates.rates.USD
+      : 1 / FX_USD_ZAR_DEFAULT
+  const zarInUse = liveUsdPerZar > 0 ? inUse / liveUsdPerZar : inUse * FX_USD_ZAR_DEFAULT
+
   const pagTotal = pagAccrued(position)
   const hasPag = pagTotal > 0.5
   const rewardFootingUsd = inUse > 0.005 ? inUse : 0
-  const backAtMs = position.backAtMs || (position.suppliedAtMs ? noteReturnAtMs(position.suppliedAtMs) : null)
 
   const phantomConnected = Boolean(position.linkedSolanaWallet)
   const progressDone = useMemo(() => {
@@ -150,6 +168,12 @@ export function EarnVaultVisual({
     if (hasPag) done += 1
     return done
   }, [phantomConnected, hasSupply, hasPag])
+
+  useEffect(() => {
+    if (progressDone >= 3) markStarterDone()
+  }, [progressDone])
+
+  const showStarter = !starterHidden
 
   const handleSupply = async () => {
     if (supplyBusy) return
@@ -170,13 +194,19 @@ export function EarnVaultVisual({
     requestVaultWithdrawFlow()
   }
 
+  const earnPagBody = hasPag
+    ? `${formatPagFigure(pagTotal)} PAG so far`
+    : hasSupply
+      ? 'Starts when your USDC funds a delivery'
+      : 'Paid on USDC that delivers'
+  const earnPagActive = hasSupply && !hasPag
+
   return (
-    <section className={styles.root} aria-label="Earn vault and rewards">
+    <section className={styles.root} aria-label="Earn vault">
       <div className={styles.vaultShell}>
         <div className={styles.vaultCard}>
           <div className={styles.vaultBackdrop} aria-hidden />
           <div className={styles.vaultInner}>
-            <div className={styles.vaultWordmark}>VAULT</div>
             <div className={styles.amount}>{formatVaultMajor(supplied)}</div>
             <div className={styles.subLine}>{formatMinorUsdLike(supplied, 'USDC')}</div>
             <div className={styles.actionRow}>
@@ -192,48 +222,46 @@ export function EarnVaultVisual({
             {open ? (
               <div className={styles.expanded}>
                 <div className={styles.divider} />
-                <div className={styles.tileRow}>
-                  <div className={styles.tile} style={{ ['--tile-accent' as string]: '#AB9FF2' }}>
-                    <span className={styles.tileCorner} aria-hidden />
-                    <div className={styles.tileValue}>{formatTileUsd(inUse)}</div>
-                    <div className={styles.tileLabel}>In use</div>
-                    <div className={styles.tileMeta}>{formatBackLabel(backAtMs)}</div>
+                <div className={styles.stack}>
+                  <div className={styles.zarCard} aria-label="ZAR in use">
+                    <span>ZAR</span>
+                    <span>{formatRandMajor(zarInUse)}</span>
                   </div>
-                  <div className={styles.tile} style={{ ['--tile-accent' as string]: '#9BDBC1' }}>
-                    <span className={styles.tileCorner} aria-hidden />
-                    <div className={styles.tileValue}>{formatTileUsd(available)}</div>
-                    <div className={styles.tileLabel}>Available</div>
-                    <div className={styles.tileMeta}>Withdraw any time</div>
+                  <div className={styles.rewardsMini}>
+                    <span className={styles.rewardsCorner} aria-hidden />
+                    <div className={styles.rewardsMiniValue}>{formatPagFigure(pagTotal)}</div>
+                    <div className={styles.rewardsMiniLabel}>PAG rewards</div>
+                  </div>
+                  <div className={styles.stackBadge}>
+                    <Image
+                      src="/assets/cards/card_rewardsA.jpg"
+                      alt=""
+                      width={42}
+                      height={42}
+                      className={styles.stackBadgeImg}
+                      unoptimized
+                    />
                   </div>
                 </div>
-                <div className={styles.expandCopy}>Withdraw anything not funding a delivery</div>
+                <div className={styles.expandCopy}>
+                  PAG earned on {formatVaultMajor(rewardFootingUsd)} used this week.
+                </div>
               </div>
             ) : null}
           </div>
         </div>
-        <button type="button" className={styles.expandTab} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? 'Collapse vault details' : 'Expand vault details'}>
+        <button
+          type="button"
+          className={styles.expandTab}
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={open ? 'Collapse vault details' : 'Expand vault details'}
+        >
           <ChevronIcon open={open} />
         </button>
       </div>
 
-      <div className={styles.rewardsCard}>
-        <div className={styles.rewardsTop}>
-          <div className={styles.rewardsAvatar}>
-            <Image src="/assets/cards/card_rewardsA.jpg" alt="" width={44} height={44} className={styles.rewardsAvatarImg} unoptimized />
-          </div>
-          <div className={styles.rewardsMeta}>
-            <div className={styles.rewardsLabel}>Rewards</div>
-            <div className={styles.rewardsValue}>{formatPagAmount(pagTotal)}</div>
-          </div>
-        </div>
-        <div className={styles.rewardsFooter}>
-          {rewardFootingUsd > 0.005
-            ? `Earned on ${formatTileUsd(rewardFootingUsd)} that funded deliveries this week.`
-            : 'PAG builds on every dollar that funds a delivery.'}
-        </div>
-      </div>
-
-      {progressDone < 3 ? (
+      {showStarter ? (
         <div className={styles.starterCard}>
           <div className={styles.starterHead}>
             <div className={styles.starterTitle}>Get started</div>
@@ -254,7 +282,9 @@ export function EarnVaultVisual({
               <span className={`${styles.statusDot} ${hasSupply ? styles.statusDotDone : ''}`} aria-hidden />
               <div className={styles.checkCopy}>
                 <div className={`${styles.checkTitle} ${hasSupply ? styles.checkTitleDone : ''}`}>Deposit USDC</div>
-                <div className={styles.checkBody}>Funds tomorrow&apos;s deliveries</div>
+                <div className={styles.checkBody}>
+                  {hasSupply ? `${formatVaultMajor(supplied)} supplied` : "Funds tomorrow's deliveries"}
+                </div>
               </div>
               {!hasSupply ? (
                 <button type="button" className={styles.startButton} onClick={() => void handleSupply()}>
@@ -263,10 +293,23 @@ export function EarnVaultVisual({
               ) : null}
             </div>
             <div className={styles.checkRow}>
-              <span className={`${styles.statusDot} ${hasPag ? styles.statusDotDone : styles.statusDotLocked}`} aria-hidden />
+              <span
+                className={`${styles.statusDot} ${
+                  hasPag ? styles.statusDotDone : earnPagActive ? '' : styles.statusDotLocked
+                }`}
+                aria-hidden
+              />
               <div className={styles.checkCopy}>
-                <div className={`${styles.checkTitle} ${hasPag ? styles.checkTitleDone : styles.checkTitleLocked}`}>Earn PAG</div>
-                <div className={`${styles.checkBody} ${hasPag ? '' : styles.checkBodyMuted}`}>Paid on USDC that delivers</div>
+                <div
+                  className={`${styles.checkTitle} ${
+                    hasPag ? styles.checkTitleDone : earnPagActive ? '' : styles.checkTitleLocked
+                  }`}
+                >
+                  Earn PAG
+                </div>
+                <div className={`${styles.checkBody} ${hasPag || earnPagActive ? '' : styles.checkBodyMuted}`}>
+                  {earnPagBody}
+                </div>
               </div>
             </div>
           </div>
