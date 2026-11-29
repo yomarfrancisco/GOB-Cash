@@ -279,7 +279,7 @@ function noteEarnUsdRaw(position: VaultPosition, nowMs = Date.now()): number {
 }
 
 /**
- * Home pill: "6.25% in 24h" — locked rate if funded, else live note rate.
+ * Home pill: rate % only — locked if funded, else live note rate.
  */
 export function homeEarnPill(position: VaultPosition, nowMs = Date.now()): {
   strong: string
@@ -290,7 +290,7 @@ export function homeEarnPill(position: VaultPosition, nowMs = Date.now()): {
     typeof locked === 'number' && Number.isFinite(locked) && locked > 0
       ? locked
       : liveNoteRatePct(nowMs)
-  return { strong: `${formatNoteRate(rate)}%`, label: 'in 24h' }
+  return { strong: `${formatNoteRate(rate)}%`, label: '' }
 }
 
 /** Full-precision USD earn for the Earn card major (may be dust ≪ $0.01). */

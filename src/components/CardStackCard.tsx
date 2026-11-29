@@ -31,14 +31,10 @@ import { resolveEnRouteBook } from '@/lib/fx/enRouteBook'
 import { useActivityStore } from '@/store/activity'
 import { useVaultStore, vaultHasSupply } from '@/store/vault'
 import {
-  homeEarnExpectedMzn,
   homeEarnExpectedUsdRaw,
   homeEarnPill,
 } from '@/lib/vault/deliveryNote'
-import {
-  formatDeskEarnMznMinor,
-  formatEarnCardMajorUsd,
-} from '@/lib/desk/deskMoneyFormat'
+import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
 
 const FX_USD_ZAR_DEFAULT = 18.1
 
@@ -483,7 +479,7 @@ export default function CardStackCard({
   // Determine what to display in the pill
   const getPillContent = (): { strong: string; label: string } => {
     if (card.type === 'earn') {
-      // Part 19: "6.25% in 24h" — locked if funded, else live note rate. Never APY.
+      // Part 19: rate % only — locked if funded, else live note rate. Never APY.
       return homeEarnPill(vaultPosition)
     }
 
@@ -623,9 +619,8 @@ export default function CardStackCard({
       {showEarnAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
-            // Major = $ earned at the 24h note premium; minor = MZN equivalent.
+            // Major = $ earned at the 24h note premium; minor = $PAGA label.
             const earnUsd = homeEarnExpectedUsdRaw(vaultPosition)
-            const earnMzn = homeEarnExpectedMzn(vaultPosition, liveMzn, liveUsdPerZar)
             const { major, cents } = formatEarnCardMajorUsd(earnUsd)
             return (
               <>
@@ -651,10 +646,10 @@ export default function CardStackCard({
                 </div>
                 <div
                   className="card-amounts__usdt"
-                  aria-label={formatDeskEarnMznMinor(earnMzn)}
+                  aria-label="$PAGA"
                   suppressHydrationWarning
                 >
-                  <span>{formatDeskEarnMznMinor(earnMzn)}</span>
+                  <span>$PAGA</span>
                 </div>
               </>
             )

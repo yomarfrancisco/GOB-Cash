@@ -245,7 +245,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   const deskModeRef = useRef(deskMode)
   deskModeRef.current = deskMode
   const earnFunded = vaultHasSupply(vaultPosition)
-  // Home Earn pill always shows "N% in 24h"; bar = share in use once funded.
+  // Home Earn pill shows rate %; bar = share in use once funded.
   const earnBarPercent = earnFunded
     ? Math.round(noteInUseShare(vaultPosition) * 100)
     : 0
@@ -1097,7 +1097,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
                       : null
                     : null
             }
-            // Earn "N% in 24h" sticks out at every stack depth.
+            // Earn rate pill sticks out at every stack depth.
             showRatePill
             displayMajorOffset={
               // Shared drip projection (deterministic) + brief story holds.
