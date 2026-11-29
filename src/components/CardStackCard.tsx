@@ -31,15 +31,8 @@ import {
 import { resolveEnRouteBook } from '@/lib/fx/enRouteBook'
 import { useActivityStore } from '@/store/activity'
 import { useVaultStore, vaultHasSupply } from '@/store/vault'
-import {
-  homeEarnExpectedMzn,
-  homeEarnExpectedUsdRaw,
-} from '@/lib/vault/deliveryNote'
-import {
-  formatDeskEarnMznMinor,
-  formatDeskVaultUsdtMinor,
-  formatEarnCardMajorUsd,
-} from '@/lib/desk/deskMoneyFormat'
+import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
+import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
 
 const FX_USD_ZAR_DEFAULT = 18.1
 
@@ -652,83 +645,62 @@ export default function CardStackCard({
       {showEarnAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
-            // Major = $ earned at the 24h note premium; minor = ≈ N PAGA.
+            // Major = $ earned at the 24h note premium; no minor line.
             const earnUsd = homeEarnExpectedUsdRaw(vaultPosition)
-            const earnPaga = homeEarnExpectedMzn(vaultPosition, liveMzn, liveUsdPerZar)
             const { major, cents } = formatEarnCardMajorUsd(earnUsd)
-            const pagaMinor = formatDeskEarnMznMinor(earnPaga)
             return (
-              <>
-                <div
-                  className="card-amounts__zar amount-headline amount-topline"
-                  aria-label={`${earnUsd} US dollars earned`}
-                  suppressHydrationWarning
-                >
-                  <span className="amt-int card-amounts__whole" suppressHydrationWarning>
-                    ${' '}
-                    {major}
-                  </span>
-                  {cents != null ? (
-                    <>
-                      <span className="amt-dot card-amounts__dot" suppressHydrationWarning>
-                        .
-                      </span>
-                      <span className="amt-cents card-amounts__cents" suppressHydrationWarning>
-                        {cents}
-                      </span>
-                    </>
-                  ) : null}
-                </div>
-                <div
-                  className="card-amounts__usdt"
-                  aria-label={pagaMinor}
-                  suppressHydrationWarning
-                >
-                  <span>{pagaMinor}</span>
-                </div>
-              </>
+              <div
+                className="card-amounts__zar amount-headline amount-topline"
+                aria-label={`${earnUsd} US dollars earned`}
+                suppressHydrationWarning
+              >
+                <span className="amt-int card-amounts__whole" suppressHydrationWarning>
+                  ${' '}
+                  {major}
+                </span>
+                {cents != null ? (
+                  <>
+                    <span className="amt-dot card-amounts__dot" suppressHydrationWarning>
+                      .
+                    </span>
+                    <span className="amt-cents card-amounts__cents" suppressHydrationWarning>
+                      {cents}
+                    </span>
+                  </>
+                ) : null}
+              </div>
             )
           })()}
         </div>
       ) : null}
 
-      {/* Vault: funded USDC supply — $ major, ≈ N USDT minor. */}
+      {/* Vault: funded USDC supply — $ major only. */}
       {showVaultAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
             const supplied = Math.max(0, Number(vaultPosition.suppliedUsdc) || 0)
             const { major, cents } = formatEarnCardMajorUsd(supplied)
-            const usdtMinor = formatDeskVaultUsdtMinor(supplied)
             return (
-              <>
-                <div
-                  className="card-amounts__zar amount-headline amount-topline"
-                  aria-label={`${supplied} US dollars funded`}
-                  suppressHydrationWarning
-                >
-                  <span className="amt-int card-amounts__whole" suppressHydrationWarning>
-                    ${' '}
-                    {major}
-                  </span>
-                  {cents != null ? (
-                    <>
-                      <span className="amt-dot card-amounts__dot" suppressHydrationWarning>
-                        .
-                      </span>
-                      <span className="amt-cents card-amounts__cents" suppressHydrationWarning>
-                        {cents}
-                      </span>
-                    </>
-                  ) : null}
-                </div>
-                <div
-                  className="card-amounts__usdt"
-                  aria-label={usdtMinor}
-                  suppressHydrationWarning
-                >
-                  <span>{usdtMinor}</span>
-                </div>
-              </>
+              <div
+                className="card-amounts__zar amount-headline amount-topline"
+                aria-label={`${supplied} US dollars funded`}
+                suppressHydrationWarning
+              >
+                <span className="amt-int card-amounts__whole" suppressHydrationWarning>
+                  ${' '}
+                  {major}
+                </span>
+                {cents != null ? (
+                  <>
+                    <span className="amt-dot card-amounts__dot" suppressHydrationWarning>
+                      .
+                    </span>
+                    <span className="amt-cents card-amounts__cents" suppressHydrationWarning>
+                      {cents}
+                    </span>
+                  </>
+                ) : null}
+              </div>
             )
           })()}
         </div>
