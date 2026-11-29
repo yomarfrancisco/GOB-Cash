@@ -3,6 +3,8 @@
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import clsx from 'clsx'
+import { LampDesk } from 'lucide-react'
+import { PhantomGhostIcon } from '@/components/icons/PhantomGhostIcon'
 import { useAiFabHighlightStore } from '@/state/aiFabHighlight'
 import { useAuthStore } from '@/store/auth'
 import { CHARACTERS } from '@/lib/demo/templates/characters'
@@ -24,6 +26,8 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
   const isHome = currentPath === '/'
   const { isAuthed, requireAuth } = useAuthStore()
   const openNotifications = useNotificationsStore((state) => state.openNotifications)
+  const deskMode = useDeskChromeStore((s) => s.mode)
+  const isEarnFab = deskMode === 'earn'
   const isHighlighted = useAiFabHighlightStore((state) => state.isHighlighted)
   const lastAvatar = useAiFabHighlightStore((state) => state.lastAvatar)
 
@@ -31,8 +35,7 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
     if (!isHome) {
       router.replace('/')
     }
-    // $ always opens Desk mode (lamp selected).
-    useDeskChromeStore.getState().resetToDesk()
+    // Keep last desk/earn chrome so the FAB and sheet reopen in the same mode.
     openNotifications()
   }
 
@@ -43,7 +46,7 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
     }
 
     // Auth only — never auto-open the desk after signup/sign-in.
-    // Desk opens only from an intentional $ tap while already signed in.
+    // Desk opens only from an intentional FAB tap while already signed in.
     if (!isAuthed) {
       requireAuth(() => {})
       return
@@ -59,8 +62,9 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
           'is-manual': isAuthed,
           'is-autonomous': !isAuthed,
           'fab-highlighted': isHighlighted,
+          'fab-dollar--earn': isEarnFab,
         })}
-        aria-label="Open FX desk"
+        aria-label={isEarnFab ? 'Open Earn desk' : 'Open FX desk'}
         onClick={handleCenterButtonClick}
         onMouseEnter={() => {
           if (!isAuthed) prefetchAuthImages()
@@ -71,16 +75,11 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
         type="button"
       >
         <div className="fab-content-base">
-          <Image
-            src="/assets/core/dollar-sign2.png"
-            alt="FX desk"
-            width={60}
-            height={60}
-            className="fab-dollar-icon"
-            sizes="60px"
-            quality={92}
-            priority
-          />
+          {isEarnFab ? (
+            <PhantomGhostIcon width={34} className="fab-desk-glyph" />
+          ) : (
+            <LampDesk size={32} strokeWidth={2.25} className="fab-desk-glyph" aria-hidden />
+          )}
         </div>
         <div
           className={clsx('fab-content-overlay', {

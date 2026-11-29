@@ -1,11 +1,23 @@
-/* FAB Mode Indicator Styles - Always black container */
+/* FAB reflects last desk chrome: lamp (desk) or Phantom (earn). */
 .fab-dollar {
-  background: #000 !important; /* Always black circular container in both modes */
-  transition: background-color 240ms linear; /* mild for user-initiated toggles */
-  /* Avoid shadow/transform transitions on route change */
+  background: #000 !important;
+  color: #ffffff;
+  transition: background-color 240ms linear;
   will-change: auto;
   position: relative;
   overflow: hidden;
+}
+
+/* Earn mode — same Phantom purple as the selected Earn header control. */
+.fab-dollar.fab-dollar--earn {
+  background: #ab9ff2 !important;
+  color: #ffffff;
+}
+
+.fab-desk-glyph {
+  display: block;
+  flex-shrink: 0;
+  color: inherit;
 }
 
 /* FAB content layers for AI takeover animation */
