@@ -1,21 +1,49 @@
 'use client'
 
+import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import { useNotificationStore } from '@/store/notifications'
 import { useEarnAgentStore } from '@/store/earnAgent'
 import { createAgentPairing } from '@/lib/vault/earnAgentClient'
 import styles from './AgentCard.module.css'
 
-function RobotIcon() {
+function AgentLogoStack() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="5" y="8" width="14" height="11" rx="3" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="9.2" cy="13" r="1.2" fill="currentColor" />
-      <circle cx="14.8" cy="13" r="1.2" fill="currentColor" />
-      <path d="M12 4.5v3.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <circle cx="12" cy="3.6" r="1.1" fill="currentColor" />
-      <path d="M8 19.2v1.3M16 19.2v1.3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
+    <span className={styles.logoStack} aria-label="Works with Claude, Cursor and ChatGPT">
+      <span className={styles.logoTile} style={{ zIndex: 1 }}>
+        <Image
+          src="/assets/agents/claude.png"
+          alt=""
+          width={34}
+          height={34}
+          className={styles.logoImg}
+          unoptimized
+        />
+      </span>
+      <span className={`${styles.logoTile} ${styles.logoOverlap}`} style={{ zIndex: 2 }}>
+        <Image
+          src="/assets/agents/cursor.png"
+          alt=""
+          width={34}
+          height={34}
+          className={styles.logoImg}
+          unoptimized
+        />
+      </span>
+      <span
+        className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoChatgpt}`}
+        style={{ zIndex: 3 }}
+      >
+        <Image
+          src="/assets/agents/chatgpt.png"
+          alt=""
+          width={34}
+          height={34}
+          className={styles.logoChatgptImg}
+          unoptimized
+        />
+      </span>
+    </span>
   )
 }
 
@@ -65,7 +93,7 @@ function toastCopied() {
   useNotificationStore.getState().pushNotification({
     kind: 'payment_sent',
     title: 'Prompt copied',
-    body: 'Paste it into Cursor, Claude or your bot.',
+    body: 'Paste it into Claude, Cursor or ChatGPT.',
     skipActivityStore: true,
     actor: { type: 'system', name: 'PAGA' },
   })
@@ -142,9 +170,7 @@ export function AgentCard({ onManage }: { onManage: () => void }) {
     const paused = agent.status === 'paused'
     return (
       <button type="button" className={styles.cardActive} onClick={onManage}>
-        <span className={styles.iconTile} aria-hidden>
-          <RobotIcon />
-        </span>
+        <AgentLogoStack />
         <span className={styles.activeCopy}>
           <span className={styles.title}>{agent.name || 'Treasury bot'}</span>
           <span className={styles.activeSub}>
@@ -170,9 +196,7 @@ export function AgentCard({ onManage }: { onManage: () => void }) {
     return (
       <div className={styles.card}>
         <div className={styles.rowTop}>
-          <span className={styles.iconTile} aria-hidden>
-            <RobotIcon />
-          </span>
+          <AgentLogoStack />
           <div className={styles.copyBlock}>
             <div className={styles.title}>Waiting for your agent…</div>
             <div className={styles.sub}>Prompt copied. Paste it into your AI tool.</div>
@@ -198,12 +222,10 @@ export function AgentCard({ onManage }: { onManage: () => void }) {
   return (
     <div className={styles.card}>
       <div className={styles.rowTop}>
-        <span className={styles.iconTile} aria-hidden>
-          <RobotIcon />
-        </span>
+        <AgentLogoStack />
         <div className={styles.copyBlock}>
           <div className={styles.title}>Connect an agent</div>
-          <div className={styles.sub}>Optional. Paste the prompt into Cursor, Claude or your bot.</div>
+          <div className={styles.sub}>Optional. Paste the prompt into Claude, Cursor or ChatGPT.</div>
         </div>
       </div>
       <button
