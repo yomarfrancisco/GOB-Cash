@@ -139,6 +139,9 @@ function cardByType(type: CardType): CardData | undefined {
   return allCardsData.find((c) => c.type === type)
 }
 
+/** Desk (lamp) home Rewards art — Phantom keeps card_rewardsA. */
+const DESK_HOME_REWARDS_ART = '/assets/cards/card_rewards_desk.jpg'
+
 function homeCardsForMode(deskMode: DeskChromeMode): CardData[] {
   if (deskMode === 'earn') {
     const earn = cardByType('earn')
@@ -150,12 +153,16 @@ function homeCardsForMode(deskMode: DeskChromeMode): CardData[] {
     (card) =>
       !ALWAYS_HIDDEN_CARD_TYPES.includes(card.type) && card.type !== 'vault'
   )
-  // Front → back: MZN, ZAR, Rewards.
-  return [...visible].sort((a, b) => {
-    const rank = (type: CardType) =>
-      type === 'mzn' ? 0 : type === 'savings' ? 1 : type === 'earn' ? 2 : 3
-    return rank(a.type) - rank(b.type)
-  })
+  // Front → back: MZN, ZAR, Rewards (desk-mode Rewards uses ZARrewards full).
+  return [...visible]
+    .sort((a, b) => {
+      const rank = (type: CardType) =>
+        type === 'mzn' ? 0 : type === 'savings' ? 1 : type === 'earn' ? 2 : 3
+      return rank(a.type) - rank(b.type)
+    })
+    .map((card) =>
+      card.type === 'earn' ? { ...card, image: DESK_HOME_REWARDS_ART } : card
+    )
 }
 
 function indexOfType(cardsData: CardData[], type: CardType): number {
