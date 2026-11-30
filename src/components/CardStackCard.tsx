@@ -477,8 +477,8 @@ export default function CardStackCard({
   const vaultPosition = useVaultStore((s) => s.position)
   const isEarnCard = card.type === 'earn'
   const isVaultCard = card.type === 'vault'
-  // Earn only reaches the front after vault funding — then show the amount stack.
-  const showEarnAmounts = isEarnCard && isTop && vaultHasSupply(vaultPosition)
+  // Rewards (earn) always shows a major when on top — $0.00 until anything accrues.
+  const showEarnAmounts = isEarnCard && isTop
   const showVaultAmounts = isVaultCard && isTop
   const mtPerUsd = sellMznPerUsd(liveMzn, liveUsdPerZar)
 
