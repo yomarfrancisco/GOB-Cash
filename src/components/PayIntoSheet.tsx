@@ -33,13 +33,13 @@ export default function PayIntoSheet({ onConfirm }: PayIntoSheetProps) {
     {
       id: 'ZAR',
       label: 'Receive ZAR',
-      cardImage: '/assets/cards/card-ZAR_231026.jpg',
+      cardImage: '/assets/cards/card-ZAR_empty.jpg',
       getBalanceText: () => `Balance: ${formatZARWithDot(getCash())}`,
     },
     {
       id: 'MZN',
       label: 'Receive MZN',
-      cardImage: '/assets/cards/card-MZN_231026.jpg',
+      cardImage: '/assets/cards/card-MZN_empty.jpg',
       getBalanceText: () => `Balance: ${formatMZN((alloc.mznCents || 0) / 100)}`,
     },
   ]

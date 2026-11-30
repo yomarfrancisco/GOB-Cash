@@ -277,7 +277,7 @@ export function EarnVaultVisual({
                   </div>
                   <div className={styles.stackBadge}>
                     <Image
-                      src="/assets/cards/card_rewardsA.jpg"
+                      src="/assets/cards/card_rewards_empty.jpg"
                       alt=""
                       width={42}
                       height={42}

@@ -34,8 +34,23 @@ import {
   useVaultStore,
   vaultHasSupply,
 } from '@/store/vault'
-import { noteInUseShare } from '@/lib/vault/deliveryNote'
+import { homeEarnExpectedUsdRaw, noteInUseShare } from '@/lib/vault/deliveryNote'
 import { useDeskChromeStore, type DeskChromeMode } from '@/store/deskChrome'
+
+const HOME_CARD_ART = {
+  savings: {
+    empty: '/assets/cards/card-ZAR_empty.jpg',
+    full: '/assets/cards/card-ZAR_full.jpg',
+  },
+  mzn: {
+    empty: '/assets/cards/card-MZN_empty.jpg',
+    full: '/assets/cards/card-MZN_full.jpg',
+  },
+  earn: {
+    empty: '/assets/cards/card_rewards_empty.jpg',
+    full: '/assets/cards/card_rewards_full.jpg',
+  },
+} as const
 
 // Temporary FX rate (will be wired to real API later)
 const FX_USD_ZAR_DEFAULT = 18.1
@@ -76,21 +91,21 @@ interface CardData {
 const allCardsData: CardData[] = [
   {
     type: 'savings',
-    image: '/assets/cards/card-ZAR_231026.jpg',
+    image: HOME_CARD_ART.savings.empty,
     alt: 'Cash Card',
     width: 342,
     height: 213,
   },
   {
     type: 'mzn',
-    image: '/assets/cards/card-MZN_231026.jpg',
+    image: HOME_CARD_ART.mzn.empty,
     alt: 'MZN Cash Card',
     width: 342,
     height: 213,
   },
   {
     type: 'earn',
-    image: '/assets/cards/card_rewardsA.jpg',
+    image: HOME_CARD_ART.earn.empty,
     alt: 'Earn Card',
     width: 342,
     height: 213,
@@ -274,10 +289,6 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   const deskMode = useDeskChromeStore((s) => s.mode)
   const deskModeRef = useRef(deskMode)
   deskModeRef.current = deskMode
-  const cardsData = useMemo(() => homeCardsForMode(deskMode), [deskMode, isAdmin])
-  const VISIBLE_COUNT = Math.min(5, cardsData.length)
-  const initialOrder = Array.from({ length: cardsData.length }, (_, i) => i)
-  const [order, setOrder] = useState<number[]>(initialOrder)
   const { wallets, demoMode } = useWalletStore()
   const vaultPosition = useVaultStore((s) => s.position)
   const earnFunded = vaultHasSupply(vaultPosition)
@@ -289,6 +300,35 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   const walletMzn = Number(wallets?.cashMZN?.fiatBalance || 0)
   const walletZar = Number(wallets?.cashZAR?.fiatBalance || 0)
   const walletTransitZar = Number(wallets?.earnings?.fiatBalance || 0)
+  const earnUsd = homeEarnExpectedUsdRaw(vaultPosition)
+  const cardsData = useMemo(() => {
+    const base = homeCardsForMode(deskMode)
+    return base.map((card) => {
+      if (card.type === 'savings') {
+        return {
+          ...card,
+          image: walletZar > 0.005 ? HOME_CARD_ART.savings.full : HOME_CARD_ART.savings.empty,
+        }
+      }
+      if (card.type === 'mzn') {
+        return {
+          ...card,
+          image: walletMzn > 0.005 ? HOME_CARD_ART.mzn.full : HOME_CARD_ART.mzn.empty,
+        }
+      }
+      if (card.type === 'earn') {
+        const funded = earnFunded || earnUsd > 0.005
+        return {
+          ...card,
+          image: funded ? HOME_CARD_ART.earn.full : HOME_CARD_ART.earn.empty,
+        }
+      }
+      return card
+    })
+  }, [deskMode, isAdmin, walletZar, walletMzn, earnFunded, earnUsd])
+  const VISIBLE_COUNT = Math.min(5, cardsData.length)
+  const initialOrder = Array.from({ length: cardsData.length }, (_, i) => i)
+  const [order, setOrder] = useState<number[]>(initialOrder)
   const mznWallet = wallets?.cashMZN as
     | {
         liquidityQueuedAtMs?: number
