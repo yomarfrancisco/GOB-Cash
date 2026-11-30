@@ -73,6 +73,38 @@ body {
   position: relative;
 }
 
+/*
+ * Phones/tablets: kill the desktop “phone bezel” body padding + flex centering.
+ * That inset shifted painted UI down while fixed chrome / hit testing stayed on
+ * the viewport — taps registered above the visible buttons on every page.
+ */
+@media (max-width: 1023px) {
+  body {
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+    min-height: 100%;
+    min-height: 100dvh;
+  }
+
+  .app-shell {
+    width: 100%;
+    min-height: 100%;
+    min-height: 100dvh;
+    height: 100%;
+    height: 100dvh;
+  }
+
+  .mobile-frame {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 /* Dashboard Container */
 .dashboard-container {
   position: relative;
