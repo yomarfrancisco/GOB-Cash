@@ -30,7 +30,7 @@ import {
 } from '@/lib/fx/enRouteSettlementTimer'
 import { resolveEnRouteBook } from '@/lib/fx/enRouteBook'
 import { useActivityStore } from '@/store/activity'
-import { useVaultStore, vaultHasSupply } from '@/store/vault'
+import { useVaultStore } from '@/store/vault'
 import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
 import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
 
