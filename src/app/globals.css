@@ -599,6 +599,8 @@ body {
   overflow: hidden;
   border-radius: inherit;
   line-height: 0;
+  /* Dark fallback so hairline gaps never flash white casing */
+  background: #2a1c24;
 }
 
 /* Next.js Image wrapper span defaults to inline-block; force block */
