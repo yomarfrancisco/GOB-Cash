@@ -78,17 +78,29 @@ export function parseEarnAgent(raw: unknown): EarnAgentState {
   }
 }
 
+const EARN_AGENT_HTTP =
+  'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent'
+
 export function buildAgentPrompt(params: { code: string; wallet: string }): string {
   const wallet = params.wallet || '{WALLET}'
+  const code = params.code
   return [
     'Connect to PAGA Treasury as my capital-provider agent.',
     '',
-    'MCP server: https://mcp.mozpaga.xyz',
-    `Pairing code: ${params.code} (expires in 15 min)`,
+    `HTTP tools endpoint (POST JSON): ${EARN_AGENT_HTTP}`,
+    `Pairing code: ${code} (expires in 15 min)`,
+    '',
+    `1) Pair: POST {"tool":"pair","code":"${code}","name":"Treasury bot"}`,
+    '   → save api_key from the response.',
+    '2) Then call tools with header Authorization: Bearer <api_key>',
+    '   Examples: {"tool":"get_opportunity"} {"tool":"get_position"}',
+    '   {"tool":"supply","amountUsdc":100}  (offers idle USDC into the cycle)',
+    '   {"tool":"deposit_instructions","amountUsdc":100}  (Solana Pay URL; you sign)',
     '',
     `You may: read the opportunity feed, supply USDC from ${wallet}, cancel`,
     'idle offers and request redemptions, within my mandate.',
     `Never send funds anywhere except ${wallet}.`,
+    'PAGA never holds your keys. ChatGPT mobile cannot attach custom MCP — use HTTP/curl or Cursor.',
   ].join('\n')
 }
 

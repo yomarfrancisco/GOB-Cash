@@ -16,7 +16,9 @@ function db() {
 }
 
 const PAIRING_TTL_MS = 15 * 60 * 1000
-const MCP_URL = 'https://mcp.mozpaga.xyz'
+/** Live HTTP tool host (Firebase). mcp.mozpaga.xyz is not a ChatGPT plugin yet. */
+const MCP_URL =
+  'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent'
 
 const DEFAULT_MANDATE = {
   maxAllocationUsdc: 5000,
@@ -96,12 +98,20 @@ function buildPrompt(code: string, wallet: string): string {
   return [
     'Connect to PAGA Treasury as my capital-provider agent.',
     '',
-    `MCP server: ${MCP_URL}`,
+    `HTTP tools endpoint (POST JSON): ${MCP_URL}`,
     `Pairing code: ${code} (expires in 15 min)`,
+    '',
+    '1) Pair: POST {"tool":"pair","code":"' + code + '","name":"Treasury bot"}',
+    '   → save api_key from the response.',
+    '2) Then call tools with header Authorization: Bearer <api_key>',
+    '   Examples: {"tool":"get_opportunity"} {"tool":"get_position"}',
+    '   {"tool":"supply","amountUsdc":100}  (offers idle USDC into the cycle)',
+    '   {"tool":"deposit_instructions","amountUsdc":100}  (Solana Pay URL; you sign)',
     '',
     `You may: read the opportunity feed, supply USDC from ${w}, cancel`,
     'idle offers and request redemptions, within my mandate.',
     `Never send funds anywhere except ${w}.`,
+    'PAGA never holds your keys. ChatGPT mobile cannot attach custom MCP — use HTTP/curl or Cursor.',
   ].join('\n')
 }
 

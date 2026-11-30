@@ -593,10 +593,14 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     .get()
   const cycles = cyclesSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
 
-  const [opportunitySnap, rateSnaps] = await Promise.all([
-    db().collection('vaultOpportunity').doc('current').get(),
-    db().collection('vaultRateSnapshots').orderBy('atMs', 'desc').limit(14).get(),
-  ])
+  // Warm live opportunity so metrics aren't null before the first agent call.
+  const { getOpportunityFeed } = await import('./capitalOpportunityStore')
+  const feed = await getOpportunityFeed(null)
+  const rateSnaps = await db()
+    .collection('vaultRateSnapshots')
+    .orderBy('atMs', 'desc')
+    .limit(14)
+    .get()
 
   return {
     atMs: Date.now(),
@@ -607,11 +611,12 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     offerUids: agentUids.size,
     connectedAgents: agentUids.size,
     recentCycles: cycles,
-    opportunity: opportunitySnap.exists ? opportunitySnap.data() : null,
+    opportunity: feed.opportunity,
     rateSnapshots: rateSnaps.docs.map((d) => ({ id: d.id, ...d.data() })),
     notes: [
-      'Phase C: get_opportunity reads live vaultOpportunity/current + vaultRateSnapshots.',
-      '15:00 desk commit / 09:05 settle still drive the cycle; margin floor = filled×return until corridor PnL is booked.',
+      'Metrics OK with zeros means nothing offered/committed yet — use Seed commit below or agent supply.',
+      'ChatGPT mobile cannot use custom MCP; pair via HTTP to vault_mcpEarnAgent or use Cursor.',
+      '15:00 desk commit / 09:05 settle; margin floor = filled×return until corridor PnL is booked.',
     ],
   }
 }
