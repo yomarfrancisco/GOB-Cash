@@ -73,11 +73,11 @@
 }
 
 .transferValue {
-  font-size: 26px;
+  font-size: clamp(15px, 4.6vw, 26px);
   font-weight: 700;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
@@ -333,11 +333,16 @@
   color: var(--desk-muted, #5e5e66);
 }
 
+.fundTile {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .how {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 18px;
 }
 
 .howBody {
@@ -367,11 +372,6 @@
 
 .howChevron {
   flex: 0 0 22px;
-  transition: transform 160ms ease;
-}
-
-.howChevronOpen {
-  transform: rotate(180deg);
 }
 
 .howList {

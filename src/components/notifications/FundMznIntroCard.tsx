@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import type { ActivityItem } from '@/store/activity'
 import {
-  FUND_MZN_ACCOUNT_NUMBER,
-  FUND_MZN_BANK,
-  FUND_MZN_RECIPIENT,
-} from '@/lib/notifications/welcomeSignIn'
+  buildFundPaymentReference,
+  FUND_MZN_ACCOUNTS,
+  indexForFundAccountNumber,
+} from '@/lib/notifications/fundMznAccounts'
 import { MZN_PER_ZAR, sellMznPerZar, zarToMzn } from '@/lib/mznZar'
 import {
   formatDeskMajorMzn,
@@ -20,7 +20,7 @@ import styles from './FundMznIntroCard.module.css'
 function HowChevron({ open }: { open: boolean }) {
   return (
     <svg
-      className={[styles.howChevron, open ? styles.howChevronOpen : ''].filter(Boolean).join(' ')}
+      className={styles.howChevron}
       width="22"
       height="22"
       viewBox="0 0 18 18"
@@ -31,6 +31,7 @@ function HowChevron({ open }: { open: boolean }) {
       strokeLinejoin="round"
       aria-hidden
     >
+      {/* Same language as Earn vault: down when closed, up when open. */}
       {open ? <path d="m4 11 5-5 5 5" /> : <path d="m4 7 5 5 5-5" />}
     </svg>
   )
@@ -149,21 +150,6 @@ function resolveWireAmounts(
   return { zar, mzn }
 }
 
-/** Prefer the configured 13-digit NIB over any shorter account-shaped value. */
-function resolveFundNib(item: ActivityItem): string {
-  const candidates = [
-    item.fundAccountNumber,
-    item.deskLedgerRows?.find((row) => /^nib$/i.test(row.label))?.value,
-    item.deskLedgerRows?.find((row) => /^account$/i.test(row.label))?.value,
-    FUND_MZN_ACCOUNT_NUMBER,
-  ]
-  for (const raw of candidates) {
-    const digits = String(raw || '').replace(/\s/g, '')
-    if (/^\d{13}$/.test(digits)) return digits
-  }
-  return FUND_MZN_ACCOUNT_NUMBER
-}
-
 export function FundMznIntroCard({
   item,
   locale: localeProp = 'en',
@@ -177,6 +163,9 @@ export function FundMznIntroCard({
 }) {
   const isWire = item.routingAction === 'fund_wire'
   const [locale, setLocale] = useState<FundIntroLocale>(localeProp)
+  const [accountIdx, setAccountIdx] = useState(() =>
+    indexForFundAccountNumber(item.fundAccountNumber)
+  )
   const [animProgress, setAnimProgress] = useState(0)
   const [inView, setInView] = useState(true)
   const [howOpen, setHowOpen] = useState(false)
@@ -244,16 +233,31 @@ export function FundMznIntroCard({
   }, [inView])
 
   const copy = COPY[locale]
-  const account = resolveFundNib(item)
-  const reference =
+  const selected = FUND_MZN_ACCOUNTS[accountIdx] || FUND_MZN_ACCOUNTS[0]
+  const account = selected.nib
+  const recipient = selected.recipient
+  const bank = selected.bankShort
+  const [referencesById] = useState(() => {
+    const map: Record<string, string> = {}
+    for (const a of FUND_MZN_ACCOUNTS) {
+      map[a.id] = buildFundPaymentReference(a.refCode)
+    }
+    return map
+  })
+  const existingMozaRef =
     item.paymentReference ||
     item.deskLedgerRows?.find((row) => /^reference$/i.test(row.label))?.value ||
     ''
-  const recipient =
-    item.deskLedgerRows?.find((row) => /^recipient$/i.test(row.label) || /^name$/i.test(row.label))
-      ?.value || FUND_MZN_RECIPIENT
-  const bank = item.deskLedgerRows?.find((row) => /^bank$/i.test(row.label))?.value || FUND_MZN_BANK
+  const reference =
+    selected.id === 'MOZA' && existingMozaRef
+      ? existingMozaRef
+      : referencesById[selected.id] || buildFundPaymentReference(selected.refCode)
   const [copiedKey, setCopiedKey] = useState<'account' | 'reference' | null>(null)
+
+  const cycleAccount = () => {
+    setAccountIdx((i) => (i + 1) % FUND_MZN_ACCOUNTS.length)
+    setCopiedKey(null)
+  }
 
   const liveSell =
     typeof sellMznPerZarProp === 'number' && sellMznPerZarProp > 0
@@ -304,7 +308,19 @@ export function FundMznIntroCard({
         </p>
       ) : null}
 
-      <section className={styles.watch} aria-label={bank}>
+      <section
+        className={`${styles.watch} ${styles.fundTile}`}
+        aria-label={`${selected.bankFull}. Tap to switch funding account.`}
+        onClick={cycleAccount}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            cycleAccount()
+          }
+        }}
+        role="button"
+        tabIndex={0}
+      >
         <h3 className={styles.watchTitle}>{bank}</h3>
         <div className={styles.transferPanel}>
           <div className={styles.transferBlock}>
