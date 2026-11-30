@@ -10,7 +10,7 @@ import styles from './AgentCard.module.css'
 function AgentLogoStack() {
   return (
     <span className={styles.logoStack} aria-label="Works with Claude, Cursor and ChatGPT">
-      <span className={styles.logoTile} style={{ zIndex: 1 }}>
+      <span className={styles.logoTile} style={{ zIndex: 3 }}>
         <Image
           src="/assets/agents/claude.png"
           alt=""
@@ -32,7 +32,7 @@ function AgentLogoStack() {
       </span>
       <span
         className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoChatgpt}`}
-        style={{ zIndex: 3 }}
+        style={{ zIndex: 1 }}
       >
         <Image
           src="/assets/agents/chatgpt.jpg"
