@@ -376,6 +376,7 @@
 .checkBody {
   margin-top: 2px;
   font-size: 13px;
+  font-weight: 500;
   color: #5e5e66;
 }
 
@@ -390,7 +391,7 @@
   border-radius: 999px;
   background: #18181b;
   color: #fff;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 

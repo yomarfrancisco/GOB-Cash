@@ -265,6 +265,7 @@
   gap: 10px;
   margin: 0;
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--desk-ink-2, #3a3a40);
 }
@@ -364,7 +365,7 @@
   align-self: flex-start;
   font-family: inherit;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 700;
   color: var(--desk-ink, #18181b);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -387,7 +388,8 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.45;
   color: var(--desk-ink-2, #3a3a40);
 }
