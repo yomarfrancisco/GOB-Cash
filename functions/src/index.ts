@@ -118,4 +118,11 @@ export {
   vault_runDeskCapitalSettle,
   vault_bookCorridorMargin,
 } from './vault/capitalCycleJobs'
+export {
+  desk_createAgentPairing,
+  desk_setAgentStatus,
+  desk_revokeAgent,
+  desk_mcpRoutingAgent,
+  desk_expireAgentPairings,
+} from './desk/routingAgent'
 

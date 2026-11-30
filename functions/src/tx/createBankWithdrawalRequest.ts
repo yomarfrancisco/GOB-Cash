@@ -13,14 +13,25 @@ import { fetchQuotedMznPerZar } from '../fx/quotedMznZar'
 
 const db = admin.firestore()
 
-export const tx_createBankWithdrawalRequest = functions
-  .region('us-central1')
-  .https.onCall(async (data, context) => {
-    if (!context.auth) {
-      throw new functions.https.HttpsError('unauthenticated', 'Login required')
-    }
+export type BankWithdrawalRequestInput = {
+  country: string
+  bankName?: string
+  accountHolderName: string
+  accountNumber: string
+  swiftBic: string
+  sourceCurrency?: 'MZN' | 'ZAR'
+  amountMZN?: number
+  amountZAR?: number
+  linkedBankId?: string | null
+  groupId?: string | null
+}
 
-    const userId = context.auth.uid
+/** Shared core for UI callable + desk routing agent split_payout. */
+export async function createBankWithdrawalRequestForUser(
+  userId: string,
+  data: BankWithdrawalRequestInput,
+  opts?: { instructionSource?: string; recordingSource?: string }
+): Promise<{ txId: string; bankWithdrawalId: string }> {
     const {
       country,
       bankName,
@@ -31,6 +42,8 @@ export const tx_createBankWithdrawalRequest = functions
     const sourceCurrency = data?.sourceCurrency === 'MZN' ? 'MZN' : 'ZAR'
     const rawAmountMZN = typeof data.amountMZN === 'number' ? data.amountMZN : 0
     const rawAmountZAR = typeof data.amountZAR === 'number' ? data.amountZAR : 0
+    const instructionSource = opts?.instructionSource || 'USER_INSTRUCTED'
+    const recordingSource = opts?.recordingSource || 'USER_UI'
 
     // Validate input
     if (sourceCurrency === 'MZN') {
@@ -129,8 +142,8 @@ export const tx_createBankWithdrawalRequest = functions
       // Corridor instruction (manual confirmation still happens in Firebase)
       transactionType: 'WITHDRAWAL',
       uiAction: 'WITHDRAW',
-      instructionSource: 'USER_INSTRUCTED',
-      recordingSource: 'USER_UI',
+      instructionSource,
+      recordingSource,
       executionChannel: 'EXTERNAL_BANK',
       sourceCurrency,
       currency: sourceCurrency,
@@ -175,7 +188,7 @@ export const tx_createBankWithdrawalRequest = functions
       kind: 'WITHDRAWAL_INSTRUCTED',
       title: activityTitle,
       body: activityBody,
-      actorType: 'ai_manager',
+      actorType: instructionSource === 'AGENT_INSTRUCTED' ? 'routing_ai' : 'ai_manager',
       avatarKind: 'zar_withdrawn',
       amountCurrency: sourceCurrency,
       amountValue: sourceAmount,
@@ -184,7 +197,7 @@ export const tx_createBankWithdrawalRequest = functions
       destinationBankName: bankDisplayName,
       txId,
       createdAt: now,
-      recordingSource: 'USER_UI',
+      recordingSource,
     }
 
     // Reserve the selected wallet and write transaction, bank withdrawal record, and message atomically
@@ -242,6 +255,15 @@ export const tx_createBankWithdrawalRequest = functions
       txId,
       bankWithdrawalId: txId,
     }
+}
+
+export const tx_createBankWithdrawalRequest = functions
+  .region('us-central1')
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError('unauthenticated', 'Login required')
+    }
+    return createBankWithdrawalRequestForUser(context.auth.uid, data as BankWithdrawalRequestInput)
   })
 
 export const onBankWithdrawalCreated = functions

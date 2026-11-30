@@ -5,17 +5,11 @@ import Image from 'next/image'
 import { useNotificationStore } from '@/store/notifications'
 import { useRoutingAiStore } from '@/store/routingAi'
 import { DESK_TEAM } from '@/lib/desk/threadModel'
+import { createDeskAgentPairing } from '@/lib/desk/routingAgentClient'
+import { DESK_ROUTING_AI_ENABLED } from '@/config/featureFlags'
 import { AgentLogoStack } from './AgentLogoStack'
 import styles from './AiOfferMessage.module.css'
 import activity from '@/app/activity/activity.module.css'
-
-const MOCK_PROMPT = `Connect to PAGA as my routing AI.
-
-You may: read rates and payments, split payouts with verified accounts,
-hold rands that earn while they fund deliveries, and pay held rands out.
-Never pay in. Only see my data.
-
-(Mock prompt — pairing not live yet.)`
 
 function CopyIcon() {
   return (
@@ -44,6 +38,7 @@ export function AiOfferMessage() {
   const aiState = useRoutingAiStore((s) => s.aiState)
   const setAiState = useRoutingAiStore((s) => s.setAiState)
   const [busy, setBusy] = useState(false)
+  const [lastPrompt, setLastPrompt] = useState<string | null>(null)
   const waiting = aiState === 'waiting'
   const agent = DESK_TEAM.sam
 
@@ -51,31 +46,41 @@ export function AiOfferMessage() {
     if (busy) return
     setBusy(true)
     try {
-      const ok = await copyText(MOCK_PROMPT)
+      let prompt = lastPrompt
+      if (DESK_ROUTING_AI_ENABLED) {
+        const res = await createDeskAgentPairing()
+        prompt = res.prompt
+        setLastPrompt(res.prompt)
+      } else if (!prompt) {
+        prompt =
+          'Desk routing AI is temporarily disabled. Set NEXT_PUBLIC_DESK_ROUTING_AI=1 to enable.'
+      }
+      const ok = await copyText(prompt || '')
       if (ok) {
         useNotificationStore.getState().pushNotification({
           kind: 'payment_sent',
           title: 'Prompt copied',
-          body: 'Paste it into Claude, Cursor or ChatGPT.',
+          body: 'Paste it into Claude or Cursor (HTTP tools). ChatGPT mobile cannot attach this server yet.',
           skipActivityStore: true,
           actor: { type: 'system', name: 'PAGA' },
         })
         setAiState('waiting')
       }
+    } catch (err: unknown) {
+      useNotificationStore.getState().pushNotification({
+        kind: 'payment_sent',
+        title: 'Could not start pairing',
+        body: err instanceof Error ? err.message : 'Try again',
+        skipActivityStore: true,
+        actor: { type: 'system', name: 'PAGA' },
+      })
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <article
-      className={activity.activityItem}
-      data-routing-ai-offer="true"
-      onDoubleClick={() => {
-        // Dev: double-tap offer card advances waiting → connected.
-        if (useRoutingAiStore.getState().aiState === 'waiting') setAiState('connected')
-      }}
-    >
+    <article className={activity.activityItem} data-routing-ai-offer="true">
       <div className={activity.activityAvatar}>
         <Image
           src={agent.avatar}
@@ -95,12 +100,12 @@ export function AiOfferMessage() {
           </div>
         </div>
         <p className={activity.activityBody}>
-          Ask it about rates and payments, split payouts, or hold rands and earn.
+          Ask it about rates and payments, or split payouts to your verified accounts.
         </p>
         <div className={styles.panel}>
           <div className={styles.panelTop}>
             <AgentLogoStack />
-            <p className={styles.panelHint}>Paste the prompt into Claude, Cursor or ChatGPT.</p>
+            <p className={styles.panelHint}>Paste the prompt into Claude or Cursor.</p>
           </div>
           {waiting ? (
             <div className={styles.waitingRow}>
@@ -123,7 +128,7 @@ export function AiOfferMessage() {
               onClick={() => void handleCopy()}
             >
               <CopyIcon />
-              Copy prompt
+              {busy ? 'Preparing…' : 'Copy prompt'}
             </button>
           )}
         </div>

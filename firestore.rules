@@ -79,6 +79,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Desk routing AI agent (Phase E). Admin SDK writes.
+    match /users/{userId}/desk/{docId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
     // Pending / confirmed Solana Pay supply requests for this user.
     match /users/{userId}/vaultSupplies/{supplyId} {
       allow read: if request.auth != null && request.auth.uid == userId;

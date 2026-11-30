@@ -3,19 +3,56 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { useRoutingAiStore } from '@/store/routingAi'
+import { revokeDeskAgent } from '@/lib/desk/routingAgentClient'
+import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
 import { ClaudeTile } from './AgentLogoStack'
 import styles from './YourAiPage.module.css'
 
-const CAPABILITIES = [
+const BASE_CAPABILITIES = [
   'See rates, payments and arrival times',
   'Split payouts with verified accounts',
+] as const
+
+const HOLD_CAPABILITIES = [
   'Hold rands, and earn while they fund deliveries',
   'Pay held rands out',
 ] as const
 
+function formatConnectedAt(ms: number | null): string {
+  if (!ms) return 'Connected'
+  try {
+    return `Connected ${new Date(ms).toLocaleString('en-ZA', {
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`
+  } catch {
+    return 'Connected'
+  }
+}
+
 export function YourAiPage({ onBack }: { onBack: () => void }) {
-  const disconnect = useRoutingAiStore((s) => s.disconnect)
+  const disconnectLocal = useRoutingAiStore((s) => s.disconnect)
+  const meta = useRoutingAiStore((s) => s.agentMeta)
   const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const capabilities = DESK_AI_HOLD_CONVERT_ENABLED
+    ? [...BASE_CAPABILITIES, ...HOLD_CAPABILITIES]
+    : [...BASE_CAPABILITIES]
+
+  const handleDisconnect = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await revokeDeskAgent()
+    } catch {
+      // Still clear local UI if revoke fails (already gone).
+    }
+    disconnectLocal()
+    onBack()
+    setBusy(false)
+  }
 
   return (
     <section className={styles.root} aria-label="Your AI">
@@ -26,16 +63,18 @@ export function YourAiPage({ onBack }: { onBack: () => void }) {
       <div className={styles.identityCard}>
         <ClaudeTile size={28} />
         <div className={styles.identityCopy}>
-          <div className={styles.identityName}>Claude</div>
-          <div className={styles.identityMeta}>Connected Tue 09:10</div>
+          <div className={styles.identityName}>{meta.name || 'Your AI'}</div>
+          <div className={styles.identityMeta}>{formatConnectedAt(meta.connectedAtMs)}</div>
         </div>
-        <span className={styles.pillActive}>Active</span>
+        <span className={styles.pillActive}>
+          {meta.status === 'paused' ? 'Paused' : 'Active'}
+        </span>
       </div>
 
       <div className={styles.canCard}>
         <div className={styles.canTitle}>Your AI can</div>
         <ul className={styles.canList}>
-          {CAPABILITIES.map((line) => (
+          {capabilities.map((line) => (
             <li key={line} className={styles.canRow}>
               <span className={styles.tick} aria-hidden>
                 <Check size={14} strokeWidth={2.8} />
@@ -46,9 +85,19 @@ export function YourAiPage({ onBack }: { onBack: () => void }) {
         </ul>
       </div>
 
-      <p className={styles.note}>It can&apos;t pay in, and it only sees your data.</p>
+      <p className={styles.note}>
+        It can&apos;t pay in, and it only sees your data.
+        {!DESK_AI_HOLD_CONVERT_ENABLED
+          ? ' Hold / convert stay off until legal review.'
+          : null}
+      </p>
 
-      <button type="button" className={styles.disconnect} onClick={() => setConfirm(true)}>
+      <button
+        type="button"
+        className={styles.disconnect}
+        onClick={() => setConfirm(true)}
+        disabled={busy}
+      >
         Disconnect
       </button>
 
@@ -66,12 +115,10 @@ export function YourAiPage({ onBack }: { onBack: () => void }) {
               <button
                 type="button"
                 className={styles.confirmBtn}
-                onClick={() => {
-                  disconnect()
-                  onBack()
-                }}
+                disabled={busy}
+                onClick={() => void handleDisconnect()}
               >
-                Disconnect
+                {busy ? '…' : 'Disconnect'}
               </button>
             </div>
           </div>
