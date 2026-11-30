@@ -333,54 +333,6 @@ export function FundMznIntroCard({
         </div>
       </section>
 
-      <section className={styles.watch} aria-label={copy.watchTitle}>
-        <h3 className={styles.watchTitle}>
-          {isWire
-            ? locale === 'pt'
-              ? 'O que acontece no cartão'
-              : 'What lands on your card'
-            : copy.watchTitle}
-        </h3>
-        <div className={styles.miniCard} aria-hidden>
-          <div className={styles.miniCardAmt}>{formatDeskMajorZar(demoZar)}</div>
-          <div className={styles.miniCardApprox}>≈ {formatDeskMajorMzn(demoMzn)}</div>
-          <span className={styles.ratePill}>{liveSell.toFixed(2)} Mt/R</span>
-          <span
-            className={styles.liqTrack}
-            title="Liquidity bar"
-            role="img"
-            aria-label={`Liquid ${Math.round(liquidFillPct)} percent`}
-          >
-            <span
-              className={styles.liqFill}
-              style={{ width: `${Math.max(0, Math.min(100, liquidFillPct))}%` }}
-            />
-          </span>
-        </div>
-        <p className={styles.explain}>
-          <span className={styles.explainIcon} aria-hidden>
-            <span className={styles.explainIconBar} />
-          </span>
-          <span>
-            {isWire ? (
-              locale === 'pt' ? (
-                <>
-                  A <strong>barra verde</strong> mostra quanto deste financiamento fica líquido já
-                  (até <strong>R100.000</strong>/dia). O restante às <strong>09:00</strong>.
-                </>
-              ) : (
-                <>
-                  The <strong>green bar</strong> shows how much of this fund is liquid now (up to{' '}
-                  <strong>R100,000</strong>/day). The rest lands at <strong>09:00</strong>.
-                </>
-              )
-            ) : (
-              copy.explain
-            )}
-          </span>
-        </p>
-      </section>
-
       <div className={styles.how}>
         <button
           type="button"
@@ -402,16 +354,65 @@ export function FundMznIntroCard({
           />
         </button>
         {howOpen ? (
-          <ol className={styles.howList}>
-            {copy.howSteps.map((step, i) => (
-              <li key={i} className={styles.howItem}>
-                <span className={styles.howIndex} aria-hidden>
-                  {i + 1}.
+          <div className={styles.howBody}>
+            <section className={styles.watch} aria-label={copy.watchTitle}>
+              <h3 className={styles.watchTitle}>
+                {isWire
+                  ? locale === 'pt'
+                    ? 'O que acontece no cartão'
+                    : 'What lands on your card'
+                  : copy.watchTitle}
+              </h3>
+              <div className={styles.miniCard} aria-hidden>
+                <div className={styles.miniCardAmt}>{formatDeskMajorZar(demoZar)}</div>
+                <div className={styles.miniCardApprox}>≈ {formatDeskMajorMzn(demoMzn)}</div>
+                <span className={styles.ratePill}>{liveSell.toFixed(2)} Mt/R</span>
+                <span
+                  className={styles.liqTrack}
+                  title="Liquidity bar"
+                  role="img"
+                  aria-label={`Liquid ${Math.round(liquidFillPct)} percent`}
+                >
+                  <span
+                    className={styles.liqFill}
+                    style={{ width: `${Math.max(0, Math.min(100, liquidFillPct))}%` }}
+                  />
                 </span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
+              </div>
+              <p className={styles.explain}>
+                <span className={styles.explainIcon} aria-hidden>
+                  <span className={styles.explainIconBar} />
+                </span>
+                <span>
+                  {isWire ? (
+                    locale === 'pt' ? (
+                      <>
+                        A <strong>barra verde</strong> mostra quanto deste financiamento fica líquido já
+                        (até <strong>R100.000</strong>/dia). O restante às <strong>09:00</strong>.
+                      </>
+                    ) : (
+                      <>
+                        The <strong>green bar</strong> shows how much of this fund is liquid now (up to{' '}
+                        <strong>R100,000</strong>/day). The rest lands at <strong>09:00</strong>.
+                      </>
+                    )
+                  ) : (
+                    copy.explain
+                  )}
+                </span>
+              </p>
+            </section>
+            <ol className={styles.howList}>
+              {copy.howSteps.map((step, i) => (
+                <li key={i} className={styles.howItem}>
+                  <span className={styles.howIndex} aria-hidden>
+                    {i + 1}.
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
         ) : null}
       </div>
     </div>

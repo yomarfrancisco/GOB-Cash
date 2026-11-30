@@ -339,6 +339,12 @@
   gap: 8px;
 }
 
+.howBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .howToggle {
   appearance: none;
   border: 0;
