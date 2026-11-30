@@ -40,7 +40,7 @@
   border-radius: 14px;
   background-color: #2c2c2e;
   background-image: url('/assets/cards/card_desk_zar.jpg');
-  background-size: cover;
+  background-size: 112% 112%;
   background-position: center;
   color: #f5f5f5;
   box-sizing: border-box;
