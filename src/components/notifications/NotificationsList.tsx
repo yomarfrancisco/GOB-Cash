@@ -26,7 +26,12 @@ import {
 import { startSupplyUsdcWithPhantom } from '@/lib/vault/supplyUsdcClient'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import { useEarnAgentStore } from '@/store/earnAgent'
+import { useRoutingAiStore } from '@/store/routingAi'
 import { EarnVaultVisual } from '@/components/notifications/EarnVaultVisual'
+import { AiOfferMessage } from '@/components/notifications/AiOfferMessage'
+import { ConnectedAiBar } from '@/components/notifications/ConnectedAiBar'
+import { YourAiPage } from '@/components/notifications/YourAiPage'
+import { RoutingAiConnectedFeed } from '@/components/notifications/RoutingAiConnectedFeed'
 import { useRoutingPlaybackStore } from '@/store/routingPlayback'
 import { useAuthStore } from '@/store/auth'
 import { formatRelativeShort } from '@/lib/formatRelativeTime'
@@ -589,6 +594,7 @@ function ActivityItemCard({
   const router = useRouter()
   const closeNotifications = useNotificationsStore((s) => s.closeNotifications)
   const profile = useUserProfileStore((s) => s.profile)
+  const routingAiState = useRoutingAiStore((s) => s.aiState)
   const isCopied = isCopiedActivity(item)
   // Persist-only — never infer from planMode (bank notices must stay clean).
   const planChip = item.simulated === true && item.deskPlanChip ? item.deskPlanChip : null
@@ -967,7 +973,13 @@ function ActivityItemCard({
     )
   }
 
+  const showAiOfferAfter =
+    isPaidOut &&
+    isFirstPaidOutMessage(item, paidOutItems) &&
+    (routingAiState === 'offered' || routingAiState === 'waiting')
+
   return (
+    <>
     <article
       className={styles.activityItem}
       data-desk-item-at={item.createdAt}
@@ -1375,6 +1387,8 @@ function ActivityItemCard({
         ) : null}
       </div>
     </article>
+    {showAiOfferAfter ? <AiOfferMessage /> : null}
+    </>
   )
 }
 
@@ -1632,6 +1646,13 @@ export function NotificationsList({
   const setDeskChromeMode = useDeskChromeStore((s) => s.setMode)
   const manageAgentOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageAgentOpen = useEarnAgentStore((s) => s.setManageOpen)
+  const routingAiState = useRoutingAiStore((s) => s.aiState)
+  const cycleRoutingAi = useRoutingAiStore((s) => s.cycleAiState)
+  const yourAiOpen = useRoutingAiStore((s) => s.yourAiOpen)
+  const setYourAiOpen = useRoutingAiStore((s) => s.setYourAiOpen)
+  const hideHeaderChrome =
+    (deskChromeMode === 'earn' && manageAgentOpen) ||
+    (deskChromeMode === 'desk' && yourAiOpen)
   const latestAwaitingId = useMemo(
     () => (deskBlocked ? null : latestAwaitingRoutingId(allItems)),
     [allItems, deskBlocked]
@@ -1778,9 +1799,10 @@ export function NotificationsList({
       return
     }
     setManageAgentOpen(false)
+    setYourAiOpen(false)
     bottomPinnedRef.current = true
     feed.scrollTop = feed.scrollHeight
-  }, [deskChromeMode, setManageAgentOpen])
+  }, [deskChromeMode, setManageAgentOpen, setYourAiOpen])
 
   // Keep the latest post pinned while the desk opens and while content grows
   // (typewriter text, grouped ledgers, images). Manual upward scrolling releases the pin.
@@ -1988,6 +2010,11 @@ export function NotificationsList({
         className={listStyles.conversationList}
         data-desk-feed
         data-earn-panel={deskChromeMode === 'earn' ? 'true' : undefined}
+        data-ai-bar={
+          deskChromeMode === 'desk' && routingAiState === 'connected' && !yourAiOpen
+            ? 'true'
+            : undefined
+        }
       >
         <div className={`${styles.activityContainer} ${styles.deskFeed}`} ref={listRootRef}>
           {deskChromeMode === 'earn' ? (
@@ -1995,6 +2022,10 @@ export function NotificationsList({
               <EarnVaultVisual
                 onSupply={() => startSupplyUsdcWithPhantom()}
               />
+            </div>
+          ) : yourAiOpen ? (
+            <div className={styles.activityList}>
+              <YourAiPage onBack={() => setYourAiOpen(false)} />
             </div>
           ) : (
             <>
@@ -2017,12 +2048,13 @@ export function NotificationsList({
               <ActivitySection title="Last 7 days" items={last7Days} {...sectionProps} />
               <ActivitySection title="Yesterday" items={yesterday} {...sectionProps} />
               <ActivitySection title="Today" items={today} {...sectionProps} />
+              {routingAiState === 'connected' ? <RoutingAiConnectedFeed /> : null}
               {reveal.showDots && !thinkingItem ? (
                 <div className={styles.activityList}>
                   <ThinkingPlaceholder speaker={nextRevealSpeaker} />
                 </div>
               ) : null}
-              {feedItems.length === 0 && (
+              {feedItems.length === 0 && routingAiState !== 'connected' && (
                 <p className={styles.emptyState}>
                   {searchQuery.trim()
                     ? 'No matching payment activity.'
@@ -2033,7 +2065,7 @@ export function NotificationsList({
           )}
         </div>
       </div>
-      {deskChromeMode === 'earn' && manageAgentOpen ? (
+      {hideHeaderChrome ? (
         <div className={listStyles.deskExitDock} aria-hidden />
       ) : (
         <div className={listStyles.deskExitDock}>
@@ -2048,6 +2080,27 @@ export function NotificationsList({
             aria-label="Desk"
             aria-pressed={deskChromeMode === 'desk'}
             onClick={() => setDeskChromeMode('desk')}
+            onContextMenu={(event) => {
+              // Dev: long-press / right-click lamp cycles AI mock states.
+              event.preventDefault()
+              cycleRoutingAi()
+            }}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return
+              const target = event.currentTarget
+              const timer = window.setTimeout(() => {
+                cycleRoutingAi()
+              }, 650)
+              const clear = () => {
+                window.clearTimeout(timer)
+                target.removeEventListener('pointerup', clear)
+                target.removeEventListener('pointerleave', clear)
+                target.removeEventListener('pointercancel', clear)
+              }
+              target.addEventListener('pointerup', clear)
+              target.addEventListener('pointerleave', clear)
+              target.addEventListener('pointercancel', clear)
+            }}
           >
             <DeskLampIcon size={22} />
           </button>
@@ -2068,7 +2121,7 @@ export function NotificationsList({
           </button>
         </div>
       )}
-      {deskChromeMode === 'earn' && manageAgentOpen ? null : (
+      {hideHeaderChrome ? null : (
         <div className={listStyles.deskCloseDock}>
           <button
             type="button"
@@ -2076,6 +2129,7 @@ export function NotificationsList({
             aria-label="Close"
             onClick={() => {
               setManageAgentOpen(false)
+              setYourAiOpen(false)
               closeNotifications()
             }}
           >
@@ -2083,6 +2137,11 @@ export function NotificationsList({
           </button>
         </div>
       )}
+      {deskChromeMode === 'desk' &&
+      routingAiState === 'connected' &&
+      !yourAiOpen ? (
+        <ConnectedAiBar />
+      ) : null}
     </>
   )
 }

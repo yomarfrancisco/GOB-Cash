@@ -1,51 +1,11 @@
 'use client'
 
-import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import { useNotificationStore } from '@/store/notifications'
 import { useEarnAgentStore } from '@/store/earnAgent'
 import { createAgentPairing } from '@/lib/vault/earnAgentClient'
+import { AgentLogoStack } from './AgentLogoStack'
 import styles from './AgentCard.module.css'
-
-function AgentLogoStack() {
-  return (
-    <span className={styles.logoStack} aria-label="Works with Claude, Cursor and ChatGPT">
-      <span className={styles.logoTile} style={{ zIndex: 3 }}>
-        <Image
-          src="/assets/agents/claude.png"
-          alt=""
-          width={34}
-          height={34}
-          className={styles.logoImg}
-          unoptimized
-        />
-      </span>
-      <span className={`${styles.logoTile} ${styles.logoOverlap}`} style={{ zIndex: 2 }}>
-        <Image
-          src="/assets/agents/cursor.png"
-          alt=""
-          width={34}
-          height={34}
-          className={styles.logoImg}
-          unoptimized
-        />
-      </span>
-      <span
-        className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoChatgpt}`}
-        style={{ zIndex: 1 }}
-      >
-        <Image
-          src="/assets/agents/chatgpt.jpg"
-          alt=""
-          width={34}
-          height={34}
-          className={styles.logoChatgptImg}
-          unoptimized
-        />
-      </span>
-    </span>
-  )
-}
 
 function CopyIcon() {
   return (

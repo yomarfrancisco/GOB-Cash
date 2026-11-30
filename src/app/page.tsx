@@ -36,6 +36,7 @@ import { useVaultStore } from '@/store/vault'
 import { VAULT_WITHDRAW_REQUEST_EVENT } from '@/lib/vault/requestVaultWithdrawFlow'
 import { liveNoteRatePct } from '@/lib/vault/deliveryNote'
 import { useDeskChromeStore } from '@/store/deskChrome'
+import { applyRoutingAiQueryParam } from '@/store/routingAi'
 import HomeStreamSection from '@/components/HomeStreamSection'
 import { DEMO_ANIMATIONS_ENABLED } from '@/lib/flags'
 import { startDemoNotificationEngine, stopDemoNotificationEngine } from '@/lib/demo/demoNotificationEngine'
@@ -210,20 +211,34 @@ function HomeContent() {
   }, [authReady, isAuthed, openConversionKeypad, router])
 
   // Deep-link quarantine: ?desk=1 / ?activity=1 opens the routing desk on Home.
+  // Optional ?ai=none|offered|waiting|connected sets the Part 24 mock AI state.
   useEffect(() => {
     if (!authReady || typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
-    if (params.get('desk') !== '1' && params.get('activity') !== '1') return
+    const aiParam = params.get('ai')
+    const openDeskParam = params.get('desk') === '1' || params.get('activity') === '1'
+    let changed = false
 
-    const openDesk = () => useNotificationsStore.getState().openNotifications()
-    if (!isAuthed) {
-      requireAuth(openDesk)
-    } else {
-      openDesk()
+    if (aiParam && applyRoutingAiQueryParam(aiParam)) {
+      changed = true
+      params.delete('ai')
     }
 
-    params.delete('desk')
-    params.delete('activity')
+    if (openDeskParam || Boolean(aiParam)) {
+      const openDesk = () => useNotificationsStore.getState().openNotifications()
+      if (!isAuthed) {
+        requireAuth(openDesk)
+      } else {
+        openDesk()
+      }
+      if (openDeskParam) {
+        params.delete('desk')
+        params.delete('activity')
+        changed = true
+      }
+    }
+
+    if (!changed) return
     const next = params.toString()
     router.replace(next ? `/?${next}` : '/', { scroll: false })
   }, [authReady, isAuthed, requireAuth, router])

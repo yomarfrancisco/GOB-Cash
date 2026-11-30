@@ -1,0 +1,197 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0 0 28px;
+  max-width: 600px;
+  font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
+  color: #18181b;
+}
+
+.back {
+  width: 56px;
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid #e2ded3;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #18181b;
+  cursor: pointer;
+  margin-bottom: 18px;
+}
+
+.identityCard {
+  border: 1px solid #e2ded3;
+  border-radius: 14px;
+  background: #fff;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.identityCopy {
+  flex: 1;
+  min-width: 0;
+}
+
+.identityName {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.identityMeta {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #8e8e93;
+}
+
+.pillActive {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #ddf3e8;
+  color: #2f7a55;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+}
+
+.canCard {
+  margin-top: 14px;
+  border: 1px solid #e2ded3;
+  border-radius: 14px;
+  background: #fff;
+  padding: 16px 16px 6px;
+}
+
+.canTitle {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8e8e93;
+  margin-bottom: 4px;
+}
+
+.canList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.canRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 0;
+  border-top: 1px solid #ece8dd;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #18181b;
+}
+
+.canRow:first-of-type {
+  border-top: none;
+}
+
+.tick {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: #ddf3e8;
+  color: #2f7a55;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.note {
+  margin: 14px 2px 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #5e5e66;
+}
+
+.disconnect {
+  margin-top: 18px;
+  width: 100%;
+  height: 48px;
+  border-radius: 999px;
+  border: 1.5px solid #18181b;
+  background: #fff;
+  color: #18181b;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.modalScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal {
+  width: min(430px, 100%);
+  background: #fff;
+  border-radius: 22px;
+  padding: 20px 18px 18px;
+  margin-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.modalTitle {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.modalBody {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #5e5e66;
+}
+
+.modalActions {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.cancelBtn,
+.confirmBtn {
+  height: 48px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cancelBtn {
+  border: 1.5px solid #18181b;
+  background: #fff;
+  color: #18181b;
+}
+
+.confirmBtn {
+  border: none;
+  background: #18181b;
+  color: #fff;
+}

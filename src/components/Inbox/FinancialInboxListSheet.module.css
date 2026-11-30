@@ -512,6 +512,11 @@
   padding: 92px 20px 28px;
 }
 
+/* Extra top clear when the slim AI connected bar is pinned under the docks. */
+.activityContent .conversationList[data-ai-bar='true'] {
+  padding-top: calc(var(--desk-header-h, 105px) + 48px);
+}
+
 .activityContent .conversationList {
   position: absolute;
   top: 0;
