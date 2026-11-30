@@ -22,6 +22,10 @@ import {
   capitalSettleCycle,
   sastCycleDayKey,
 } from './capitalOps'
+import {
+  recordCommitOpportunity,
+  recordSettleOpportunity,
+} from './capitalOpportunityStore'
 
 function db() {
   return admin.firestore()
@@ -106,6 +110,18 @@ export async function runCapitalCommitFromDesk(params?: {
     { merge: true }
   )
 
+  await recordCommitOpportunity({
+    cycleDay,
+    demandUsdc: demand.demandUsdc,
+    filledUsdc: result.filledUsdc,
+    cycleReturnPct,
+    lockHours,
+    expectedMarginUsdc,
+    shortfallZar: demand.shortfallZar,
+    usdZar: demand.usdZar,
+    nowMs,
+  })
+
   functions.logger.info('[capitalCycle] commit', {
     cycleDay,
     ...demand,
@@ -174,6 +190,18 @@ export async function runCapitalSettleFromCycle(params?: {
     },
     { merge: true }
   )
+
+  await recordSettleOpportunity({
+    cycleDay,
+    filledUsdc: result.totalUsedUsdc || filledUsdc,
+    cycleReturnPct,
+    lockHours: Number(cycle.lockHours) || 18,
+    realizedMarginUsdc: resolved.marginUsdc,
+    demandUsdc: Number(cycle.demandUsdc) || 0,
+    shortfallZar: cycle.shortfallZar == null ? null : Number(cycle.shortfallZar),
+    usdZar: cycle.usdZarUsed == null ? null : Number(cycle.usdZarUsed),
+    nowMs,
+  })
 
   functions.logger.info('[capitalCycle] settle', {
     marginUsdc: resolved.marginUsdc,

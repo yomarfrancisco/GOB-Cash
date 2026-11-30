@@ -9,6 +9,7 @@ import {
   capitalOffer,
   capitalRequestRedemption,
 } from './capitalOps'
+import { getOpportunityFeed } from './capitalOpportunityStore'
 
 function db() {
   return admin.firestore()
@@ -497,22 +498,8 @@ export const vault_mcpEarnAgent = functions
       }
 
       if (tool === 'get_opportunity') {
-        const cycleReturnPct = 6
-        const lockHours = 24
-        res.status(200).json({
-          ok: true,
-          opportunities: [
-            {
-              corridor: 'MZN_ZAR',
-              cycleReturnPct,
-              lockHours,
-              cutoff: '15:00 SAST',
-              returnAt: '09:00 SAST next day',
-              note: 'Offer idle USDC with tool supply (amountUsdc). Filled FIFO among eligible offers.',
-            },
-          ],
-          mandate,
-        })
+        const feed = await getOpportunityFeed(mandate)
+        res.status(200).json(feed)
         return
       }
 

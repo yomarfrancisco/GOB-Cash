@@ -46,7 +46,7 @@ export default function VaultMetricsPage() {
         Vault capital metrics
       </h1>
       <p style={{ color: '#666', fontFamily: 'system-ui, sans-serif', fontSize: 14 }}>
-        Phase B snapshot: desk-driven commit/settle cycles, open offers, connected agents.
+        Phase C snapshot: live opportunity, rate history, desk commit/settle cycles.
       </p>
       <button
         type="button"

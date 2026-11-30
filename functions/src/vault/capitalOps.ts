@@ -593,6 +593,11 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     .get()
   const cycles = cyclesSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
 
+  const [opportunitySnap, rateSnaps] = await Promise.all([
+    db().collection('vaultOpportunity').doc('current').get(),
+    db().collection('vaultRateSnapshots').orderBy('atMs', 'desc').limit(14).get(),
+  ])
+
   return {
     atMs: Date.now(),
     corridor: CAPITAL_CORRIDOR,
@@ -602,9 +607,11 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     offerUids: agentUids.size,
     connectedAgents: agentUids.size,
     recentCycles: cycles,
+    opportunity: opportunitySnap.exists ? opportunitySnap.data() : null,
+    rateSnapshots: rateSnaps.docs.map((d) => ({ id: d.id, ...d.data() })),
     notes: [
-      'Phase B: 15:00 commit from desk ZAR shortfall; 09:05 settle with margin or filled×return floor.',
-      'Call vault_runDeskCapitalCommit / vault_runDeskCapitalSettle to smoke outside the cron.',
+      'Phase C: get_opportunity reads live vaultOpportunity/current + vaultRateSnapshots.',
+      '15:00 desk commit / 09:05 settle still drive the cycle; margin floor = filled×return until corridor PnL is booked.',
     ],
   }
 }
