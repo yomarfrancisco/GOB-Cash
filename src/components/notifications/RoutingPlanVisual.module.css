@@ -48,7 +48,7 @@
   width: 78%;
   background-color: #5a2f4a;
   background-image: url('/assets/cards/card_desk_mzn.jpg');
-  background-size: 112% 112%;
+  background-size: cover;
   background-position: center top;
   z-index: 1;
 }
@@ -85,7 +85,7 @@
   padding: 16px 16px 28px;
   background-color: #2c2c2e;
   background-image: url('/assets/cards/card_desk_zar.jpg');
-  background-size: 112% 112%;
+  background-size: cover;
   background-position: center;
   color: #f5f5f5;
   box-shadow: 0 12px 32px rgba(24, 24, 27, 0.16);
@@ -120,7 +120,7 @@
   width: 78%;
   background-color: #2c2c2e;
   background-image: url('/assets/cards/card_desk_zar.jpg');
-  background-size: 112% 112%;
+  background-size: cover;
   background-position: center top;
   z-index: 1;
 }
