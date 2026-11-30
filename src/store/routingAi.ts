@@ -22,7 +22,8 @@ function parseAiParam(raw: string | null): RoutingAiState | null {
 }
 
 export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
-  aiState: 'none',
+  // Mock default: show the offer as soon as a first paid-out exists in the feed.
+  aiState: 'offered',
   yourAiOpen: false,
   setAiState: (aiState) =>
     set({
