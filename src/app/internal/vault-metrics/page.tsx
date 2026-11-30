@@ -81,7 +81,12 @@ export default function VaultMetricsPage() {
           stay 0 until someone offers USDC).
         </li>
         <li>
-          <strong>Run desk settle</strong> — settles yesterday&apos;s cycle (or empty if none).
+          <strong>Run desk settle</strong> — books corridor margin then settles yesterday&apos;s
+          cycle (09:35 cron; empty OK if none).
+        </li>
+        <li>
+          <strong>Book margin</strong> — compute reserve_instant spread → USDC onto the cycle
+          without settling.
         </li>
         <li>
           Agent pairing: Earn → Connect an agent → copy prompt → use <strong>Cursor</strong> or
@@ -108,6 +113,14 @@ export default function VaultMetricsPage() {
           onClick={() => call('vault_runDeskCapitalSettle')}
         >
           {busy && lastAction === 'vault_runDeskCapitalSettle' ? '…' : 'Run desk settle'}
+        </button>
+        <button
+          type="button"
+          style={btnSecondary}
+          disabled={busy}
+          onClick={() => call('vault_bookCorridorMargin')}
+        >
+          {busy && lastAction === 'vault_bookCorridorMargin' ? '…' : 'Book margin'}
         </button>
       </div>
       {error ? (

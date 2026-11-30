@@ -614,9 +614,9 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     opportunity: feed.opportunity,
     rateSnapshots: rateSnaps.docs.map((d) => ({ id: d.id, ...d.data() })),
     notes: [
-      'Metrics OK with zeros means nothing offered/committed yet — use Seed commit below or agent supply.',
-      'ChatGPT mobile cannot use custom MCP; pair via HTTP to vault_mcpEarnAgent or use Cursor.',
-      '15:00 desk commit / 09:05 settle; margin floor = filled×return until corridor PnL is booked.',
+      'Metrics OK with zeros means nothing offered/committed yet — use desk commit or agent supply.',
+      'Phase D: settle prefers corridor reserve_instant spread → USDC; else filled×return floor.',
+      '15:00 desk commit / 09:35 settle (after morning drain). ChatGPT MCP still parked.',
     ],
   }
 }

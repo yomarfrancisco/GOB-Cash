@@ -17,6 +17,8 @@ import {
   demandUsdcFromDeskPlan,
   resolveCycleMarginUsdc,
 } from './capitalDeskBridge'
+import { pickSettleMarginUsdc } from './capitalMargin'
+import { bookCorridorMarginForCycle } from './capitalMarginBook'
 import {
   capitalCommitCycle,
   capitalSettleCycle,
@@ -155,37 +157,53 @@ export async function runCapitalSettleFromCycle(params?: {
 
   const filledUsdc = Number(cycle.filledUsdc) || 0
   const cycleReturnPct = Number(cycle.cycleReturnPct) || 6
-  const resolved = resolveCycleMarginUsdc({
-    marginUsdc: params?.marginUsdc != null ? params.marginUsdc : cycle.marginUsdc,
-    filledUsdc,
-    cycleReturnPct,
-  })
+
+  // Phase D: book corridor spread into the cycle, then prefer it over the floor.
+  let booked: Awaited<ReturnType<typeof bookCorridorMarginForCycle>> | null = null
+  try {
+    booked = await bookCorridorMarginForCycle({ cycleDay, nowMs })
+  } catch (err) {
+    functions.logger.warn('[capitalCycle] corridor margin book failed', err)
+  }
+
+  const cycleAfter = (await cycleRef.get()).data() || cycle
+  const picked =
+    params?.marginUsdc != null
+      ? {
+          marginUsdc: Number(params.marginUsdc),
+          source: 'manual' as const,
+        }
+      : pickSettleMarginUsdc({
+          corridorMarginUsdc: Number(cycleAfter.marginUsdc) || booked?.marginUsdc || 0,
+          filledUsdc,
+          cycleReturnPct,
+        })
 
   // If still no capital was filled, just mark settled empty.
   if (!(filledUsdc > 0)) {
     await cycleRef.set(
       {
         status: 'settled',
-        marginUsdc: 0,
+        marginUsdc: picked.marginUsdc,
         settledAtMs: nowMs,
-        marginSource: 'empty',
+        marginSource: booked && booked.marginUsdc > 0 ? 'corridor_spread' : 'empty',
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       },
       { merge: true }
     )
-    return { ok: true, skipped: 'empty_fill', cycleDay }
+    return { ok: true, skipped: 'empty_fill', cycleDay, booked }
   }
 
   const result = await capitalSettleCycle({
     cycleDay,
-    marginUsdc: resolved.marginUsdc,
+    marginUsdc: picked.marginUsdc,
     providerSharePct: params?.providerSharePct ?? 0.5,
     nowMs,
   })
 
   await cycleRef.set(
     {
-      marginSource: resolved.source,
+      marginSource: picked.source,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     },
     { merge: true }
@@ -196,7 +214,7 @@ export async function runCapitalSettleFromCycle(params?: {
     filledUsdc: result.totalUsedUsdc || filledUsdc,
     cycleReturnPct,
     lockHours: Number(cycle.lockHours) || 18,
-    realizedMarginUsdc: resolved.marginUsdc,
+    realizedMarginUsdc: picked.marginUsdc,
     demandUsdc: Number(cycle.demandUsdc) || 0,
     shortfallZar: cycle.shortfallZar == null ? null : Number(cycle.shortfallZar),
     usdZar: cycle.usdZarUsed == null ? null : Number(cycle.usdZarUsed),
@@ -204,15 +222,17 @@ export async function runCapitalSettleFromCycle(params?: {
   })
 
   functions.logger.info('[capitalCycle] settle', {
-    marginUsdc: resolved.marginUsdc,
-    marginSource: resolved.source,
+    marginUsdc: picked.marginUsdc,
+    marginSource: picked.source,
+    booked,
     ...result,
   })
 
   return {
     ok: true,
-    marginUsdc: resolved.marginUsdc,
-    marginSource: resolved.source,
+    marginUsdc: picked.marginUsdc,
+    marginSource: picked.source,
+    booked,
     ...result,
   }
 }
@@ -228,10 +248,10 @@ export const vault_commitCapitalFromDesk = functions
     return null
   })
 
-/** 09:05 SAST — settle yesterday's cycle after liquidity open. */
+/** 09:35 SAST — settle after morning drain so reserve_instant spreads exist. */
 export const vault_settleCapitalAtReturn = functions
   .region('us-central1')
-  .pubsub.schedule('5 9 * * *')
+  .pubsub.schedule('35 9 * * *')
   .timeZone('Africa/Johannesburg')
   .onRun(async () => {
     const out = await runCapitalSettleFromCycle()
@@ -260,4 +280,16 @@ export const vault_runDeskCapitalSettle = functions
       cycleDay: data?.cycleDay ? String(data.cycleDay) : undefined,
       marginUsdc: data?.marginUsdc != null ? Number(data.marginUsdc) : undefined,
     })
+  })
+
+/** Manual / smoke: book corridor spread margin onto a cycle without settling. */
+export const vault_bookCorridorMargin = functions
+  .region('us-central1')
+  .https.onCall(async (data, context) => {
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError('unauthenticated', 'Sign in required')
+    }
+    const cycleDay = String(data?.cycleDay || cycleDayToSettleAt())
+    const booked = await bookCorridorMarginForCycle({ cycleDay })
+    return { ok: true, ...booked }
   })

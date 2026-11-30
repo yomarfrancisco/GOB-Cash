@@ -116,5 +116,6 @@ export {
   vault_settleCapitalAtReturn,
   vault_runDeskCapitalCommit,
   vault_runDeskCapitalSettle,
+  vault_bookCorridorMargin,
 } from './vault/capitalCycleJobs'
 
