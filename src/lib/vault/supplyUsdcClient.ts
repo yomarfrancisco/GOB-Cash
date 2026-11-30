@@ -6,6 +6,7 @@ import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
 import { useVaultStore } from '@/store/vault'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import { buildUsdcSupplySolanaPayUrl, isMobileSolanaClient } from './solanaPayUrl'
+import { recordEarnOnboardingEvent } from './earnOnboardingClient'
 
 function functionsUsCentral() {
   return getFunctions(getFirebaseApp(), 'us-central1')
@@ -52,6 +53,12 @@ export async function startSupplyUsdcWithPhantom(): Promise<void> {
     id: created.supplyId,
     reference: created.reference,
     createdAtMs: Date.now(),
+  })
+
+  // Opening Phantom / the pay sheet counts as Connect — don't wait for a USDC send.
+  void recordEarnOnboardingEvent({
+    event: 'phantom_detected',
+    detail: isMobileSolanaClient() ? 'opened_phantom' : 'opened_pay_sheet',
   })
 
   if (isMobileSolanaClient()) {

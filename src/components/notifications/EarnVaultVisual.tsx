@@ -176,8 +176,11 @@ export function EarnVaultVisual({
   const rewardFootingUsd = inUse > 0.005 ? inUse : 0
 
   const phantomLinked = Boolean(position.linkedSolanaWallet) || Boolean(onboarding?.phantomLinkedAtMs)
-  const phantomReady =
-    phantomLinked || phantomDetectedLocal || Boolean(onboarding?.phantomDetectedAtMs)
+  const phantomOpened =
+    Boolean(position.pendingSupply) ||
+    phantomDetectedLocal ||
+    Boolean(onboarding?.phantomDetectedAtMs)
+  const phantomReady = phantomLinked || phantomOpened
   const progressDone = useMemo(() => {
     let done = 0
     if (phantomReady) done += 1
@@ -305,8 +308,10 @@ export function EarnVaultVisual({
                 <div className={`${styles.checkTitle} ${phantomReady ? styles.checkTitleDone : ''}`}>Connect Phantom</div>
                 <div className={styles.checkBody}>
                   {linkedWallet ||
-                    (phantomDetectedLocal || onboarding?.phantomDetectedAtMs
-                      ? 'Phantom detected — ready to deposit'
+                    (phantomReady
+                      ? position.pendingSupply
+                        ? 'Phantom opened — finish deposit when ready'
+                        : 'Phantom ready — deposit when you are'
                       : 'Connect a Phantom wallet to continue')}
                 </div>
               </div>
