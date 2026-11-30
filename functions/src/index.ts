@@ -106,4 +106,9 @@ export {
   vault_mcpEarnAgent,
   vault_expireAgentPairings,
 } from './vault/earnAgent'
+export {
+  vault_commitCapitalCycle,
+  vault_settleCapitalCycle,
+  vault_capitalMetrics,
+} from './vault/capitalOps'
 

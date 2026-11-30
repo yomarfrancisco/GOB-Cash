@@ -39,6 +39,10 @@ export type VaultPosition = {
    * USDC free / unused (comes back at cycle return with no return).
    */
   withdrawableNowUsd: number
+  /** Idle USDC offered into the cycle queue (not yet committed). */
+  offeredUsdc: number
+  /** Committed capital queued to leave at cycle release. */
+  redemptionRequestedUsdc: number
   /** Alias for used float when ledger only has committed. */
   committedUsdc: number
   /** ZAR delivered with this USDC so far. */
@@ -70,6 +74,8 @@ const EMPTY: VaultPosition = {
   lockedRatePct: null,
   usedUsdc: 0,
   withdrawableNowUsd: 0,
+  offeredUsdc: 0,
+  redemptionRequestedUsdc: 0,
   committedUsdc: 0,
   zarFunded: 0,
   zarEarned: 0,
@@ -98,6 +104,8 @@ const DEMO_FUNDED: VaultPosition = {
   lockedRatePct: 6.25,
   usedUsdc: 3100,
   withdrawableNowUsd: 1900,
+  offeredUsdc: 0,
+  redemptionRequestedUsdc: 0,
   committedUsdc: 3100,
   zarFunded: 56482,
   zarEarned: 56482,

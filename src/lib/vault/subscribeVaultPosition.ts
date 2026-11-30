@@ -34,15 +34,20 @@ function asPending(raw: unknown): VaultPendingSupply | null {
 function mapPosition(data: Record<string, unknown> | undefined): VaultPosition {
   const suppliedUsdc = Math.max(0, Number(data?.suppliedUsdc) || 0)
   const withdrawableNowUsd = Math.max(0, Number(data?.withdrawableNowUsd) || 0)
+  const offeredUsdc = Math.max(0, Number(data?.offeredUsdc) || 0)
   const usedUsdc = Math.max(
     0,
     Number(data?.usedUsdc) ||
       Number(data?.committedUsdc) ||
-      Math.max(0, suppliedUsdc - withdrawableNowUsd)
+      Math.max(0, suppliedUsdc - withdrawableNowUsd - offeredUsdc)
   )
   const committedUsdc = Math.max(
     0,
     Number(data?.committedUsdc) || usedUsdc
+  )
+  const redemptionRequestedUsdc = Math.max(
+    0,
+    Math.min(usedUsdc, Number(data?.redemptionRequestedUsdc) || 0)
   )
   const lockedRaw = data?.lockedRatePct
   const lockedRatePct =
@@ -57,6 +62,8 @@ function mapPosition(data: Record<string, unknown> | undefined): VaultPosition {
       lockedRatePct != null && Number.isFinite(lockedRatePct) ? lockedRatePct : null,
     usedUsdc,
     withdrawableNowUsd,
+    offeredUsdc,
+    redemptionRequestedUsdc,
     committedUsdc,
     zarFunded: Math.max(0, Number(data?.zarFunded) || 0),
     zarEarned: Math.max(0, Number(data?.zarEarned) || 0),

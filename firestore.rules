@@ -73,6 +73,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Capital ledger events (offer / commit / redeem / settle). Admin SDK writes.
+    match /users/{userId}/vaultEvents/{eventId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
     // Pending / confirmed Solana Pay supply requests for this user.
     match /users/{userId}/vaultSupplies/{supplyId} {
       allow read: if request.auth != null && request.auth.uid == userId;

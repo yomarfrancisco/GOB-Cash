@@ -4,6 +4,11 @@
 import * as functions from 'firebase-functions'
 import * as admin from 'firebase-admin'
 import * as crypto from 'crypto'
+import {
+  capitalCancelOffer,
+  capitalOffer,
+  capitalRequestRedemption,
+} from './capitalOps'
 
 function db() {
   return admin.firestore()
@@ -365,9 +370,9 @@ function cors(res: functions.Response) {
 }
 
 /**
- * Minimal MCP-compatible HTTP surface for pairing + read tools.
- * Tools: pair, get_opportunity, get_position, get_mandate.
- * Mutating tools (supply / cancel_offer / request_redemption) reject until wired to vault rails.
+ * Minimal MCP-compatible HTTP surface for pairing + read/write tools.
+ * supply = offer idle USDC into the cycle; cancel_offer / request_redemption on vault rails.
+ * deposit_instructions = Solana Pay URL for the bot/person to deposit (PAGA never signs).
  */
 export const vault_mcpEarnAgent = functions
   .region('us-central1')
@@ -478,8 +483,12 @@ export const vault_mcpEarnAgent = functions
           ok: true,
           position: {
             suppliedUsdc: Number(p.suppliedUsdc) || 0,
-            usedUsdc: Number(p.usedUsdc) || 0,
+            idleUsdc: Number(p.withdrawableNowUsd) || 0,
+            offeredUsdc: Number(p.offeredUsdc) || 0,
+            usedUsdc: Number(p.usedUsdc) || Number(p.committedUsdc) || 0,
+            redemptionRequestedUsdc: Number(p.redemptionRequestedUsdc) || 0,
             withdrawableNowUsd: Number(p.withdrawableNowUsd) || 0,
+            earnedUsdToday: Number(p.earnedUsdToday) || 0,
             linkedSolanaWallet: p.linkedSolanaWallet || null,
             redeemToWallet: mandate.redeemToWallet,
           },
@@ -488,24 +497,125 @@ export const vault_mcpEarnAgent = functions
       }
 
       if (tool === 'get_opportunity') {
-        // Read-only stub until opportunity feed is wired.
+        const cycleReturnPct = 6
+        const lockHours = 24
         res.status(200).json({
           ok: true,
-          opportunities: [],
-          note: 'Opportunity feed not live yet. Mandate still enforced for mutating tools.',
+          opportunities: [
+            {
+              corridor: 'MZN_ZAR',
+              cycleReturnPct,
+              lockHours,
+              cutoff: '15:00 SAST',
+              returnAt: '09:00 SAST next day',
+              note: 'Offer idle USDC with tool supply (amountUsdc). Filled FIFO among eligible offers.',
+            },
+          ],
           mandate,
         })
         return
       }
 
-      if (tool === 'supply' || tool === 'cancel_offer' || tool === 'request_redemption') {
-        if (tool === 'supply') {
-          checkSupplyAgainstMandate(mandate, Number(body.amountUsdc) || 0)
-        }
-        res.status(501).json({
-          error: `${tool} is mandate-checked but not yet wired to vault rails. Use get_position / get_opportunity for now.`,
-          mandate,
+      if (tool === 'deposit_instructions') {
+        // Bot or human deposits via Solana Pay; PAGA never holds keys.
+        const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
+        const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+        const bs58 = (await import('bs58')).default
+        const reference = bs58.encode(crypto.randomBytes(32))
+        const supplyId = db().collection('_').doc().id
+        const amountHint =
+          body.amountUsdc != null && Number(body.amountUsdc) > 0
+            ? Number(body.amountUsdc)
+            : null
+        const payParams = new URLSearchParams()
+        payParams.set('spl-token', USDC_MINT)
+        payParams.set('reference', reference)
+        payParams.set('label', 'PAGA')
+        payParams.set('message', 'Supply USDC to PAGA')
+        if (amountHint != null) payParams.set('amount', String(amountHint))
+        const solanaPayUrl = `solana:${TREASURY}?${payParams.toString()}`
+        const now = Date.now()
+        await db()
+          .collection('users')
+          .doc(uid)
+          .collection('vaultSupplies')
+          .doc(supplyId)
+          .set({
+            id: supplyId,
+            uid,
+            reference,
+            status: 'pending',
+            treasury: TREASURY,
+            mint: USDC_MINT,
+            solanaPayUrl,
+            createdAtMs: now,
+            amountUsdc: amountHint,
+            source: 'agent',
+          })
+        await db().collection('vaultSupplyByRef').doc(reference).set({
+          uid,
+          supplyId,
+          status: 'pending',
+          createdAtMs: now,
         })
+        await positionRef(uid).set(
+          {
+            pendingSupply: { id: supplyId, reference, createdAtMs: now },
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+        res.status(200).json({
+          ok: true,
+          supplyId,
+          reference,
+          treasury: TREASURY,
+          mint: USDC_MINT,
+          amountUsdc: amountHint,
+          solanaPayUrl,
+          note:
+            'Sign and send USDC from the agent wallet (or open solanaPayUrl in Phantom). Sender becomes redeemToWallet. PAGA never holds keys.',
+        })
+        return
+      }
+
+      if (tool === 'supply') {
+        // Offer already-deposited idle USDC into the cycle (not a deposit).
+        checkSupplyAgainstMandate(mandate, Number(body.amountUsdc) || 0)
+        const result = await capitalOffer({
+          uid,
+          amountUsdc: Number(body.amountUsdc) || 0,
+          mandate: {
+            maxAllocationUsdc: mandate.maxAllocationUsdc,
+            corridors: mandate.corridors,
+            minReturnPct: mandate.minReturnPct,
+            maxCommitmentHours: mandate.maxCommitmentHours,
+          },
+        })
+        res.status(200).json({ ok: true, action: 'offer', ...result, mandate })
+        return
+      }
+
+      if (tool === 'cancel_offer') {
+        const result = await capitalCancelOffer({
+          uid,
+          amountUsdc:
+            body.amountUsdc != null && Number(body.amountUsdc) > 0
+              ? Number(body.amountUsdc)
+              : undefined,
+        })
+        res.status(200).json({ ok: true, action: 'cancel_offer', ...result, mandate })
+        return
+      }
+
+      if (tool === 'request_redemption') {
+        const amountUsdc = Number(body.amountUsdc) || 0
+        if (!(amountUsdc > 0)) {
+          res.status(400).json({ error: 'amountUsdc must be positive' })
+          return
+        }
+        const result = await capitalRequestRedemption({ uid, amountUsdc })
+        res.status(200).json({ ok: true, action: 'request_redemption', ...result, mandate })
         return
       }
 
@@ -516,6 +626,7 @@ export const vault_mcpEarnAgent = functions
           'get_mandate',
           'get_position',
           'get_opportunity',
+          'deposit_instructions',
           'supply',
           'cancel_offer',
           'request_redemption',

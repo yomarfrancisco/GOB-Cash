@@ -159,6 +159,8 @@ function emptyPosition() {
     lockedRatePct: null as number | null,
     usedUsdc: 0,
     withdrawableNowUsd: 0,
+    offeredUsdc: 0,
+    redemptionRequestedUsdc: 0,
     committedUsdc: 0,
     zarFunded: 0,
     zarEarned: 0,
