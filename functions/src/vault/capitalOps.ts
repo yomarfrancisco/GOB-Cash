@@ -603,8 +603,8 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     connectedAgents: agentUids.size,
     recentCycles: cycles,
     notes: [
-      'Phase A metrics: offer/commit/settle on vault capital ledger.',
-      'External multiple vs own float and AI payout share land once desk hooks exist.',
+      'Phase B: 15:00 commit from desk ZAR shortfall; 09:05 settle with margin or filled×return floor.',
+      'Call vault_runDeskCapitalCommit / vault_runDeskCapitalSettle to smoke outside the cron.',
     ],
   }
 }

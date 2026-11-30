@@ -111,4 +111,10 @@ export {
   vault_settleCapitalCycle,
   vault_capitalMetrics,
 } from './vault/capitalOps'
+export {
+  vault_commitCapitalFromDesk,
+  vault_settleCapitalAtReturn,
+  vault_runDeskCapitalCommit,
+  vault_runDeskCapitalSettle,
+} from './vault/capitalCycleJobs'
 
