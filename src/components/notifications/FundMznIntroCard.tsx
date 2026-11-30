@@ -1,13 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import type { ActivityItem } from '@/store/activity'
 import {
-  FUND_MZN_ACCOUNT_NUMBER,
-  FUND_MZN_BANK,
-  FUND_MZN_RECIPIENT,
-} from '@/lib/notifications/welcomeSignIn'
+  buildFundPaymentReference,
+  FUND_MZN_ACCOUNTS,
+  indexForFundAccountNumber,
+} from '@/lib/notifications/fundMznAccounts'
 import { MZN_PER_ZAR, sellMznPerZar, zarToMzn } from '@/lib/mznZar'
 import {
   formatDeskMajorMzn,
@@ -16,6 +16,25 @@ import {
 } from '@/lib/desk/deskMoneyFormat'
 import { useWalletStore } from '@/store/wallets'
 import styles from './FundMznIntroCard.module.css'
+
+function HowChevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={[styles.howChevron, open ? styles.howChevronOpen : ''].filter(Boolean).join(' ')}
+      width="22"
+      height="22"
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {open ? <path d="m4 11 5-5 5 5" /> : <path d="m4 7 5 5 5-5" />}
+    </svg>
+  )
+}
 
 /**
  * Watch-card demo.
@@ -130,21 +149,6 @@ function resolveWireAmounts(
   return { zar, mzn }
 }
 
-/** Prefer the configured 13-digit NIB over any shorter account-shaped value. */
-function resolveFundNib(item: ActivityItem): string {
-  const candidates = [
-    item.fundAccountNumber,
-    item.deskLedgerRows?.find((row) => /^nib$/i.test(row.label))?.value,
-    item.deskLedgerRows?.find((row) => /^account$/i.test(row.label))?.value,
-    FUND_MZN_ACCOUNT_NUMBER,
-  ]
-  for (const raw of candidates) {
-    const digits = String(raw || '').replace(/\s/g, '')
-    if (/^\d{13}$/.test(digits)) return digits
-  }
-  return FUND_MZN_ACCOUNT_NUMBER
-}
-
 export function FundMznIntroCard({
   item,
   locale: localeProp = 'en',
@@ -158,6 +162,9 @@ export function FundMznIntroCard({
 }) {
   const isWire = item.routingAction === 'fund_wire'
   const [locale, setLocale] = useState<FundIntroLocale>(localeProp)
+  const [accountIdx, setAccountIdx] = useState(() =>
+    indexForFundAccountNumber(item.fundAccountNumber)
+  )
   const [animProgress, setAnimProgress] = useState(0)
   const [inView, setInView] = useState(true)
   const [howOpen, setHowOpen] = useState(false)
@@ -225,16 +232,33 @@ export function FundMznIntroCard({
   }, [inView])
 
   const copy = COPY[locale]
-  const account = resolveFundNib(item)
-  const reference =
+  const selected = FUND_MZN_ACCOUNTS[accountIdx] || FUND_MZN_ACCOUNTS[0]
+  const nextPeek = FUND_MZN_ACCOUNTS[(accountIdx + 1) % FUND_MZN_ACCOUNTS.length]
+  const thirdPeek = FUND_MZN_ACCOUNTS[(accountIdx + 2) % FUND_MZN_ACCOUNTS.length]
+  const account = selected.nib
+  const recipient = selected.recipient
+  const bank = selected.bankShort
+  const [referencesById] = useState(() => {
+    const map: Record<string, string> = {}
+    for (const a of FUND_MZN_ACCOUNTS) {
+      map[a.id] = buildFundPaymentReference(a.refCode)
+    }
+    return map
+  })
+  const existingMozaRef =
     item.paymentReference ||
     item.deskLedgerRows?.find((row) => /^reference$/i.test(row.label))?.value ||
     ''
-  const recipient =
-    item.deskLedgerRows?.find((row) => /^recipient$/i.test(row.label) || /^name$/i.test(row.label))
-      ?.value || FUND_MZN_RECIPIENT
-  const bank = item.deskLedgerRows?.find((row) => /^bank$/i.test(row.label))?.value || FUND_MZN_BANK
+  const reference =
+    selected.id === 'MOZA' && existingMozaRef
+      ? existingMozaRef
+      : referencesById[selected.id] || buildFundPaymentReference(selected.refCode)
   const [copiedKey, setCopiedKey] = useState<'account' | 'reference' | null>(null)
+
+  const cycleAccount = () => {
+    setAccountIdx((i) => (i + 1) % FUND_MZN_ACCOUNTS.length)
+    setCopiedKey(null)
+  }
 
   const liveSell =
     typeof sellMznPerZarProp === 'number' && sellMznPerZarProp > 0
@@ -285,51 +309,76 @@ export function FundMznIntroCard({
         </p>
       ) : null}
 
-      <section className={styles.watch} aria-label={bank}>
-        <h3 className={styles.watchTitle}>{bank}</h3>
-        <div className={styles.transferPanel}>
-          <div className={styles.transferBlock}>
-            <div className={styles.transferLabel}>{copy.accountLabel}</div>
+      <section className={styles.watch} aria-label={selected.bankFull}>
+        <div className={styles.watchHead}>
+          <h3 className={styles.watchTitle}>{bank}</h3>
+          <span className={styles.stackHint}>
+            {accountIdx + 1}/{FUND_MZN_ACCOUNTS.length} · tap to switch
+          </span>
+        </div>
+        <div
+          className={styles.fundStack}
+          role="button"
+          tabIndex={0}
+          onClick={cycleAccount}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              cycleAccount()
+            }
+          }}
+          aria-label={`Funding account ${bank}. Tap to switch account.`}
+        >
+          <div className={[styles.fundPeek, styles.fundPeekFar].join(' ')} aria-hidden>
+            <span>{thirdPeek.bankShort}</span>
+          </div>
+          <div className={[styles.fundPeek, styles.fundPeekNear].join(' ')} aria-hidden>
+            <span>{nextPeek.bankShort}</span>
+          </div>
+          <div className={styles.transferPanel}>
+            <div className={styles.transferBlock}>
+              <div className={styles.transferLabel}>{copy.accountLabel}</div>
+              <button
+                type="button"
+                className={styles.transferValueRow}
+                aria-label={copiedKey === 'account' ? copy.copied : copy.copyAccount}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void copyText(account).then((ok) => {
+                    if (ok) markCopied('account')
+                  })
+                }}
+              >
+                <span className={styles.transferValue}>{account}</span>
+                {copiedKey === 'account' ? (
+                  <Check className={styles.copyIcon} size={16} strokeWidth={2.4} aria-hidden />
+                ) : (
+                  <Copy className={styles.copyIcon} size={16} strokeWidth={2.25} aria-hidden />
+                )}
+              </button>
+              <div className={styles.transferName}>{recipient}</div>
+            </div>
+
             <button
               type="button"
-              className={styles.transferValueRow}
-              aria-label={copiedKey === 'account' ? copy.copied : copy.copyAccount}
+              className={styles.referenceChip}
+              aria-label={copiedKey === 'reference' ? copy.copied : copy.copyReference}
               onClick={(event) => {
                 event.stopPropagation()
-                void copyText(account).then((ok) => {
-                  if (ok) markCopied('account')
+                void copyText(reference).then((ok) => {
+                  if (ok) markCopied('reference')
                 })
               }}
             >
-              <span className={styles.transferValue}>{account}</span>
-              {copiedKey === 'account' ? (
-                <Check className={styles.copyIcon} size={16} strokeWidth={2.4} aria-hidden />
+              <span className={styles.referencePrefix}>{copy.refPrefix}</span>
+              <span className={styles.referenceValue}>{reference}</span>
+              {copiedKey === 'reference' ? (
+                <Check className={styles.copyIconDark} size={16} strokeWidth={2.4} aria-hidden />
               ) : (
-                <Copy className={styles.copyIcon} size={16} strokeWidth={2.25} aria-hidden />
+                <Copy className={styles.copyIconDark} size={16} strokeWidth={2.25} aria-hidden />
               )}
             </button>
-            <div className={styles.transferName}>{recipient}</div>
           </div>
-
-          <button
-            type="button"
-            className={styles.referenceChip}
-            aria-label={copiedKey === 'reference' ? copy.copied : copy.copyReference}
-            onClick={(event) => {
-              event.stopPropagation()
-              void copyText(reference).then((ok) => {
-                if (ok) markCopied('reference')
-              })
-            }}
-          >
-            <span className={styles.referencePrefix}>{copy.refPrefix}</span>
-            <span className={styles.referenceValue}>{reference}</span>
-            {copiedKey === 'reference' ? (
-              <Check className={styles.copyIconDark} size={16} strokeWidth={2.4} aria-hidden />
-            ) : (
-              <Copy className={styles.copyIconDark} size={16} strokeWidth={2.25} aria-hidden />
-            )}
-          </button>
         </div>
       </section>
 
@@ -344,14 +393,7 @@ export function FundMznIntroCard({
           }}
         >
           <span>{copy.howTitle}</span>
-          <ChevronDown
-            className={[styles.howChevron, howOpen ? styles.howChevronOpen : '']
-              .filter(Boolean)
-              .join(' ')}
-            size={16}
-            strokeWidth={2.4}
-            aria-hidden
-          />
+          <HowChevron open={howOpen} />
         </button>
         {howOpen ? (
           <div className={styles.howBody}>
