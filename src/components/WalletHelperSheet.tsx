@@ -37,13 +37,13 @@ const walletTitleMap: Record<WalletKey, string> = {
 }
 
 const cardImages: Record<WalletKey, string> = {
-  savings: '/assets/cards/card-ZAR_empty.jpg',
+  savings: '/assets/cards/card-ZAR_231026.jpg',
   zwd: '/assets/cards/card-ZIM5.jpg',
   yield: '/assets/cards/card-ETH.jpg',
-  mzn: '/assets/cards/card-MZN_empty.jpg',
+  mzn: '/assets/cards/card-MZN_231026.jpg',
   btc: '/assets/cards/card-BTC.jpg',
   yieldSurprise: '/assets/cards/card_PAGA_SA2.jpg',
-  earn: '/assets/cards/card_rewards_empty.jpg',
+  earn: '/assets/cards/card_rewardsA.jpg',
   vault: '/assets/cards/card_vault_usdc.jpg',
 }
 
