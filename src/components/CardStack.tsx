@@ -139,9 +139,6 @@ function cardByType(type: CardType): CardData | undefined {
   return allCardsData.find((c) => c.type === type)
 }
 
-/** Desk (lamp) home Rewards art — Phantom keeps card_rewardsA. */
-const DESK_HOME_REWARDS_ART = '/assets/cards/card_rewards_desk.jpg'
-
 function homeCardsForMode(deskMode: DeskChromeMode): CardData[] {
   if (deskMode === 'earn') {
     const earn = cardByType('earn')
@@ -153,16 +150,12 @@ function homeCardsForMode(deskMode: DeskChromeMode): CardData[] {
     (card) =>
       !ALWAYS_HIDDEN_CARD_TYPES.includes(card.type) && card.type !== 'vault'
   )
-  // Front → back: MZN, ZAR, Rewards (desk-mode Rewards uses ZARrewards full).
-  return [...visible]
-    .sort((a, b) => {
-      const rank = (type: CardType) =>
-        type === 'mzn' ? 0 : type === 'savings' ? 1 : type === 'earn' ? 2 : 3
-      return rank(a.type) - rank(b.type)
-    })
-    .map((card) =>
-      card.type === 'earn' ? { ...card, image: DESK_HOME_REWARDS_ART } : card
-    )
+  // Front → back: MZN, ZAR, Rewards.
+  return [...visible].sort((a, b) => {
+    const rank = (type: CardType) =>
+      type === 'mzn' ? 0 : type === 'savings' ? 1 : type === 'earn' ? 2 : 3
+    return rank(a.type) - rank(b.type)
+  })
 }
 
 function indexOfType(cardsData: CardData[], type: CardType): number {
@@ -170,7 +163,7 @@ function indexOfType(cardsData: CardData[], type: CardType): number {
 }
 
 /**
- * Desk (lamp): MZN / ZAR / Rewards all flip (Rewards unlocked for preview).
+ * Desk (lamp): MZN/ZAR flip; Rewards stays pinned at the back.
  * Phantom: Rewards/Vault flip; ZAR stays pinned at the back.
  */
 function cycleStackOrder(
@@ -179,11 +172,8 @@ function cycleStackOrder(
   deskMode: DeskChromeMode
 ): number[] {
   if (prevOrder.length <= 1) return prevOrder
-  // Desk: no pin — Rewards can come to the front. Phantom: keep ZAR pinned back.
-  if (deskMode !== 'earn') {
-    return [...prevOrder.slice(1), prevOrder[0]]
-  }
-  const pinnedIdx = indexOfType(cardsData, 'savings')
+  const pinnedType: CardType = deskMode === 'earn' ? 'savings' : 'earn'
+  const pinnedIdx = indexOfType(cardsData, pinnedType)
   if (pinnedIdx < 0) {
     return [...prevOrder.slice(1), prevOrder[0]]
   }
@@ -205,8 +195,10 @@ function pinModeStack(order: number[], cardsData: CardData[], deskMode: DeskChro
     if (zarIdx >= 0) return [...front, ...rest, zarIdx]
     return [...front, ...rest]
   }
-  // Desk: leave order as-is so Rewards can sit on top after a flip.
-  return order
+  const earnIdx = indexOfType(cardsData, 'earn')
+  if (earnIdx < 0) return order
+  const rest = order.filter((i) => i !== earnIdx)
+  return [...rest, earnIdx]
 }
 
 // Card labels mapping
@@ -575,8 +567,8 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   const flipToCard = useCallback(
     async (targetCardType: CardType, _direction: 'forward' | 'back' = 'forward'): Promise<void> => {
       const mode = deskModeRef.current
-      // Desk: Vault still inaccessible; Rewards unlocked. Phantom: ZAR/MZN inaccessible.
-      if (mode === 'desk' && targetCardType === 'vault') return
+      // Desk: Rewards inaccessible. Phantom: ZAR inaccessible.
+      if (mode === 'desk' && (targetCardType === 'earn' || targetCardType === 'vault')) return
       if (mode === 'earn' && targetCardType === 'savings') return
       if (mode === 'earn' && targetCardType === 'mzn') return
 
@@ -593,7 +585,8 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       const targetPosition = liveOrder.indexOf(targetIndex)
       if (targetPosition <= 0) return
 
-      const pinnedIdx = mode === 'earn' ? indexOfType(cardsData, 'savings') : -1
+      const pinnedType: CardType = mode === 'earn' ? 'savings' : 'earn'
+      const pinnedIdx = indexOfType(cardsData, pinnedType)
       const rotatable =
         pinnedIdx >= 0 ? liveOrder.filter((i) => i !== pinnedIdx) : liveOrder
       const targetInRotatable = rotatable.indexOf(targetIndex)
@@ -658,7 +651,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
 
   const cycle = () => {
     if (isAnimating) return
-    // Desk cycles MZN/ZAR/Rewards; Phantom cycles Rewards/Vault (ZAR stays back).
+    // Desk cycles MZN/ZAR; Phantom cycles Rewards/Vault (pinned card stays back).
 
     setIsAnimating(true)
     setPhase('animating')
