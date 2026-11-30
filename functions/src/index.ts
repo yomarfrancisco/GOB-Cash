@@ -98,4 +98,12 @@ export {
   vault_pollUsdcSupplies,
 } from './vault/solanaUsdcSupply'
 export { vault_recordEarnOnboarding } from './vault/earnOnboarding'
+export {
+  vault_createAgentPairing,
+  vault_setAgentStatus,
+  vault_revokeAgent,
+  vault_updateAgentMandate,
+  vault_mcpEarnAgent,
+  vault_expireAgentPairings,
+} from './vault/earnAgent'
 

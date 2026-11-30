@@ -25,6 +25,7 @@ import {
 } from '@/lib/desk/openDeskKeypad'
 import { startSupplyUsdcWithPhantom } from '@/lib/vault/supplyUsdcClient'
 import { useDeskChromeStore } from '@/store/deskChrome'
+import { useEarnAgentStore } from '@/store/earnAgent'
 import { EarnVaultVisual } from '@/components/notifications/EarnVaultVisual'
 import { useRoutingPlaybackStore } from '@/store/routingPlayback'
 import { useAuthStore } from '@/store/auth'
@@ -1629,6 +1630,8 @@ export function NotificationsList({
   const bottomPinnedRef = useRef(true)
   const deskChromeMode = useDeskChromeStore((s) => s.mode)
   const setDeskChromeMode = useDeskChromeStore((s) => s.setMode)
+  const manageAgentOpen = useEarnAgentStore((s) => s.manageOpen)
+  const setManageAgentOpen = useEarnAgentStore((s) => s.setManageOpen)
   const latestAwaitingId = useMemo(
     () => (deskBlocked ? null : latestAwaitingRoutingId(allItems)),
     [allItems, deskBlocked]
@@ -1774,9 +1777,10 @@ export function NotificationsList({
       feed.scrollTop = 0
       return
     }
+    setManageAgentOpen(false)
     bottomPinnedRef.current = true
     feed.scrollTop = feed.scrollHeight
-  }, [deskChromeMode])
+  }, [deskChromeMode, setManageAgentOpen])
 
   // Keep the latest post pinned while the desk opens and while content grows
   // (typewriter text, grouped ledgers, images). Manual upward scrolling releases the pin.
@@ -2029,47 +2033,56 @@ export function NotificationsList({
           )}
         </div>
       </div>
-      <div className={listStyles.deskExitDock}>
-        <button
-          type="button"
-          className={[
-            listStyles.deskAskCalc,
-            deskChromeMode === 'desk' ? listStyles.deskAskCalcSelected : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          aria-label="Desk"
-          aria-pressed={deskChromeMode === 'desk'}
-          onClick={() => setDeskChromeMode('desk')}
-        >
-          <DeskLampIcon size={22} />
-        </button>
-        <button
-          type="button"
-          className={[
-            listStyles.deskAskCalc,
-            listStyles.deskAskCalcEarn,
-            deskChromeMode === 'earn' ? listStyles.deskAskCalcEarnSelected : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          aria-label="Earn"
-          aria-pressed={deskChromeMode === 'earn'}
-          onClick={() => setDeskChromeMode('earn')}
-        >
-          <PhantomGhostIcon width={30} />
-        </button>
-      </div>
-      <div className={listStyles.deskCloseDock}>
-        <button
-          type="button"
-          className={listStyles.deskAskClose}
-          aria-label="Close"
-          onClick={() => closeNotifications()}
-        >
-          <X size={16} strokeWidth={1.8} aria-hidden />
-        </button>
-      </div>
+      {deskChromeMode === 'earn' && manageAgentOpen ? (
+        <div className={listStyles.deskExitDock} aria-hidden />
+      ) : (
+        <div className={listStyles.deskExitDock}>
+          <button
+            type="button"
+            className={[
+              listStyles.deskAskCalc,
+              deskChromeMode === 'desk' ? listStyles.deskAskCalcSelected : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label="Desk"
+            aria-pressed={deskChromeMode === 'desk'}
+            onClick={() => setDeskChromeMode('desk')}
+          >
+            <DeskLampIcon size={22} />
+          </button>
+          <button
+            type="button"
+            className={[
+              listStyles.deskAskCalc,
+              listStyles.deskAskCalcEarn,
+              deskChromeMode === 'earn' ? listStyles.deskAskCalcEarnSelected : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label="Earn"
+            aria-pressed={deskChromeMode === 'earn'}
+            onClick={() => setDeskChromeMode('earn')}
+          >
+            <PhantomGhostIcon width={30} />
+          </button>
+        </div>
+      )}
+      {deskChromeMode === 'earn' && manageAgentOpen ? null : (
+        <div className={listStyles.deskCloseDock}>
+          <button
+            type="button"
+            className={listStyles.deskAskClose}
+            aria-label="Close"
+            onClick={() => {
+              setManageAgentOpen(false)
+              closeNotifications()
+            }}
+          >
+            <X size={16} strokeWidth={1.8} aria-hidden />
+          </button>
+        </div>
+      )}
     </>
   )
 }

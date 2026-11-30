@@ -12,6 +12,9 @@ import { pagAccrued } from '@/lib/vault/pagRewards'
 import { requestVaultWithdrawFlow } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
+import { useEarnAgentStore } from '@/store/earnAgent'
+import { AgentCard } from './AgentCard'
+import { ManageAgent } from './ManageAgent'
 import styles from './EarnVaultVisual.module.css'
 
 const FX_USD_ZAR_DEFAULT = 18.1
@@ -123,6 +126,10 @@ export function EarnVaultVisual({
   const [phantomDetectedLocal, setPhantomDetectedLocal] = useState(false)
   const [starterHiddenLocal] = useState(readStarterDone)
   const onboarding = position.earnOnboarding
+  const manageOpen = useEarnAgentStore((s) => s.manageOpen)
+  const setManageOpen = useEarnAgentStore((s) => s.setManageOpen)
+  const agentStatus = useEarnAgentStore((s) => s.agent.status)
+  const agentActiveTag = agentStatus === 'active' || agentStatus === 'paused'
 
   useEffect(() => {
     if (!position.pendingSupply?.id) return
@@ -233,6 +240,10 @@ export function EarnVaultVisual({
       : 'Paid on USDC that delivers'
   const earnPagActive = hasSupply && !hasPag
 
+  if (manageOpen) {
+    return <ManageAgent onBack={() => setManageOpen(false)} />
+  }
+
   return (
     <section className={styles.root} aria-label="Earn vault">
       <div className={styles.vaultShell}>
@@ -241,6 +252,7 @@ export function EarnVaultVisual({
           <div className={styles.vaultInner}>
             <div className={styles.amount}>{formatVaultMajor(supplied)}</div>
             <div className={styles.subLine}>{formatMinorUsdLike(supplied, 'USDC')}</div>
+            {agentActiveTag ? <div className={styles.agentActiveTag}>Agent active</div> : null}
             <div className={styles.actionRow}>
               <button type="button" className={styles.cardPill} onClick={() => void handleSupply()} disabled={supplyBusy}>
                 <span className={styles.iconBubble}><ArrowDownIcon /></span>
@@ -358,6 +370,8 @@ export function EarnVaultVisual({
           </div>
         </div>
       ) : null}
+
+      <AgentCard onManage={() => setManageOpen(true)} />
     </section>
   )
 }

@@ -68,6 +68,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+.agentActiveTag {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  min-height: 22px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.38);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
 .actionRow {
   margin-top: 22px;
   display: grid;

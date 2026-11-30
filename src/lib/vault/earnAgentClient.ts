@@ -1,0 +1,79 @@
+'use client'
+
+import { getFunctions, httpsCallable } from 'firebase/functions'
+import { getFirebaseApp } from '@/lib/firebase'
+import type { EarnAgentMandate, EarnAgentState } from './earnAgent'
+import { parseEarnAgent } from './earnAgent'
+
+function functionsUsCentral() {
+  return getFunctions(getFirebaseApp(), 'us-central1')
+}
+
+export async function createAgentPairing(): Promise<{
+  code: string
+  prompt: string
+  expiresAtMs: number
+  wallet: string
+  agent: EarnAgentState
+} | null> {
+  try {
+    const fn = httpsCallable(functionsUsCentral(), 'vault_createAgentPairing')
+    const res = await fn({})
+    const data = res.data as {
+      code?: string
+      prompt?: string
+      expiresAtMs?: number
+      wallet?: string
+      agent?: unknown
+    }
+    if (!data.code || !data.prompt || !data.expiresAtMs) return null
+    return {
+      code: String(data.code),
+      prompt: String(data.prompt),
+      expiresAtMs: Number(data.expiresAtMs),
+      wallet: String(data.wallet || ''),
+      agent: parseEarnAgent(data.agent),
+    }
+  } catch (err) {
+    console.warn('[Vault] createAgentPairing failed', err)
+    return null
+  }
+}
+
+export async function setAgentStatus(status: 'active' | 'paused'): Promise<EarnAgentState | null> {
+  try {
+    const fn = httpsCallable(functionsUsCentral(), 'vault_setAgentStatus')
+    const res = await fn({ status })
+    const data = res.data as { agent?: unknown }
+    return data.agent ? parseEarnAgent(data.agent) : null
+  } catch (err) {
+    console.warn('[Vault] setAgentStatus failed', err)
+    return null
+  }
+}
+
+export async function revokeAgent(): Promise<EarnAgentState | null> {
+  try {
+    const fn = httpsCallable(functionsUsCentral(), 'vault_revokeAgent')
+    const res = await fn({})
+    const data = res.data as { agent?: unknown }
+    return data.agent ? parseEarnAgent(data.agent) : null
+  } catch (err) {
+    console.warn('[Vault] revokeAgent failed', err)
+    return null
+  }
+}
+
+export async function updateAgentMandate(
+  patch: Partial<EarnAgentMandate>
+): Promise<EarnAgentState | null> {
+  try {
+    const fn = httpsCallable(functionsUsCentral(), 'vault_updateAgentMandate')
+    const res = await fn(patch)
+    const data = res.data as { agent?: unknown }
+    return data.agent ? parseEarnAgent(data.agent) : null
+  } catch (err) {
+    console.warn('[Vault] updateAgentMandate failed', err)
+    return null
+  }
+}
