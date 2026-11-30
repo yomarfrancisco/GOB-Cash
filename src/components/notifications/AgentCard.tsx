@@ -35,7 +35,7 @@ function AgentLogoStack() {
         style={{ zIndex: 3 }}
       >
         <Image
-          src="/assets/agents/chatgpt.png"
+          src="/assets/agents/chatgpt.jpg"
           alt=""
           width={34}
           height={34}
