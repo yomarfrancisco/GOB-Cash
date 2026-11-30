@@ -60,6 +60,8 @@ export type VaultPosition = {
   pendingSupply: VaultPendingSupply | null
   /** Optional off-chain PAG accrual until minting goes live. */
   pagAccrued?: number | null
+  /** Earn Get-started checklist timestamps + history (backend). */
+  earnOnboarding?: import('@/lib/vault/earnOnboarding').EarnOnboardingState | null
 }
 
 const EMPTY: VaultPosition = {
@@ -86,6 +88,7 @@ const EMPTY: VaultPosition = {
   lastSupply: null,
   pendingSupply: null,
   pagAccrued: 0,
+  earnOnboarding: null,
 }
 
 /** Part 19 funded mock — placeholders from the canvas. */
@@ -118,6 +121,14 @@ const DEMO_FUNDED: VaultPosition = {
   },
   pendingSupply: null,
   pagAccrued: 1240,
+  earnOnboarding: {
+    phantomDetectedAtMs: Date.now() - 86_400_000,
+    phantomLinkedAtMs: Date.now() - 86_400_000,
+    depositCompletedAtMs: Date.now() - 86_400_000,
+    pagEarnedAtMs: Date.now() - 3_600_000,
+    checklistHiddenAtMs: null,
+    history: [],
+  },
 }
 
 type VaultState = {

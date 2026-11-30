@@ -9,6 +9,7 @@ import * as functions from 'firebase-functions'
 import * as admin from 'firebase-admin'
 import * as crypto from 'crypto'
 import bs58 from 'bs58'
+import { applyEarnOnboardingEvent } from './earnOnboarding'
 
 const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -513,6 +514,23 @@ async function creditSupply(params: {
       },
       { merge: true }
     )
+
+  try {
+    await applyEarnOnboardingEvent({
+      uid,
+      event: 'phantom_linked',
+      detail: sender,
+      atMs,
+    })
+    await applyEarnOnboardingEvent({
+      uid,
+      event: 'deposit_completed',
+      detail: String(amountUsdc),
+      atMs,
+    })
+  } catch (err) {
+    functions.logger.warn('earnOnboarding after creditSupply', err)
+  }
 }
 
 export const vault_createUsdcSupply = functions

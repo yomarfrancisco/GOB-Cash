@@ -10,6 +10,8 @@ import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
 import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { pagAccrued } from '@/lib/vault/pagRewards'
 import { requestVaultWithdrawFlow } from '@/lib/vault/requestVaultWithdrawFlow'
+import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
+import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
 import styles from './EarnVaultVisual.module.css'
 
 const FX_USD_ZAR_DEFAULT = 18.1
@@ -118,7 +120,9 @@ export function EarnVaultVisual({
   const { rates: fxRates } = useFxRates(['USD'])
   const [open, setOpen] = useState(false)
   const [supplyBusy, setSupplyBusy] = useState(false)
-  const [starterHidden] = useState(readStarterDone)
+  const [phantomDetectedLocal, setPhantomDetectedLocal] = useState(false)
+  const [starterHiddenLocal] = useState(readStarterDone)
+  const onboarding = position.earnOnboarding
 
   useEffect(() => {
     if (!position.pendingSupply?.id) return
@@ -143,6 +147,17 @@ export function EarnVaultVisual({
     }
   }, [position.pendingSupply, setPendingSupply, closeSupplySheet])
 
+  useEffect(() => {
+    const detected = detectPhantomInstalled().installed
+    setPhantomDetectedLocal(detected)
+    if (!detected) return
+    if (onboarding?.phantomDetectedAtMs) return
+    void recordEarnOnboardingEvent({
+      event: 'phantom_detected',
+      detail: detectPhantomInstalled().provider || undefined,
+    })
+  }, [onboarding?.phantomDetectedAtMs])
+
   const supplied = Math.max(0, Number(position.suppliedUsdc) || 0)
   const inUse = Math.max(0, Number(position.usedUsdc) || Number(position.committedUsdc) || 0)
   const available = Math.max(0, Number(position.withdrawableNowUsd) || Math.max(0, supplied - inUse))
@@ -160,20 +175,34 @@ export function EarnVaultVisual({
   const hasPag = pagTotal > 0.5
   const rewardFootingUsd = inUse > 0.005 ? inUse : 0
 
-  const phantomConnected = Boolean(position.linkedSolanaWallet)
+  const phantomLinked = Boolean(position.linkedSolanaWallet) || Boolean(onboarding?.phantomLinkedAtMs)
+  const phantomReady =
+    phantomLinked || phantomDetectedLocal || Boolean(onboarding?.phantomDetectedAtMs)
   const progressDone = useMemo(() => {
     let done = 0
-    if (phantomConnected) done += 1
+    if (phantomReady) done += 1
     if (hasSupply) done += 1
     if (hasPag) done += 1
     return done
-  }, [phantomConnected, hasSupply, hasPag])
+  }, [phantomReady, hasSupply, hasPag])
 
   useEffect(() => {
-    if (progressDone >= 3) markStarterDone()
-  }, [progressDone])
+    if (!hasPag) return
+    if (onboarding?.pagEarnedAtMs) return
+    void recordEarnOnboardingEvent({
+      event: 'pag_earned',
+      detail: String(Math.round(pagTotal)),
+    })
+  }, [hasPag, onboarding?.pagEarnedAtMs, pagTotal])
 
-  const showStarter = !starterHidden
+  useEffect(() => {
+    if (progressDone < 3) return
+    markStarterDone()
+    if (onboarding?.checklistHiddenAtMs) return
+    void recordEarnOnboardingEvent({ event: 'checklist_hidden' })
+  }, [progressDone, onboarding?.checklistHiddenAtMs])
+
+  const showStarter = !starterHiddenLocal && !onboarding?.checklistHiddenAtMs
 
   const handleSupply = async () => {
     if (supplyBusy) return
@@ -271,11 +300,21 @@ export function EarnVaultVisual({
           </div>
           <div className={styles.checklist}>
             <div className={styles.checkRow}>
-              <span className={`${styles.statusDot} ${phantomConnected ? styles.statusDotDone : ''}`} aria-hidden />
+              <span className={`${styles.statusDot} ${phantomReady ? styles.statusDotDone : ''}`} aria-hidden />
               <div className={styles.checkCopy}>
-                <div className={`${styles.checkTitle} ${phantomConnected ? styles.checkTitleDone : ''}`}>Connect Phantom</div>
-                <div className={styles.checkBody}>{linkedWallet || 'Connect a Phantom wallet to continue'}</div>
+                <div className={`${styles.checkTitle} ${phantomReady ? styles.checkTitleDone : ''}`}>Connect Phantom</div>
+                <div className={styles.checkBody}>
+                  {linkedWallet ||
+                    (phantomDetectedLocal || onboarding?.phantomDetectedAtMs
+                      ? 'Phantom detected — ready to deposit'
+                      : 'Connect a Phantom wallet to continue')}
+                </div>
               </div>
+              {!phantomReady ? (
+                <button type="button" className={styles.startButton} onClick={() => void handleSupply()}>
+                  Start
+                </button>
+              ) : null}
             </div>
             <div className={styles.checkRow}>
               <span className={`${styles.statusDot} ${hasSupply ? styles.statusDotDone : ''}`} aria-hidden />
@@ -285,7 +324,7 @@ export function EarnVaultVisual({
                   {hasSupply ? `${formatVaultMajor(supplied)} supplied` : "Funds tomorrow's deliveries"}
                 </div>
               </div>
-              {!hasSupply ? (
+              {phantomReady && !hasSupply ? (
                 <button type="button" className={styles.startButton} onClick={() => void handleSupply()}>
                   Start
                 </button>

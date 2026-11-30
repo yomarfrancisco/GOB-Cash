@@ -97,4 +97,5 @@ export {
   vault_checkUsdcSupply,
   vault_pollUsdcSupplies,
 } from './vault/solanaUsdcSupply'
+export { vault_recordEarnOnboarding } from './vault/earnOnboarding'
 

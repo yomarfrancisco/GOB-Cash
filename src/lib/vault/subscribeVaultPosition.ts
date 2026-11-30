@@ -8,6 +8,7 @@ import {
   type VaultPendingSupply,
   type VaultPosition,
 } from '@/store/vault'
+import { parseEarnOnboarding } from '@/lib/vault/earnOnboarding'
 
 function asLastSupply(raw: unknown): VaultLastSupply | null {
   if (!raw || typeof raw !== 'object') return null
@@ -83,6 +84,7 @@ function mapPosition(data: Record<string, unknown> | undefined): VaultPosition {
     lastSupply: asLastSupply(data?.lastSupply),
     pendingSupply: asPending(data?.pendingSupply),
     pagAccrued: data?.pagAccrued == null ? 0 : Math.max(0, Number(data.pagAccrued) || 0),
+    earnOnboarding: parseEarnOnboarding(data?.earnOnboarding),
   }
 }
 
