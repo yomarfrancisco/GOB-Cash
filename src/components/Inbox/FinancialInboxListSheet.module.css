@@ -529,22 +529,20 @@
   box-sizing: border-box;
   background: var(--desk-bg-page, #ffffff);
   zoom: 0.8;
-  /* Top: clear header band, then soft fade into feed. Bottom: 120px fade out. */
+  /* Top: clear header band, then soft fade into feed. No bottom fade (AI FAB sits there). */
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,
     transparent 88px,
     #000 148px,
-    #000 calc(100% - 120px),
-    transparent 100%
+    #000 100%
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
     transparent 88px,
     #000 148px,
-    #000 calc(100% - 120px),
-    transparent 100%
+    #000 100%
   );
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
