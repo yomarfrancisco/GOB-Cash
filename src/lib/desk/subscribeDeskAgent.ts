@@ -27,8 +27,16 @@ export function subscribeDeskAgent(): () => void {
           })
         } else if (status === 'waiting') {
           store.setAiState('waiting')
+        } else {
+          // revoked / missing / none → show offer again after first paid-out
+          store.setAiState('offered')
+          store.setAgentMeta({
+            name: null,
+            status: null,
+            connectedAtMs: null,
+            keySuffix: null,
+          })
         }
-        // leave 'offered' / 'none' alone — offer gating is UI-side
       },
       (err) => {
         console.warn('[subscribeDeskAgent]', err)

@@ -49,17 +49,30 @@
   color: #8e8e93;
 }
 
-.pillActive {
+.pillActive,
+.pillPaused {
   flex: 0 0 auto;
   min-height: 28px;
   padding: 0 10px;
   border-radius: 999px;
-  background: #ddf3e8;
-  color: #2f7a55;
+  border: none;
+  font: inherit;
   font-size: 12px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pillActive {
+  background: #ddf3e8;
+  color: #2f7a55;
+}
+
+.pillPaused {
+  background: #fef3c7;
+  color: #b45309;
 }
 
 .canCard {

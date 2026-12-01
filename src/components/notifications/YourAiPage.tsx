@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { useRoutingAiStore } from '@/store/routingAi'
-import { revokeDeskAgent } from '@/lib/desk/routingAgentClient'
+import { revokeDeskAgent, setDeskAgentStatus } from '@/lib/desk/routingAgentClient'
 import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
 import { ClaudeTile } from './AgentLogoStack'
 import styles from './YourAiPage.module.css'
@@ -33,6 +33,7 @@ function formatConnectedAt(ms: number | null): string {
 
 export function YourAiPage({ onBack }: { onBack: () => void }) {
   const disconnectLocal = useRoutingAiStore((s) => s.disconnect)
+  const setAgentMeta = useRoutingAiStore((s) => s.setAgentMeta)
   const meta = useRoutingAiStore((s) => s.agentMeta)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -40,6 +41,20 @@ export function YourAiPage({ onBack }: { onBack: () => void }) {
   const capabilities = DESK_AI_HOLD_CONVERT_ENABLED
     ? [...BASE_CAPABILITIES, ...HOLD_CAPABILITIES]
     : [...BASE_CAPABILITIES]
+  const paused = meta.status === 'paused'
+
+  const handleTogglePause = async () => {
+    if (busy) return
+    setBusy(true)
+    const next = paused ? 'active' : 'paused'
+    try {
+      await setDeskAgentStatus(next)
+      setAgentMeta({ status: next })
+    } catch {
+      // Snapshot will reconcile if callable failed mid-flight.
+    }
+    setBusy(false)
+  }
 
   const handleDisconnect = async () => {
     if (busy) return
@@ -66,9 +81,16 @@ export function YourAiPage({ onBack }: { onBack: () => void }) {
           <div className={styles.identityName}>{meta.name || 'Your AI'}</div>
           <div className={styles.identityMeta}>{formatConnectedAt(meta.connectedAtMs)}</div>
         </div>
-        <span className={styles.pillActive}>
-          {meta.status === 'paused' ? 'Paused' : 'Active'}
-        </span>
+        <button
+          type="button"
+          className={paused ? styles.pillPaused : styles.pillActive}
+          onClick={() => void handleTogglePause()}
+          disabled={busy}
+          aria-pressed={paused}
+          title={paused ? 'Resume AI' : 'Pause AI'}
+        >
+          {paused ? 'Paused' : 'Active'}
+        </button>
       </div>
 
       <div className={styles.canCard}>

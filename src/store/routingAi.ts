@@ -55,7 +55,8 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
     set({ aiState: next, yourAiOpen: false })
   },
   setYourAiOpen: (yourAiOpen) => set({ yourAiOpen }),
-  disconnect: () => set({ aiState: 'none', yourAiOpen: false, agentMeta: EMPTY_META }),
+  // After revoke, re-offer so Copy prompt can create a fresh pairing.
+  disconnect: () => set({ aiState: 'offered', yourAiOpen: false, agentMeta: EMPTY_META }),
 }))
 
 export function applyRoutingAiQueryParam(raw: string | null): boolean {

@@ -32,6 +32,7 @@ import { AiOfferMessage } from '@/components/notifications/AiOfferMessage'
 import { ConnectedAiBar } from '@/components/notifications/ConnectedAiBar'
 import { YourAiPage } from '@/components/notifications/YourAiPage'
 import { RoutingAiConnectedFeed } from '@/components/notifications/RoutingAiConnectedFeed'
+import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
 import { useRoutingPlaybackStore } from '@/store/routingPlayback'
 import { useAuthStore } from '@/store/auth'
 import { formatRelativeShort } from '@/lib/formatRelativeTime'
@@ -2048,7 +2049,9 @@ export function NotificationsList({
               <ActivitySection title="Last 7 days" items={last7Days} {...sectionProps} />
               <ActivitySection title="Yesterday" items={yesterday} {...sectionProps} />
               <ActivitySection title="Today" items={today} {...sectionProps} />
-              {routingAiState === 'connected' ? <RoutingAiConnectedFeed /> : null}
+              {routingAiState === 'connected' && DESK_AI_HOLD_CONVERT_ENABLED ? (
+                <RoutingAiConnectedFeed />
+              ) : null}
               {reveal.showDots && !thinkingItem ? (
                 <div className={styles.activityList}>
                   <ThinkingPlaceholder speaker={nextRevealSpeaker} />
