@@ -1,34 +1,38 @@
-# ChatGPT → PAGA desk Routing AI
+# Connect an AI to the PAGA desk
 
-Pair without Cursor/curl. Two options:
+Always use **`www.mozpaga.xyz`**. Do **not** call `*.cloudfunctions.net` from Claude/ChatGPT — many workspaces return **403** before the request reaches PAGA.
 
-## A) Custom MCP server (recommended)
+## Claude (recommended)
 
-1. Copy prompt from the desk offer (or pin Connect).
-2. ChatGPT → **Plugins** → **+** → **Add custom MCP server**
-3. Server URL: `https://www.mozpaga.xyz/api/desk/mcp`
-4. Authentication: **None**
-5. In chat: call **pair** with the pairing code and name `ChatGPT`
-6. Save `api_key` from the result; pass it on every later tool
+1. Claude → **Settings → Connectors** → add custom connector  
+   URL: `https://www.mozpaga.xyz/api/desk/mcp`  
+   Auth: **None**
+2. Desk → **Copy prompt** (fresh code)
+3. Paste into Claude; it calls **pair** with name `Claude`
+4. It keeps `api_key` for later tools
 
-## B) Custom GPT Actions (until GPT retirement)
+If the connector isn’t available yet, paste the prompt and tell Claude to **POST**  
+`https://www.mozpaga.xyz/api/desk/pair` with `{"code":"….","name":"Claude"}` — not the Firebase URL.
 
-1. Create a Custom GPT → Actions → Import from URL:
-   `https://www.mozpaga.xyz/api/desk/openapi`
-2. Authentication: **None**
-3. Instructions (paste):
+## ChatGPT
 
+Custom MCP is **web-only** (Plugins → **+** → Add custom MCP), not the mobile Plugins store.
+
+- MCP: `https://www.mozpaga.xyz/api/desk/mcp` (Auth: None)  
+- Or Actions OpenAPI: `https://www.mozpaga.xyz/api/desk/openapi` (Auth: None)
+
+## Cursor / curl
+
+```bash
+curl -sS -X POST https://www.mozpaga.xyz/api/desk/pair \
+  -H 'content-type: application/json' \
+  -d '{"code":"ABCD-EFGH","name":"Cursor"}'
 ```
-You are the user's PAGA routing desk AI.
-1) Call pair with their pairing code and name ChatGPT. Remember api_key.
-2) Pass api_key on get_rates, get_payments, get_linked_banks, get_mandate, split_payout.
-3) Never pay in. Only verified linkedBankId from get_linked_banks.
-4) Hold/convert are disabled.
-```
 
-4. User pastes the desk pairing code; GPT calls pair.
+Then `POST https://www.mozpaga.xyz/api/desk/get_rates` with `{"api_key":"…"}`.
 
 ## Notes
 
-- `api_key` is per pairing (not a shared ChatGPT Action secret).
-- Firebase twin: `https://us-central1-gobankless-dev.cloudfunctions.net/desk_chatgptActions`
+- Pairing codes expire in **15 minutes**
+- `api_key` is per pairing
+- Firebase twin (often blocked): `https://us-central1-gobankless-dev.cloudfunctions.net/desk_chatgptActions`

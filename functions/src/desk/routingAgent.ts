@@ -22,16 +22,19 @@ function db() {
 }
 
 const PAIRING_TTL_MS = 15 * 60 * 1000
-const HTTP_URL =
+/** Legacy Firebase HTTP (often blocked by Claude/workspace allowlists). */
+const HTTP_URL_FIREBASE =
   'https://us-central1-gobankless-dev.cloudfunctions.net/desk_mcpRoutingAgent'
-/** ChatGPT Actions (OpenAPI) + Streamable HTTP MCP. */
+/** ChatGPT Actions (OpenAPI) + Streamable HTTP MCP (Firebase origin). */
 export const CHATGPT_ACTIONS_URL =
   'https://us-central1-gobankless-dev.cloudfunctions.net/desk_chatgptActions'
 export const CHATGPT_OPENAPI_URL = `${CHATGPT_ACTIONS_URL}/openapi.json`
 export const CHATGPT_MCP_URL = `${CHATGPT_ACTIONS_URL}/mcp`
-/** Public mirror on mozpaga (same OpenAPI via Next proxy). */
+/** Public mozpaga mirrors — prefer these (pass Claude/ChatGPT allowlists). */
 export const CHATGPT_PUBLIC_OPENAPI_URL = 'https://www.mozpaga.xyz/api/desk/openapi'
 export const CHATGPT_PUBLIC_MCP_URL = 'https://www.mozpaga.xyz/api/desk/mcp'
+export const DESK_PUBLIC_PAIR_URL = 'https://www.mozpaga.xyz/api/desk/pair'
+export const DESK_PUBLIC_HTTP_BASE = 'https://www.mozpaga.xyz/api/desk'
 
 const DEFAULT_MANDATE = {
   canReadRates: true,
@@ -96,23 +99,27 @@ function publicAgent(data: admin.firestore.DocumentData | undefined) {
 
 function buildPrompt(code: string): string {
   return [
-    'Connect to PAGA as my routing desk AI. Pairing code (expires in 15 min): ' + code,
+    'Connect to PAGA as my routing desk AI.',
+    `Pairing code (expires in 15 min): ${code}`,
     '',
-    '=== ChatGPT (preferred on mobile) ===',
-    `1) In ChatGPT → Plugins → Add custom MCP server`,
-    `   Server URL: ${CHATGPT_PUBLIC_MCP_URL}`,
-    `   Auth: None`,
-    `2) Or Custom GPT Actions: import OpenAPI from ${CHATGPT_PUBLIC_OPENAPI_URL} (Auth: None)`,
-    `3) Call tool pair with code "${code}" and name "ChatGPT". Save api_key from the result.`,
-    '4) Pass that api_key on every later tool call (get_rates, get_payments, get_linked_banks, split_payout).',
+    'IMPORTANT: Only use www.mozpaga.xyz hosts. Do NOT call *.cloudfunctions.net — many workspaces block it (403).',
     '',
-    '=== Cursor / Claude / curl ===',
-    `HTTP tools: POST ${HTTP_URL}`,
-    `{"tool":"pair","code":"${code}","name":"Claude"}  → save api_key`,
-    'Then Authorization: Bearer <api_key> with {"tool":"get_rates"} etc.',
+    '=== Best path (Claude / ChatGPT connectors) ===',
+    `Add custom MCP/connector: ${CHATGPT_PUBLIC_MCP_URL} (Auth: None).`,
+    `Then call tool pair with code "${code}" and name "Claude" or "ChatGPT". Save api_key.`,
+    'Pass api_key on every later tool (get_rates, get_payments, get_linked_banks, split_payout).',
+    '',
+    '=== HTTP / curl / Cursor (same mozpaga host) ===',
+    `POST ${DESK_PUBLIC_PAIR_URL}`,
+    `{"code":"${code}","name":"Claude"}  → save api_key`,
+    `Then POST ${DESK_PUBLIC_HTTP_BASE}/get_rates with {"api_key":"<api_key>"} (same for get_payments, get_linked_banks).`,
+    `split_payout: POST ${DESK_PUBLIC_HTTP_BASE}/split_payout {"api_key":"...","legs":[...]}`,
+    '',
+    `OpenAPI (Custom GPT Actions): ${CHATGPT_PUBLIC_OPENAPI_URL} (Auth: None)`,
     '',
     'Rules: name must be Claude, Cursor, or ChatGPT (desk icon). Never pay in. Verified banks only.',
     'Hold rands / convert rewards are off (legal review).',
+    `Firebase fallback only if allowlisted: ${HTTP_URL_FIREBASE}`,
   ].join('\n')
 }
 
@@ -422,11 +429,11 @@ export async function executeDeskRoutingTool(params: {
           api_key: apiKey,
           agent_name: name,
           mandate,
-          http_url: HTTP_URL,
+          http_url: DESK_PUBLIC_HTTP_BASE,
           chatgpt_openapi_url: CHATGPT_PUBLIC_OPENAPI_URL,
           chatgpt_mcp_url: CHATGPT_PUBLIC_MCP_URL,
           note:
-            'Store api_key. ChatGPT Actions/MCP: pass api_key in each tool body. Cursor/HTTP: Authorization Bearer.',
+            'Store api_key. Prefer www.mozpaga.xyz. Pass api_key in each tool body (MCP/Actions) or Bearer on HTTP.',
         },
       }
     }
