@@ -333,7 +333,7 @@ export default function AuthEntrySheet() {
           ) : (
             <div className={styles.landingSignIn}>
               <h1 id={headlineId} className={styles.landingHeadline}>
-                Meticais in.
+                {landingPhone.headlineIn} in.
                 <br />
                 Rand out.
               </h1>

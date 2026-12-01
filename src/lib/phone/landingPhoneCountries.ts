@@ -20,6 +20,8 @@ export type LandingPhoneCountryMeta = {
   placeholder: string
   maxDigits: number
   label: string
+  /** Signup headline currency plural, e.g. "Meticais" → "Meticais in." */
+  headlineIn: string
   /** Strip a leading trunk 0 from national digits before E.164. */
   stripLeadingZero?: boolean
 }
@@ -50,6 +52,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '84 123 4567',
       maxDigits: 9,
       label: 'Mozambique',
+      headlineIn: 'Meticais',
     },
     ZA: {
       iso2: 'ZA',
@@ -58,6 +61,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '82 123 4567',
       maxDigits: 9,
       label: 'South Africa',
+      headlineIn: 'Rand',
       stripLeadingZero: true,
     },
     LS: {
@@ -67,6 +71,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '58 123 456',
       maxDigits: 8,
       label: 'Lesotho',
+      headlineIn: 'Maloti',
       stripLeadingZero: true,
     },
     MW: {
@@ -76,6 +81,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '99 123 4567',
       maxDigits: 9,
       label: 'Malawi',
+      headlineIn: 'Kwacha',
       stripLeadingZero: true,
     },
     MU: {
@@ -85,6 +91,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '5 123 4567',
       maxDigits: 8,
       label: 'Mauritius',
+      headlineIn: 'Rupees',
     },
     NA: {
       iso2: 'NA',
@@ -93,6 +100,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '81 123 4567',
       maxDigits: 9,
       label: 'Namibia',
+      headlineIn: 'Dollars',
       stripLeadingZero: true,
     },
     US: {
@@ -102,6 +110,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '(201) 555-0123',
       maxDigits: 10,
       label: 'United States',
+      headlineIn: 'Dollars',
     },
     ZM: {
       iso2: 'ZM',
@@ -110,6 +119,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '97 123 4567',
       maxDigits: 9,
       label: 'Zambia',
+      headlineIn: 'Kwacha',
       stripLeadingZero: true,
     },
     ZW: {
@@ -119,6 +129,7 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '77 123 4567',
       maxDigits: 9,
       label: 'Zimbabwe',
+      headlineIn: 'ZiG',
       stripLeadingZero: true,
     },
   }
