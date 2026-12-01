@@ -485,6 +485,15 @@
   user-select: none;
 }
 
+.landingPhoneChevron {
+  width: 14px;
+  height: 14px;
+  color: #1f1f1f;
+  flex-shrink: 0;
+  margin-left: -2px;
+  opacity: 0.72;
+}
+
 .landingPhoneDivider {
   width: 1px;
   height: 20px;
@@ -508,6 +517,10 @@
   letter-spacing: -0.2px;
   color: #1f1f1f;
   -webkit-font-smoothing: antialiased;
+}
+
+.landingPhoneInputWide {
+  width: 14.5ch;
 }
 
 .landingPhoneInput::placeholder {
@@ -1244,5 +1257,165 @@
   font-weight: 400;
   line-height: 1.5;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* Part 26 — country picker sheet over dimmed paper signup */
+.countrySheetScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(24, 24, 27, 0.28);
+  border-radius: 32px 32px 0 0;
+  box-sizing: border-box;
+  animation: countryScrimIn 180ms ease-out;
+}
+
+.countrySheet {
+  width: 100%;
+  max-height: min(78%, 560px);
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -8px 40px rgba(24, 24, 27, 0.16);
+  padding: 0 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  font-family: var(--font-dm-sans), 'DM Sans', system-ui, sans-serif;
+  color: #18181b;
+  display: flex;
+  flex-direction: column;
+  animation: countrySheetUp 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.countrySheetGrab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0 2px;
+  flex-shrink: 0;
+}
+
+.countrySheetGrabBar {
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  background: #d4d4d8;
+}
+
+.countrySheetTitle {
+  margin: 6px 20px 10px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.3px;
+  color: #0a0a0a;
+}
+
+.countryList {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.countryListDivider {
+  height: 1px;
+  margin: 8px 8px;
+  background: #ececec;
+  flex-shrink: 0;
+}
+
+.countryRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 12px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+  transition: background 120ms ease;
+}
+
+.countryRow:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.countryRow:active {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.countryRowSelected {
+  background: #f6e7a3;
+}
+
+.countryRowSelected:hover,
+.countryRowSelected:active {
+  background: #f3e08f;
+}
+
+.countryRowFlag {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.countryRowName {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.2px;
+  color: #0a0a0a;
+}
+
+.countryRowDial {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #8e8e93;
+  font-variant-numeric: tabular-nums;
+}
+
+.countryRowCheck {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #0a0a0a;
+}
+
+.countryRowCheckSpacer {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+@keyframes countryScrimIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes countrySheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
