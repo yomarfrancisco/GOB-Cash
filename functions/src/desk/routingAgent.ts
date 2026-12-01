@@ -227,7 +227,7 @@ export const desk_createAgentPairing = functions
       prompt: buildPrompt(code),
       expiresAtMs,
       agent: publicAgent(agentDoc),
-      httpUrl: HTTP_URL,
+      httpUrl: DESK_PUBLIC_HTTP_BASE,
     }
   })
 
