@@ -1,40 +1,71 @@
 'use client'
 
 import Image from 'next/image'
+import type { AiClientKind } from '@/lib/desk/aiClientKind'
 import styles from './AgentLogoStack.module.css'
 
-export function AgentLogoStack() {
+type StackSize = 'md' | 'sm'
+
+const STACK: Record<StackSize, { tile: number; overlap: number; chatgptScale: number }> = {
+  md: { tile: 34, overlap: 15, chatgptScale: 0.7 },
+  sm: { tile: 22, overlap: 10, chatgptScale: 0.72 },
+}
+
+export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
+  const s = STACK[size]
   return (
-    <span className={styles.logoStack} aria-label="Works with Claude, Cursor and ChatGPT">
-      <span className={styles.logoTile} style={{ zIndex: 3 }}>
+    <span
+      className={styles.logoStack}
+      style={{ height: s.tile }}
+      aria-label="Works with Claude, Cursor and ChatGPT"
+    >
+      <span
+        className={styles.logoTile}
+        style={{ zIndex: 3, width: s.tile, height: s.tile, borderRadius: Math.round(s.tile * 0.26) }}
+      >
         <Image
           src="/assets/agents/claude.png"
           alt=""
-          width={34}
-          height={34}
+          width={s.tile}
+          height={s.tile}
           className={styles.logoImg}
           unoptimized
         />
       </span>
-      <span className={`${styles.logoTile} ${styles.logoOverlap}`} style={{ zIndex: 2 }}>
+      <span
+        className={`${styles.logoTile} ${styles.logoOverlap}`}
+        style={{
+          zIndex: 2,
+          width: s.tile,
+          height: s.tile,
+          borderRadius: Math.round(s.tile * 0.26),
+          marginLeft: -s.overlap,
+        }}
+      >
         <Image
           src="/assets/agents/cursor.png"
           alt=""
-          width={34}
-          height={34}
+          width={s.tile}
+          height={s.tile}
           className={styles.logoImg}
           unoptimized
         />
       </span>
       <span
         className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoChatgpt}`}
-        style={{ zIndex: 1 }}
+        style={{
+          zIndex: 1,
+          width: s.tile,
+          height: s.tile,
+          borderRadius: Math.round(s.tile * 0.26),
+          marginLeft: -s.overlap,
+        }}
       >
         <Image
           src="/assets/agents/chatgpt.jpg"
           alt=""
-          width={34}
-          height={34}
+          width={Math.round(s.tile * s.chatgptScale)}
+          height={Math.round(s.tile * s.chatgptScale)}
           className={styles.logoChatgptImg}
           unoptimized
         />
@@ -43,7 +74,15 @@ export function AgentLogoStack() {
   )
 }
 
-export function ClaudeTile({ size = 28 }: { size?: number }) {
+function AgentTile({
+  src,
+  size = 28,
+  contain,
+}: {
+  src: string
+  size?: number
+  contain?: boolean
+}) {
   return (
     <span
       className={styles.claudeTile}
@@ -51,13 +90,57 @@ export function ClaudeTile({ size = 28 }: { size?: number }) {
       aria-hidden
     >
       <Image
-        src="/assets/agents/claude.png"
+        src={src}
         alt=""
         width={size}
         height={size}
-        className={styles.logoImg}
+        className={contain ? styles.logoChatgptImg : styles.logoImg}
+        style={contain ? { width: '70%', height: '70%', margin: 'auto' } : undefined}
         unoptimized
       />
     </span>
   )
+}
+
+export function ClaudeTile({ size = 28 }: { size?: number }) {
+  return <AgentTile src="/assets/agents/claude.png" size={size} />
+}
+
+export function CursorTile({ size = 28 }: { size?: number }) {
+  return <AgentTile src="/assets/agents/cursor.png" size={size} />
+}
+
+export function ChatGptTile({ size = 28 }: { size?: number }) {
+  return <AgentTile src="/assets/agents/chatgpt.jpg" size={size} contain />
+}
+
+export function NeutralAiTile({ size = 28 }: { size?: number }) {
+  return (
+    <span
+      className={styles.neutralTile}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.26),
+        fontSize: Math.max(9, Math.round(size * 0.38)),
+      }}
+      aria-hidden
+    >
+      AI
+    </span>
+  )
+}
+
+/** Tile for the AI that actually paired (Claude / Cursor / ChatGPT / unknown). */
+export function ConnectedAiTile({
+  kind,
+  size = 28,
+}: {
+  kind: AiClientKind
+  size?: number
+}) {
+  if (kind === 'claude') return <ClaudeTile size={size} />
+  if (kind === 'cursor') return <CursorTile size={size} />
+  if (kind === 'chatgpt') return <ChatGptTile size={size} />
+  return <NeutralAiTile size={size} />
 }

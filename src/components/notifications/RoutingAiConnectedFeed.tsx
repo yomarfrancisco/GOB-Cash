@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import Image from 'next/image'
 import { Check, Download } from 'lucide-react'
 import { DESK_TEAM } from '@/lib/desk/threadModel'
-import { ClaudeTile } from './AgentLogoStack'
+import { ConnectedAiTile } from './AgentLogoStack'
+import { useRoutingAiStore } from '@/store/routingAi'
 import paidStyles from './PaidOutStackVisual.module.css'
 import liqStyles from './LiquidityOpenVisual.module.css'
 import activity from '@/app/activity/activity.module.css'
@@ -67,11 +68,12 @@ function MessageShell({
 }
 
 function AiInstructionBubble() {
+  const clientKind = useRoutingAiStore((s) => s.agentMeta.clientKind)
   return (
     <div className={activity.activityUserReply}>
       <div className={activity.activityUserReplyLabel}>
         <span className={styles.aiLabel}>
-          <ClaudeTile size={14} />
+          <ConnectedAiTile kind={clientKind} size={14} />
           Your AI
         </span>
         <span className={activity.activityUserReplyTime}>08:58</span>

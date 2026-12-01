@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import { useRoutingAiStore } from '@/store/routingAi'
 import { revokeDeskAgent, setDeskAgentStatus } from '@/lib/desk/routingAgentClient'
 import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
-import { ClaudeTile } from './AgentLogoStack'
+import { ConnectedAiTile } from './AgentLogoStack'
 import styles from './YourAiPage.module.css'
 
 const BASE_CAPABILITIES = [
@@ -76,7 +76,7 @@ export function YourAiPage({ onBack }: { onBack: () => void }) {
       </button>
 
       <div className={styles.identityCard}>
-        <ClaudeTile size={28} />
+        <ConnectedAiTile kind={meta.clientKind} size={28} />
         <div className={styles.identityCopy}>
           <div className={styles.identityName}>{meta.name || 'Your AI'}</div>
           <div className={styles.identityMeta}>{formatConnectedAt(meta.connectedAtMs)}</div>

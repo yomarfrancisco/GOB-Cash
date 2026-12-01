@@ -93,7 +93,8 @@ function buildPrompt(code: string): string {
     `HTTP tools endpoint (POST JSON): ${HTTP_URL}`,
     `Pairing code: ${code} (expires in 15 min)`,
     '',
-    `1) Pair: POST {"tool":"pair","code":"${code}","name":"Routing AI"}`,
+    `1) Pair: POST {"tool":"pair","code":"${code}","name":"Claude"}`,
+    '   Use name "Claude", "Cursor", or "ChatGPT" so the desk shows the right icon.',
     '   → save api_key from the response.',
     '2) Then call tools with header Authorization: Bearer <api_key>',
     '   {"tool":"get_rates"} {"tool":"get_payments"} {"tool":"get_linked_banks"}',
@@ -391,6 +392,17 @@ export const desk_mcpRoutingAgent = functions
         const now = Date.now()
         const agentSnap = await agentRef(uid).get()
         const mandate = asMandate(agentSnap.data()?.mandate)
+        const nameLower = name.toLowerCase()
+        const clientKind =
+          nameLower.includes('claude') || nameLower.includes('anthropic')
+            ? 'claude'
+            : nameLower.includes('cursor')
+              ? 'cursor'
+              : nameLower.includes('chatgpt') ||
+                  nameLower.includes('openai') ||
+                  /\bgpt\b/.test(nameLower)
+                ? 'chatgpt'
+                : 'unknown'
 
         await db().runTransaction(async (tx) => {
           const fresh = await tx.get(pairingRef)
@@ -401,6 +413,7 @@ export const desk_mcpRoutingAgent = functions
             {
               status: 'active',
               name,
+              clientKind,
               keySuffix,
               keyHash,
               pairingCodeHash: null,
@@ -418,6 +431,7 @@ export const desk_mcpRoutingAgent = functions
             uid,
             status: 'active',
             name,
+            clientKind,
             createdAtMs: now,
           })
         })

@@ -46,3 +46,16 @@
   color: #8e8e93;
   line-height: 1;
 }
+
+.connectCta {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #8e8e93;
+}

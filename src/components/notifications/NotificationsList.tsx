@@ -977,7 +977,9 @@ function ActivityItemCard({
   const showAiOfferAfter =
     isPaidOut &&
     isFirstPaidOutMessage(item, paidOutItems) &&
-    (routingAiState === 'offered' || routingAiState === 'waiting')
+    (routingAiState === 'offered' ||
+      routingAiState === 'waiting' ||
+      routingAiState === 'connected')
 
   return (
     <>
@@ -1651,6 +1653,7 @@ export function NotificationsList({
   const cycleRoutingAi = useRoutingAiStore((s) => s.cycleAiState)
   const yourAiOpen = useRoutingAiStore((s) => s.yourAiOpen)
   const setYourAiOpen = useRoutingAiStore((s) => s.setYourAiOpen)
+  const offerInView = useRoutingAiStore((s) => s.offerInView)
   const hideHeaderChrome =
     (deskChromeMode === 'earn' && manageAgentOpen) ||
     (deskChromeMode === 'desk' && yourAiOpen)
@@ -2005,17 +2008,24 @@ export function NotificationsList({
     latestYoureSetUpId,
   }
 
+  const hasFirstPaidOut = paidOutItems.length > 0
+  const pinEligible =
+    deskChromeMode === 'desk' &&
+    !yourAiOpen &&
+    hasFirstPaidOut &&
+    routingAiState !== 'none'
+  const showAiPin =
+    pinEligible &&
+    (routingAiState === 'connected' ||
+      ((routingAiState === 'offered' || routingAiState === 'waiting') && !offerInView))
+
   return (
     <>
       <div
         className={listStyles.conversationList}
         data-desk-feed
         data-earn-panel={deskChromeMode === 'earn' ? 'true' : undefined}
-        data-ai-bar={
-          deskChromeMode === 'desk' && routingAiState === 'connected' && !yourAiOpen
-            ? 'true'
-            : undefined
-        }
+        data-ai-bar={showAiPin ? 'true' : undefined}
       >
         <div className={`${styles.activityContainer} ${styles.deskFeed}`} ref={listRootRef}>
           {deskChromeMode === 'earn' ? (
@@ -2140,11 +2150,7 @@ export function NotificationsList({
           </button>
         </div>
       )}
-      {deskChromeMode === 'desk' &&
-      routingAiState === 'connected' &&
-      !yourAiOpen ? (
-        <ConnectedAiBar />
-      ) : null}
+      {showAiPin ? <ConnectedAiBar /> : null}
     </>
   )
 }
