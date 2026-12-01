@@ -327,13 +327,54 @@ export const desk_revokeAgent = functions
     return { ok: true, agent: publicAgent(agentDoc) }
   })
 
+const PUBLIC_MCP_RESOURCE = 'https://www.mozpaga.xyz/api/desk/public/mcp'
+
+const OAUTH_READ_MANDATE: Mandate = {
+  canReadRates: true,
+  canReadPayments: true,
+  canSplitPayouts: false,
+  canHoldRands: false,
+  canConvertReward: false,
+  maxSplitLegs: 5,
+}
+
+async function resolveOauthAccessToken(
+  token: string
+): Promise<{ uid: string } | null> {
+  const key = String(token || '').trim()
+  if (!key.startsWith('paga_oauth_')) return null
+  const snap = await db().collection('deskOauthTokens').doc(hashSecret(key)).get()
+  if (!snap.exists) return null
+  const data = snap.data() || {}
+  if (String(data.type) !== 'access') return null
+  if (Number(data.expiresAtMs) < Date.now()) return null
+  if (String(data.resource) !== PUBLIC_MCP_RESOURCE) return null
+  const uid = String(data.uid || '')
+  if (!uid) return null
+  return { uid }
+}
+
 async function resolveAgentFromApiKey(
   apiKey: string
-): Promise<{ uid: string; agent: admin.firestore.DocumentData }> {
+): Promise<{ uid: string; agent: admin.firestore.DocumentData; authMode: 'pair' | 'oauth' }> {
   const key = String(apiKey || '').trim()
   if (!key) {
     throw Object.assign(new Error('Missing Bearer token'), { status: 401 })
   }
+
+  const oauth = await resolveOauthAccessToken(key)
+  if (oauth) {
+    return {
+      uid: oauth.uid,
+      agent: {
+        status: 'active',
+        name: 'Claude Directory',
+        mandate: OAUTH_READ_MANDATE,
+      },
+      authMode: 'oauth',
+    }
+  }
+
   const keyHash = hashSecret(key)
   const keySnap = await db().collection('deskAgentKeys').doc(keyHash).get()
   if (!keySnap.exists) {
@@ -347,7 +388,7 @@ async function resolveAgentFromApiKey(
     throw Object.assign(new Error('Agent key revoked'), { status: 401 })
   }
   const agentSnap = await agentRef(uid).get()
-  return { uid, agent: agentSnap.data() || {} }
+  return { uid, agent: agentSnap.data() || {}, authMode: 'pair' }
 }
 
 export type DeskToolResult = { status: number; json: Record<string, unknown> }
@@ -458,8 +499,18 @@ export async function executeDeskRoutingTool(params: {
     const token =
       String(params.bearerToken || '').trim() ||
       String(body.api_key || body.apiKey || '').trim()
-    const { uid, agent } = await resolveAgentFromApiKey(token)
-    const mandate = assertActive(agent)
+    const { uid, agent, authMode } = await resolveAgentFromApiKey(token)
+    const mandate =
+      authMode === 'oauth' ? OAUTH_READ_MANDATE : assertActive(agent)
+
+    if (authMode === 'oauth' && (tool === 'pair' || tool === 'split_payout' || tool === 'hold_rands' || tool === 'convert_reward')) {
+      return {
+        status: 403,
+        json: {
+          error: `${tool} is not available on the public Claude directory connector (read-only).`,
+        },
+      }
+    }
 
     if (tool === 'get_mandate') {
       return {
@@ -469,6 +520,7 @@ export async function executeDeskRoutingTool(params: {
           mandate,
           status: agent.status,
           name: agent.name,
+          authMode,
           holdConvertEnabled: deskAiHoldConvertEnabled(),
         },
       }

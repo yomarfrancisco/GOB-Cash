@@ -335,13 +335,55 @@ const MCP_TOOLS = [
   },
 ] as const
 
-async function handleMcpJsonRpc(msg: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+/** Claude directory / public connector — OAuth Bearer, read-only, annotated. */
+const PUBLIC_MCP_TOOLS = [
+  {
+    name: 'get_rates',
+    title: 'Get live rates',
+    description:
+      'Returns the live MZN/ZAR sell rate (2 decimal places), next pay cut-off (15:00 SAST), pay-in delivery morning, shared pay-in bank accounts, and ZAR↔MZN conversion helpers. Call again for every price question. Does not move money.',
+    annotations: { title: 'Get live rates', readOnlyHint: true, openWorldHint: false },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_payments',
+    title: 'Get payments status',
+    description:
+      'Returns this signed-in operator’s payment reference, wallet balances, instant ZAR headroom (desk reserve ∩ daily cap), residual queue booking, pay-in schedule, last pay-in/payout, and recent activity. Wallet R0 does not mean the desk has no ZAR — use instantLiquidity. Does not move money.',
+    annotations: { title: 'Get payments status', readOnlyHint: true, openWorldHint: false },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_linked_banks',
+    title: 'Get linked banks',
+    description:
+      'Lists this operator’s verified payout bank accounts with masked account numbers. Read-only.',
+    annotations: { title: 'Get linked banks', readOnlyHint: true, openWorldHint: false },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_mandate',
+    title: 'Get access mandate',
+    description: 'Shows that this public connector is read-only (rates, payments, banks).',
+    annotations: { title: 'Get access mandate', readOnlyHint: true, openWorldHint: false },
+    inputSchema: { type: 'object', properties: {} },
+  },
+] as const
+
+const PUBLIC_RESOURCE_METADATA =
+  'https://www.mozpaga.xyz/.well-known/oauth-protected-resource/api/desk/public/mcp'
+
+async function handleMcpJsonRpc(
+  msg: Record<string, unknown>,
+  opts?: { publicConnector?: boolean; bearerToken?: string | null }
+): Promise<Record<string, unknown> | null> {
   const method = String(msg.method || '')
   const id = msg.id
   const params = (msg.params && typeof msg.params === 'object' ? msg.params : {}) as Record<
     string,
     unknown
   >
+  const publicConnector = Boolean(opts?.publicConnector)
 
   if (method === 'notifications/initialized' || method.startsWith('notifications/')) {
     return null
@@ -354,9 +396,13 @@ async function handleMcpJsonRpc(msg: Record<string, unknown>): Promise<Record<st
       result: {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'paga-desk-routing-ai', version: '1.0.0' },
-        instructions:
-          'PAGA operator desk agent. Pair with the user code, then use get_rates and get_payments for live answers. English by default; Portuguese only if the operator writes Portuguese. Read-only — never pay in or execute payouts. Re-fetch tools every question.',
+        serverInfo: {
+          name: publicConnector ? 'paga-desk-public' : 'paga-desk-routing-ai',
+          version: '1.0.0',
+        },
+        instructions: publicConnector
+          ? 'PAGA public desk connector (Claude directory). User is signed in via OAuth. Use get_rates and get_payments for live answers. English by default; Portuguese only if the operator writes Portuguese. Read-only — never pay in or execute payouts. Re-fetch tools every question. Wallet R0 ≠ no desk ZAR — use instantLiquidity.'
+          : 'PAGA operator desk agent. Pair with the user code, then use get_rates and get_payments for live answers. English by default; Portuguese only if the operator writes Portuguese. Read-only — never pay in or execute payouts. Re-fetch tools every question.',
       },
     }
   }
@@ -369,17 +415,36 @@ async function handleMcpJsonRpc(msg: Record<string, unknown>): Promise<Record<st
     return {
       jsonrpc: '2.0',
       id,
-      result: { tools: MCP_TOOLS },
+      result: { tools: publicConnector ? PUBLIC_MCP_TOOLS : MCP_TOOLS },
     }
   }
 
   if (method === 'tools/call') {
     const name = String(params.name || '')
+    if (publicConnector && !PUBLIC_MCP_TOOLS.some((t) => t.name === name)) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ error: `Tool not available on public connector: ${name}` }),
+            },
+          ],
+          isError: true,
+        },
+      }
+    }
     const args =
       params.arguments && typeof params.arguments === 'object'
         ? (params.arguments as Record<string, unknown>)
         : {}
-    const out = await executeDeskRoutingTool({ tool: name, body: args })
+    const out = await executeDeskRoutingTool({
+      tool: name,
+      body: args,
+      bearerToken: opts?.bearerToken || null,
+    })
     const text = JSON.stringify(out.json)
     if (out.status >= 400) {
       return {
@@ -446,7 +511,61 @@ export const desk_chatgptActions = functions
       return
     }
 
-    // Streamable HTTP MCP (stateless JSON)
+    // Public Claude-directory MCP (OAuth Bearer required)
+    if (path === '/public/mcp') {
+      if (req.method === 'GET' || req.method === 'DELETE') {
+        res
+          .status(401)
+          .set(
+            'WWW-Authenticate',
+            `Bearer resource_metadata="${PUBLIC_RESOURCE_METADATA}"`
+          )
+          .json({ error: 'unauthorized' })
+        return
+      }
+      if (req.method !== 'POST') {
+        res.status(405).json({ error: 'Method not allowed' })
+        return
+      }
+      const header = String(req.get('authorization') || '')
+      const match = header.match(/^Bearer\s+(.+)$/i)
+      const bearer = match?.[1]?.trim() || ''
+      if (!bearer) {
+        res
+          .status(401)
+          .set(
+            'WWW-Authenticate',
+            `Bearer resource_metadata="${PUBLIC_RESOURCE_METADATA}"`
+          )
+          .json({ error: 'unauthorized' })
+        return
+      }
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}
+      if (Array.isArray(body)) {
+        const results: unknown[] = []
+        for (const item of body) {
+          const r = await handleMcpJsonRpc(item as Record<string, unknown>, {
+            publicConnector: true,
+            bearerToken: bearer,
+          })
+          if (r) results.push(r)
+        }
+        res.status(200).json(results)
+        return
+      }
+      const result = await handleMcpJsonRpc(body as Record<string, unknown>, {
+        publicConnector: true,
+        bearerToken: bearer,
+      })
+      if (!result) {
+        res.status(202).send('')
+        return
+      }
+      res.status(200).json(result)
+      return
+    }
+
+    // Streamable HTTP MCP (stateless JSON) — private Copy-prompt path
     if (path === '/mcp') {
       if (req.method === 'GET' || req.method === 'DELETE') {
         res.status(405).set('Allow', 'POST').json({ error: 'Use POST for MCP JSON-RPC' })
@@ -492,6 +611,16 @@ export const desk_chatgptActions = functions
 
     res.status(404).json({
       error: 'Not found',
-      paths: ['/openapi.json', '/mcp', '/pair', '/get_rates', '/get_payments', '/get_linked_banks', '/get_mandate', '/split_payout'],
+      paths: [
+        '/openapi.json',
+        '/mcp',
+        '/public/mcp',
+        '/pair',
+        '/get_rates',
+        '/get_payments',
+        '/get_linked_banks',
+        '/get_mandate',
+        '/split_payout',
+      ],
     })
   })

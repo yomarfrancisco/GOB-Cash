@@ -2,7 +2,15 @@
 
 Always use **`www.mozpaga.xyz`**. Do **not** call `*.cloudfunctions.net` from Claude/ChatGPT — many workspaces return **403** before the request reaches PAGA.
 
-## Claude (recommended)
+## Claude — public directory (OAuth, read-only)
+
+1. Connect MCP: `https://www.mozpaga.xyz/api/desk/public/mcp`  
+2. Auth: **OAuth** — sign in on mozpaga → **Allow**  
+3. Tools: `get_rates`, `get_payments`, `get_linked_banks`, `get_mandate` only  
+
+Docs: `https://www.mozpaga.xyz/connectors/paga` · Submit notes: `docs/claude-directory-connector.md`
+
+## Claude — private Copy prompt (pairing)
 
 1. Claude → **Settings → Connectors** → add custom connector  
    URL: `https://www.mozpaga.xyz/api/desk/mcp`  

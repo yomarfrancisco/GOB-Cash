@@ -242,14 +242,29 @@ export default function PrivacyPage() {
         cookies, if used, are disclosed and collected with required consent.
       </p>
 
-      <h2 style={h2}>15. Changes</h2>
+      <h2 style={h2}>15. Desk AI connectors (Claude / ChatGPT)</h2>
+      <p style={body}>
+        If you connect PAGA through a public AI connector (for example Claude&apos;s directory), you
+        grant that AI read-only access to your own desk data: live rates, your payment reference and
+        status, liquidity headroom for your account, and masked linked banks. We do not grant it
+        permission to pay in, move money, or change accounts. Access uses OAuth: you sign in on
+        mozpaga.xyz and tap Allow. Tokens are bound to your user account and the public MCP resource.
+        You can disconnect the connector in the AI product and revoke access by ending your PAGA
+        sessions. See{' '}
+        <Link href="/connectors/paga" style={linkStyle}>
+          connector documentation
+        </Link>
+        .
+      </p>
+
+      <h2 style={h2}>16. Changes</h2>
       <p style={body}>
         We may update this Notice by posting a revised version on this page and updating the “Last
         updated” date. Material changes will be notified reasonably via the Service or contact
         details on file.
       </p>
 
-      <h2 style={h2}>16. Contact</h2>
+      <h2 style={h2}>17. Contact</h2>
       <p style={body}>
         Privacy / general: info@mozpaga.xyz · 060 857 8513
         <br />
