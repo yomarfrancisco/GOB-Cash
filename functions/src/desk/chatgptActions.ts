@@ -42,7 +42,7 @@ export function buildDeskChatgptOpenApi() {
     info: {
       title: 'PAGA Desk Routing AI',
       description:
-        'Pair with a PAGA desk pairing code, then read rates/payments and split ZAR payouts to the client’s verified banks. Never pay in. After pair, pass api_key on every later call.',
+        'Pair with a PAGA desk pairing code, then read live rates, pay-in/payout status, and linked banks. Operator desk is read-only by default (no payouts). Never pay in. After pair, pass api_key on every later call.',
       version: '1.0.0',
     },
     servers: [
@@ -94,7 +94,7 @@ export function buildDeskChatgptOpenApi() {
       '/get_rates': {
         post: {
           operationId: 'get_rates',
-          summary: 'Get live MZN/ZAR desk rates',
+          summary: 'Live sell rate, cut-off, delivery, pay-in accounts, conversion helpers',
           'x-openai-isConsequential': false,
           requestBody: {
             required: true,
@@ -123,7 +123,7 @@ export function buildDeskChatgptOpenApi() {
       '/get_payments': {
         post: {
           operationId: 'get_payments',
-          summary: 'List recent desk payments and ZAR balances',
+          summary: 'Operator ref, balances, liquidity left, last pay-in/payout, recent activity',
           'x-openai-isConsequential': false,
           requestBody: {
             required: true,
@@ -275,7 +275,8 @@ const MCP_TOOLS = [
   },
   {
     name: 'get_rates',
-    description: 'Live MZN/ZAR desk rates',
+    description:
+      'Live sell rate (2dp), next pay cut-off 15:00 SAST, delivery 09:00, shared pay-in accounts, ZAR↔MZN conversion helpers. Re-call for every price question.',
     inputSchema: {
       type: 'object',
       required: ['api_key'],
@@ -284,7 +285,8 @@ const MCP_TOOLS = [
   },
   {
     name: 'get_payments',
-    description: 'Recent desk payments and ZAR balances',
+    description:
+      'Operator payment reference, MZN/ZAR balances, instant ZAR left today, last pay-in/payout, recent activity. Pay-in only when the system shows a credit.',
     inputSchema: {
       type: 'object',
       required: ['api_key'],
@@ -293,7 +295,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'get_linked_banks',
-    description: 'Verified payout bank accounts (linkedBankId for split_payout)',
+    description: 'Verified payout bank accounts on file (read-only)',
     inputSchema: {
       type: 'object',
       required: ['api_key'],
@@ -302,7 +304,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'get_mandate',
-    description: 'What this desk AI mandate allows',
+    description: 'What this desk AI mandate allows (operator default is read-only)',
     inputSchema: {
       type: 'object',
       required: ['api_key'],
@@ -311,7 +313,7 @@ const MCP_TOOLS = [
   },
   {
     name: 'split_payout',
-    description: 'Split ZAR payout to verified linked banks only',
+    description: 'Split ZAR payout to verified linked banks (disabled unless mandate.canSplitPayouts)',
     inputSchema: {
       type: 'object',
       required: ['api_key', 'legs'],
@@ -354,7 +356,7 @@ async function handleMcpJsonRpc(msg: Record<string, unknown>): Promise<Record<st
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'paga-desk-routing-ai', version: '1.0.0' },
         instructions:
-          'PAGA desk routing AI. First call pair with the user pairing code and name ChatGPT. Then pass api_key on get_rates, get_payments, get_linked_banks, get_mandate, split_payout. Never pay in.',
+          'PAGA operator desk agent. Pair with the user code, then use get_rates and get_payments for live answers. English by default; Portuguese only if the operator writes Portuguese. Read-only — never pay in or execute payouts. Re-fetch tools every question.',
       },
     }
   }

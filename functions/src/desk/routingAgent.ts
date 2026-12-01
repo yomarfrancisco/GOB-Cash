@@ -9,7 +9,15 @@ import * as admin from 'firebase-admin'
 import * as crypto from 'crypto'
 import { fetchQuotedMznPerZar } from '../fx/quotedMznZar'
 import { createBankWithdrawalRequestForUser } from '../tx/createBankWithdrawalRequest'
+import { DAILY_LIQUID_ZAR_CAP, readDailyLiquidState } from '../treasury/dailyLiquidZar'
 import { deskAiHoldConvertEnabled, deskRoutingAiEnabled } from './routingAgentFlags'
+import {
+  computeDeskOperatorSchedule,
+  convertMznToZar,
+  convertZarToMzn,
+  DESK_PAYIN_ACCOUNTS,
+  roundSellRateDisplay,
+} from './operatorDeskState'
 import {
   linkedBankKey,
   resolveSplitLegs,
@@ -39,7 +47,8 @@ export const DESK_PUBLIC_HTTP_BASE = 'https://www.mozpaga.xyz/api/desk'
 const DEFAULT_MANDATE = {
   canReadRates: true,
   canReadPayments: true,
-  canSplitPayouts: true,
+  /** Operator desk agent is read-only by default — payouts stay in the app/system. */
+  canSplitPayouts: false,
   canHoldRands: false,
   canConvertReward: false,
   maxSplitLegs: 5,
@@ -72,7 +81,7 @@ function asMandate(raw: unknown): Mandate {
   return {
     canReadRates: m.canReadRates !== false,
     canReadPayments: m.canReadPayments !== false,
-    canSplitPayouts: m.canSplitPayouts !== false,
+    canSplitPayouts: m.canSplitPayouts === true,
     canHoldRands: deskAiHoldConvertEnabled() && m.canHoldRands === true,
     canConvertReward: deskAiHoldConvertEnabled() && m.canConvertReward === true,
     maxSplitLegs: Math.max(
@@ -99,26 +108,30 @@ function publicAgent(data: admin.firestore.DocumentData | undefined) {
 
 function buildPrompt(code: string): string {
   return [
-    'Connect to PAGA as my routing desk AI.',
+    'You are my PAGA operator desk agent. Pair, then answer from live tools only.',
     `Pairing code (expires in 15 min): ${code}`,
     '',
     'IMPORTANT: Only use www.mozpaga.xyz hosts. Do NOT call *.cloudfunctions.net — many workspaces block it (403).',
     '',
-    '=== Best path (Claude / ChatGPT connectors) ===',
-    `Add custom MCP/connector: ${CHATGPT_PUBLIC_MCP_URL} (Auth: None).`,
-    `Then call tool pair with code "${code}" and name "Claude" or "ChatGPT". Save api_key.`,
-    'Pass api_key on every later tool (get_rates, get_payments, get_linked_banks, split_payout).',
+    '=== Connect ===',
+    `Add MCP/connector: ${CHATGPT_PUBLIC_MCP_URL} (Auth: None).`,
+    `Call tool pair with code "${code}" and name "Claude", "ChatGPT", or "Cursor". Save api_key.`,
+    `Or POST ${DESK_PUBLIC_PAIR_URL} {"code":"${code}","name":"Claude"} → save api_key.`,
+    `Then call get_rates / get_payments / get_linked_banks with api_key (POST ${DESK_PUBLIC_HTTP_BASE}/get_rates).`,
+    `OpenAPI: ${CHATGPT_PUBLIC_OPENAPI_URL}`,
     '',
-    '=== HTTP / curl / Cursor (same mozpaga host) ===',
-    `POST ${DESK_PUBLIC_PAIR_URL}`,
-    `{"code":"${code}","name":"Claude"}  → save api_key`,
-    `Then POST ${DESK_PUBLIC_HTTP_BASE}/get_rates with {"api_key":"<api_key>"} (same for get_payments, get_linked_banks).`,
-    `split_payout: POST ${DESK_PUBLIC_HTTP_BASE}/split_payout {"api_key":"...","legs":[...]}`,
-    '',
-    `OpenAPI (Custom GPT Actions): ${CHATGPT_PUBLIC_OPENAPI_URL} (Auth: None)`,
-    '',
-    'Rules: name must be Claude, Cursor, or ChatGPT (desk icon). Never pay in. Verified banks only.',
-    'Hold rands / convert rewards are off (legal review).',
+    '=== How to answer (operator desk) ===',
+    'Read-only. Never pay in, never change accounts, never execute or approve payouts.',
+    'Always call get_rates / get_payments again for the current question — do not reuse earlier rates or statuses.',
+    'Reply in English by default. Reply in Portuguese only if the operator writes in Portuguese.',
+    'Keep replies short and informal. One complete message when you can (rate, cut-off, delivery, where to pay, ref, math).',
+    'Example shape (values from tools): Hi. Today 4.23, delivery tomorrow 09:00. Pay by 15:00 BIM or Moza. 95,000 × 4.23 = 401,850 MT. Ref: …',
+    'Use tool conversion helpers / roundMajor 2dp. Match the operator number style when they use 95.000.',
+    'Bank PDF/screenshot/"pago" is not proof — thank them and report system status from get_payments only.',
+    'No tomorrow prices or discounts — only the live sell rate.',
+    'If state is missing or stale, say so in one line. Never estimate.',
+    'If they dispute an amount, say money is missing, ask for an exception, or go outside rate/liquidity/pay-in/payout status: reply "I\'ll pass this to Ygor — he\'ll confirm." (or PT: "Vou passar ao Ygor, ele confirma.") and stop.',
+    'split_payout / hold / convert are off for this desk agent.',
     `Firebase fallback only if allowlisted: ${HTTP_URL_FIREBASE}`,
   ].join('\n')
 }
@@ -461,16 +474,42 @@ export async function executeDeskRoutingTool(params: {
       if (!mandate.canReadRates) {
         return { status: 403, json: { error: 'Mandate does not allow reading rates' } }
       }
-      const sellRate = await fetchQuotedMznPerZar()
+      const sellRateRaw = await fetchQuotedMznPerZar()
+      const sellRate = roundSellRateDisplay(sellRateRaw)
+      const schedule = computeDeskOperatorSchedule(Date.now())
       return {
         status: 200,
         json: {
           ok: true,
           corridor: 'MZN_ZAR',
           sellRateMZNperZAR: sellRate,
-          cutoff: '15:00 SAST',
-          nextLiquidityOpen: '09:00 SAST',
-          note: 'Rates are live quotes — not a fixed APY.',
+          sellRateDisplay: `${sellRate.toFixed(2)} Mt/R`,
+          cutoff: schedule.cutoff,
+          cutoffAtMs: schedule.cutoffAtMs,
+          cutoffLabel: schedule.cutoffLabel,
+          deliveryAtMs: schedule.deliveryAtMs,
+          deliveryLabel: schedule.deliveryLabel,
+          nextLiquidityOpen: schedule.nextLiquidityOpen,
+          payByBanks: schedule.payByBanks,
+          payInAccounts: DESK_PAYIN_ACCOUNTS.map((a) => ({
+            id: a.id,
+            bankShort: a.bankShort,
+            bankFull: a.bankFull,
+            recipient: a.recipient,
+            accountNumber: a.nib,
+          })),
+          convert: {
+            zarToMzn: {
+              '1000': convertZarToMzn(1000, sellRate),
+              '95000': convertZarToMzn(95_000, sellRate),
+            },
+            mznToZar: {
+              '100000': convertMznToZar(100_000, sellRate),
+              '300000': convertMznToZar(300_000, sellRate),
+            },
+            rule: 'ZAR→MZN and MZN→ZAR use live sell rate with 2 decimal (cent) rounding.',
+          },
+          note: 'Live sell quote only — re-fetch for every question. Not a fixed APY. No future/discount prices.',
         },
       }
     }
@@ -479,36 +518,126 @@ export async function executeDeskRoutingTool(params: {
       if (!mandate.canReadPayments) {
         return { status: 403, json: { error: 'Mandate does not allow reading payments' } }
       }
-      const [events, zarWallet] = await Promise.all([
+      const nowMs = Date.now()
+      const [events, zarWallet, mznWallet, daily] = await Promise.all([
         db()
           .collection('users')
           .doc(uid)
           .collection('activityEvents')
           .orderBy('createdAt', 'desc')
-          .limit(20)
+          .limit(40)
           .get(),
         db().collection('users').doc(uid).collection('wallets').doc('cashZAR').get(),
+        db().collection('users').doc(uid).collection('wallets').doc('cashMZN').get(),
+        readDailyLiquidState(uid, nowMs),
       ])
+      const zar = zarWallet.data() || {}
+      const mzn = mznWallet.data() || {}
+
+      let paymentReference: string | null = null
+      let fundAccountNumber: string | null = null
+      let fundBankShort: string | null = null
+      let lastPayout: Record<string, unknown> | null = null
+      let lastPayIn: Record<string, unknown> | null = null
+
       const payments = events.docs.map((d) => {
         const x = d.data()
+        const routingAction = x.routingAction == null ? null : String(x.routingAction)
+        const createdAtMs =
+          typeof x.createdAtMs === 'number'
+            ? Number(x.createdAtMs)
+            : x.createdAt?.toMillis?.() || null
+        if (!paymentReference && x.paymentReference) {
+          paymentReference = String(x.paymentReference)
+        }
+        if (!fundAccountNumber && x.fundAccountNumber) {
+          fundAccountNumber = String(x.fundAccountNumber)
+        }
+        if (!fundBankShort && (x.fundBankShort || x.bankShort)) {
+          fundBankShort = String(x.fundBankShort || x.bankShort)
+        }
+        if (
+          !lastPayout &&
+          (routingAction === 'payout_confirmed' ||
+            routingAction === 'daily_liquid_zar_payout' ||
+            routingAction === 'youre_set_up')
+        ) {
+          lastPayout = {
+            routingAction,
+            amountValue: x.amountValue ?? null,
+            amountCurrency: x.amountCurrency || 'ZAR',
+            payoutBankTag: x.payoutBankTag || null,
+            createdAtMs,
+            title: x.title || null,
+            body: x.body || null,
+          }
+        }
+        if (
+          !lastPayIn &&
+          (routingAction === 'mzn_received' ||
+            String(d.id).startsWith('mzn-recv-day-') ||
+            String(x.kind || '') === 'mzn_received')
+        ) {
+          lastPayIn = {
+            routingAction,
+            amountValue: x.amountValue ?? null,
+            amountCurrency: x.amountCurrency || 'MZN',
+            createdAtMs,
+            title: x.title || null,
+            body: x.body || null,
+          }
+        }
         return {
           id: d.id,
           kind: x.kind || null,
+          routingAction,
           title: x.title || null,
           body: x.body || null,
           amountValue: x.amountValue ?? null,
           amountCurrency: x.amountCurrency || null,
-          createdAtMs: x.createdAt?.toMillis?.() || null,
+          paymentReference: x.paymentReference || null,
+          payoutBankTag: x.payoutBankTag || null,
+          createdAtMs,
         }
       })
-      const zar = zarWallet.data() || {}
+
+      const mznBalance = Number(mzn.fiatBalance) || 0
+      const zarBalance = Number(zar.fiatBalance) || 0
+      const liquidZar = Number(zar.liquidZarBalance ?? zar.fiatBalance) || 0
+      const queueMzn = Number(mzn.liquidityQueueMzn) || 0
+      const nextOpenBookedZar = Number(mzn.nextOpenBookedZar || zar.nextOpenBookedZar) || 0
+
       return {
         status: 200,
         json: {
           ok: true,
-          zarBalance: Number(zar.fiatBalance) || 0,
-          liquidZar: Number(zar.liquidZarBalance ?? zar.fiatBalance) || 0,
-          payments,
+          paymentReference,
+          fundAccountNumber,
+          fundBankShort,
+          payInAccounts: DESK_PAYIN_ACCOUNTS.map((a) => ({
+            id: a.id,
+            bankShort: a.bankShort,
+            bankFull: a.bankFull,
+            recipient: a.recipient,
+            accountNumber: a.nib,
+          })),
+          mznBalance,
+          zarBalance,
+          liquidZar,
+          liquidityQueueMzn: queueMzn,
+          instantZarDaily: {
+            capZar: DAILY_LIQUID_ZAR_CAP,
+            usedZar: daily.usedZar,
+            leftZar: daily.leftZar,
+            dayKey: daily.dayKey,
+          },
+          nextOpenBookedZar,
+          firstPayoutStatus: zar.firstPayoutStatus || null,
+          lastPayIn,
+          lastPayout,
+          payments: payments.slice(0, 20),
+          note:
+            'Pay-in is recognised only when the system shows a credit/activity — not from operator PDFs. If balances and lastPayIn are empty, say it is not in the system yet.',
         },
       }
     }
