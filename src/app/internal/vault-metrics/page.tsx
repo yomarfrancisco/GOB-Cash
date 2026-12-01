@@ -122,6 +122,25 @@ export default function VaultMetricsPage() {
         >
           {busy && lastAction === 'vault_bookCorridorMargin' ? '…' : 'Book margin'}
         </button>
+        <button
+          type="button"
+          style={btnSecondary}
+          disabled={busy}
+          onClick={() => call('vault_goalProofs')}
+        >
+          {busy && lastAction === 'vault_goalProofs' ? '…' : 'Goal proofs'}
+        </button>
+        <button
+          type="button"
+          style={btnSecondary}
+          disabled={busy}
+          onClick={() => call('vault_writeGoalSnapshot')}
+        >
+          {busy && lastAction === 'vault_writeGoalSnapshot' ? '…' : 'Write snapshot'}
+        </button>
+        <a href="/proofs" style={{ fontFamily: 'system-ui, sans-serif', fontSize: 14 }}>
+          Public /proofs
+        </a>
       </div>
       {error ? (
         <pre style={{ marginTop: 16, color: '#b00020', whiteSpace: 'pre-wrap' }}>{error}</pre>

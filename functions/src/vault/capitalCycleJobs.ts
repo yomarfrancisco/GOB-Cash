@@ -28,6 +28,7 @@ import {
   recordCommitOpportunity,
   recordSettleOpportunity,
 } from './capitalOpportunityStore'
+import { writeGoalSnapshot } from './goalProofsOps'
 
 function db() {
   return admin.firestore()
@@ -220,6 +221,13 @@ export async function runCapitalSettleFromCycle(params?: {
     usdZar: cycle.usdZarUsed == null ? null : Number(cycle.usdZarUsed),
     nowMs,
   })
+
+  // Phase F: refresh Goal / proof snapshot after settle.
+  try {
+    await writeGoalSnapshot({ nowMs, cycleDay })
+  } catch (err) {
+    functions.logger.warn('[capitalCycle] goal snapshot after settle failed', err)
+  }
 
   functions.logger.info('[capitalCycle] settle', {
     marginUsdc: picked.marginUsdc,

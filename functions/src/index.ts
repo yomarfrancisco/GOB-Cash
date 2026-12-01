@@ -125,4 +125,10 @@ export {
   desk_mcpRoutingAgent,
   desk_expireAgentPairings,
 } from './desk/routingAgent'
+export {
+  vault_goalProofs,
+  vault_writeGoalSnapshot,
+  public_vaultProofs,
+  vault_writeGoalSnapshotDaily,
+} from './vault/goalProofsOps'
 
