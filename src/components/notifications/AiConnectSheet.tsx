@@ -90,11 +90,11 @@ export function AiConnectSheet() {
           <>
             <div className={styles.header}>
               <AgentLogoStack />
-              <h2 className={styles.title}>Let your AI run your desk and vault.</h2>
+              <h2 className={styles.title}>Let your AI run your desk.</h2>
             </div>
             <p className={styles.body}>
               Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw. It can see your payments,
-              split payouts and hold or earn. It can&apos;t pay in.
+              split payouts and hold or earn.
             </p>
             <button
               type="button"
@@ -112,9 +112,7 @@ export function AiConnectSheet() {
               <span className={styles.pulse} aria-hidden />
               Waiting for your AI…
             </h2>
-            <p className={styles.body}>
-              Prompt copied. Paste it into your AI. This closes on its own when it connects.
-            </p>
+            <p className={styles.body}>Paste it into your AI.</p>
             <hr className={styles.divider} />
             <div className={styles.footer}>
               <span className={styles.expires}>

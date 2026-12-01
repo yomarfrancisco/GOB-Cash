@@ -31,6 +31,7 @@ import { EarnVaultVisual } from '@/components/notifications/EarnVaultVisual'
 import { AiOfferMessage } from '@/components/notifications/AiOfferMessage'
 import { YourAiPage } from '@/components/notifications/YourAiPage'
 import { AiFabButton } from '@/components/notifications/AiFabButton'
+import { AiDeskToast } from '@/components/notifications/AiDeskToast'
 import { AiConnectSheet } from '@/components/notifications/AiConnectSheet'
 import { useVaultStore } from '@/store/vault'
 import { RoutingAiConnectedFeed } from '@/components/notifications/RoutingAiConnectedFeed'
@@ -1658,8 +1659,8 @@ export function NotificationsList({
   const yourAiOpen = useRoutingAiStore((s) => s.yourAiOpen)
   const setYourAiOpen = useRoutingAiStore((s) => s.setYourAiOpen)
   const vaultSupplied = useVaultStore((s) => Number(s.position.suppliedUsdc) || 0)
-  const hideHeaderChrome =
-    (deskChromeMode === 'earn' && manageAgentOpen) || yourAiOpen
+  const hideHeaderChrome = deskChromeMode === 'earn' && manageAgentOpen
+  const showYourAiBack = yourAiOpen && !hideHeaderChrome
   const latestAwaitingId = useMemo(
     () => (deskBlocked ? null : latestAwaitingRoutingId(allItems)),
     [allItems, deskBlocked]
@@ -2093,6 +2094,25 @@ export function NotificationsList({
       </div>
       {hideHeaderChrome ? (
         <div className={listStyles.deskExitDock} aria-hidden />
+      ) : showYourAiBack ? (
+        <div className={listStyles.deskExitDock}>
+          <button
+            type="button"
+            className={listStyles.deskAskCalc}
+            aria-label="Back"
+            onClick={() => setYourAiOpen(false)}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path
+                d="M15 5 8 12l7 7"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
       ) : (
         <div className={listStyles.deskExitDock}>
           <button
@@ -2147,7 +2167,7 @@ export function NotificationsList({
           </button>
         </div>
       )}
-      {hideHeaderChrome ? null : (
+      {hideHeaderChrome || showYourAiBack ? null : (
         <div className={listStyles.deskCloseDock}>
           <button
             type="button"
@@ -2165,6 +2185,7 @@ export function NotificationsList({
       )}
       {showAiFab ? <AiFabButton /> : null}
       {showAiFab || aiSheet !== 'none' ? <AiConnectSheet /> : null}
+      <AiDeskToast />
     </>
   )
 }

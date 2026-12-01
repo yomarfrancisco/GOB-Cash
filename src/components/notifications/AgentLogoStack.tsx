@@ -11,18 +11,34 @@ const STACK: Record<StackSize, { tile: number; overlap: number; chatgptScale: nu
   sm: { tile: 22, overlap: 10, chatgptScale: 0.72 },
 }
 
-export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
+export function AgentLogoStack({
+  size = 'md',
+  withOpenClaw = false,
+}: {
+  size?: StackSize
+  /** Feed offer can show OpenClaw; FAB / connect sheet stay at three tiles. */
+  withOpenClaw?: boolean
+}) {
   const s = STACK[size]
   const radius = Math.round(s.tile * 0.26)
   return (
     <span
       className={styles.logoStack}
       style={{ height: s.tile }}
-      aria-label="Works with Claude, Cursor, ChatGPT or OpenClaw"
+      aria-label={
+        withOpenClaw
+          ? 'Works with Claude, Cursor, ChatGPT or OpenClaw'
+          : 'Works with Claude, Cursor and ChatGPT'
+      }
     >
       <span
         className={styles.logoTile}
-        style={{ zIndex: 4, width: s.tile, height: s.tile, borderRadius: radius }}
+        style={{
+          zIndex: withOpenClaw ? 4 : 3,
+          width: s.tile,
+          height: s.tile,
+          borderRadius: radius,
+        }}
       >
         <Image
           src="/assets/agents/claude.png"
@@ -36,7 +52,7 @@ export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
       <span
         className={`${styles.logoTile} ${styles.logoOverlap}`}
         style={{
-          zIndex: 3,
+          zIndex: withOpenClaw ? 3 : 2,
           width: s.tile,
           height: s.tile,
           borderRadius: radius,
@@ -55,7 +71,7 @@ export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
       <span
         className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoChatgpt}`}
         style={{
-          zIndex: 2,
+          zIndex: withOpenClaw ? 2 : 1,
           width: s.tile,
           height: s.tile,
           borderRadius: radius,
@@ -71,25 +87,27 @@ export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
           unoptimized
         />
       </span>
-      <span
-        className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoOpenclaw}`}
-        style={{
-          zIndex: 1,
-          width: s.tile,
-          height: s.tile,
-          borderRadius: radius,
-          marginLeft: -s.overlap,
-        }}
-      >
-        <Image
-          src="/assets/agents/logo-openclaw.png"
-          alt=""
-          width={s.tile}
-          height={s.tile}
-          className={styles.logoImg}
-          unoptimized
-        />
-      </span>
+      {withOpenClaw ? (
+        <span
+          className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoOpenclaw}`}
+          style={{
+            zIndex: 1,
+            width: s.tile,
+            height: s.tile,
+            borderRadius: radius,
+            marginLeft: -s.overlap,
+          }}
+        >
+          <Image
+            src="/assets/agents/logo-openclaw.png"
+            alt=""
+            width={s.tile}
+            height={s.tile}
+            className={styles.logoImg}
+            unoptimized
+          />
+        </span>
+      ) : null}
     </span>
   )
 }

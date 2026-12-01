@@ -107,7 +107,7 @@ export function AiOfferMessage() {
         </p>
         <div className={styles.panel}>
           <div className={styles.panelTop}>
-            <AgentLogoStack />
+            <AgentLogoStack withOpenClaw />
             {connected ? (
               <p className={styles.panelHint}>Connected to {connectedName}</p>
             ) : (

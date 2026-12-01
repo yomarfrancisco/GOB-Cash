@@ -17,6 +17,11 @@ const CYCLE: RoutingAiState[] = ['none', 'offered', 'waiting', 'connected']
 
 export type RoutingAiSheet = 'none' | 'offer' | 'waiting'
 
+export type RoutingAiToast = {
+  id: string
+  message: string
+}
+
 type RoutingAiStore = {
   aiState: RoutingAiState
   yourAiOpen: boolean
@@ -29,6 +34,8 @@ type RoutingAiStore = {
   lastPrompt: string | null
   /** Offer message currently intersecting the viewport. */
   offerInView: boolean
+  /** Dark toast above the FAB (disconnect / pause). */
+  aiToast: RoutingAiToast | null
   setAiState: (next: RoutingAiState) => void
   setAgentMeta: (meta: Partial<DeskAgentMeta>) => void
   setPairingExpiresAtMs: (ms: number | null) => void
@@ -37,6 +44,8 @@ type RoutingAiStore = {
   setAiSheet: (sheet: RoutingAiSheet) => void
   cycleAiState: () => void
   setYourAiOpen: (open: boolean) => void
+  showAiToast: (message: string) => void
+  clearAiToast: () => void
   disconnect: () => void
 }
 
@@ -74,6 +83,7 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
   pairingExpiresAtMs: null,
   lastPrompt: null,
   offerInView: false,
+  aiToast: null,
   setAiState: (aiState) =>
     set({
       aiState,
@@ -107,6 +117,14 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
     set(patch)
   },
   setYourAiOpen: (yourAiOpen) => set({ yourAiOpen, aiSheet: yourAiOpen ? 'none' : get().aiSheet }),
+  showAiToast: (message) =>
+    set({
+      aiToast: {
+        id: `ai-toast-${Date.now()}`,
+        message,
+      },
+    }),
+  clearAiToast: () => set({ aiToast: null }),
   // After revoke, re-offer so Copy prompt can create a fresh pairing.
   disconnect: () =>
     set({

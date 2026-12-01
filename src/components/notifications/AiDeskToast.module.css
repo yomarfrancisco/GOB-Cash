@@ -1,0 +1,29 @@
+.toast {
+  position: absolute;
+  right: 18px;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  z-index: 9;
+  max-width: min(280px, calc(100% - 36px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #18181b;
+  color: #fff;
+  font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.28);
+  pointer-events: none;
+  animation: aiToastIn 180ms ease-out;
+}
+
+@keyframes aiToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

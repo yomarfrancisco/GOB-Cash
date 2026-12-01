@@ -6,7 +6,6 @@ import { useRoutingAiStore } from '@/store/routingAi'
 import { useVaultStore } from '@/store/vault'
 import { useEarnAgentStore } from '@/store/earnAgent'
 import { revokeDeskAgent, setDeskAgentStatus } from '@/lib/desk/routingAgentClient'
-import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
 import { displayAiClientName } from '@/lib/desk/aiClientKind'
 import { ConnectedAiTile } from './AgentLogoStack'
 import { ManageAgent } from './ManageAgent'
@@ -22,14 +21,19 @@ const DESK_LINES = [
 
 const VAULT_LINES_BASE = ['Offer and cancel your deposited USDC'] as const
 
+type ConfirmKind = 'disconnect' | 'pause' | 'resume'
+
 function formatConnectedAt(ms: number | null): string {
   if (!ms) return 'Connected'
   try {
-    return `Connected ${new Date(ms).toLocaleString('en-ZA', {
-      weekday: 'short',
+    const d = new Date(ms)
+    const day = d.toLocaleDateString('en-ZA', { weekday: 'short' })
+    const time = d.toLocaleTimeString('en-ZA', {
       hour: '2-digit',
       minute: '2-digit',
-    })}`
+      hour12: false,
+    })
+    return `Connected ${day} ${time}`
   } catch {
     return 'Connected'
   }
@@ -39,6 +43,10 @@ function shortenWallet(addr: string | null | undefined): string | null {
   const a = String(addr || '').trim()
   if (a.length < 10) return a || null
   return `${a.slice(0, 4)}…${a.slice(-4)}`
+}
+
+function Spinner() {
+  return <span className={styles.spinner} aria-hidden />
 }
 
 export function YourAiPage({
@@ -52,11 +60,13 @@ export function YourAiPage({
 }) {
   const disconnectLocal = useRoutingAiStore((s) => s.disconnect)
   const setAgentMeta = useRoutingAiStore((s) => s.setAgentMeta)
+  const showAiToast = useRoutingAiStore((s) => s.showAiToast)
   const meta = useRoutingAiStore((s) => s.agentMeta)
   const position = useVaultStore((s) => s.position)
   const redeemToWallet = useEarnAgentStore((s) => s.agent.mandate.redeemToWallet)
-  const [confirm, setConfirm] = useState(false)
+  const [confirm, setConfirm] = useState<ConfirmKind | null>(null)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [limitsOpen, setLimitsOpen] = useState(false)
 
   const paused = meta.status === 'paused'
@@ -70,60 +80,82 @@ export function YourAiPage({
     return lines
   }, [wallet])
 
-  const handleTogglePause = async () => {
+  const closeConfirm = () => {
     if (busy) return
+    setConfirm(null)
+    setError(null)
+  }
+
+  const handleConfirmAction = async () => {
+    if (!confirm || busy) return
     setBusy(true)
-    const next = paused ? 'active' : 'paused'
+    setError(null)
+
+    if (confirm === 'disconnect') {
+      try {
+        await revokeDeskAgent()
+        const label = name
+        disconnectLocal()
+        showAiToast(`✓ ${label} disconnected`)
+        onBack()
+      } catch {
+        setError("Couldn't disconnect. Try again.")
+        setBusy(false)
+      }
+      return
+    }
+
+    const next = confirm === 'resume' ? 'active' : 'paused'
     try {
       await setDeskAgentStatus(next)
       setAgentMeta({ status: next })
+      showAiToast(next === 'paused' ? `✓ ${name} paused` : `✓ ${name} resumed`)
+      setConfirm(null)
+      setBusy(false)
     } catch {
-      // Snapshot will reconcile if callable failed mid-flight.
+      setError(
+        confirm === 'resume' ? "Couldn't resume. Try again." : "Couldn't pause. Try again."
+      )
+      setBusy(false)
     }
-    setBusy(false)
-  }
-
-  const handleDisconnect = async () => {
-    if (busy) return
-    setBusy(true)
-    try {
-      await revokeDeskAgent()
-    } catch {
-      // Still clear local UI if revoke fails (already gone).
-    }
-    disconnectLocal()
-    onBack()
-    setBusy(false)
   }
 
   if (limitsOpen) {
     return <ManageAgent onBack={() => setLimitsOpen(false)} />
   }
 
+  const confirmTitle =
+    confirm === 'disconnect'
+      ? `Disconnect ${name}?`
+      : confirm === 'resume'
+        ? `Resume ${name}?`
+        : `Pause ${name}?`
+  const confirmBody =
+    confirm === 'disconnect'
+      ? 'It stops acting on your desk and vault.'
+      : confirm === 'resume'
+        ? 'It can act on your desk and vault again.'
+        : 'It stops acting until you resume.'
+  const confirmLabel =
+    confirm === 'disconnect' ? 'Disconnect' : confirm === 'resume' ? 'Resume' : 'Pause'
+  const confirmBusyLabel =
+    confirm === 'disconnect'
+      ? 'Disconnecting…'
+      : confirm === 'resume'
+        ? 'Resuming…'
+        : 'Pausing…'
+
   return (
     <section className={styles.root} aria-label="Your AI">
-      <button type="button" className={styles.back} onClick={onBack} aria-label="Back">
-        <ChevronLeft />
-      </button>
-
       <div className={styles.identityCard}>
         <ConnectedAiTile kind={meta.clientKind} size={28} />
         <div className={styles.identityCopy}>
           <div className={styles.identityName}>{name}</div>
-          <div className={styles.identityMeta}>
-            {formatConnectedAt(meta.connectedAtMs)} · one connection for both
-          </div>
+          <div className={styles.identityMeta}>{formatConnectedAt(meta.connectedAtMs)}</div>
         </div>
-        <button
-          type="button"
-          className={paused ? styles.pillPaused : styles.pillActive}
-          onClick={() => void handleTogglePause()}
-          disabled={busy}
-          aria-pressed={paused}
-          title={paused ? 'Resume AI' : 'Pause AI'}
-        >
+        <span className={paused ? styles.pillPaused : styles.pillActive} aria-label={paused ? 'Paused' : 'Active'}>
           {paused ? 'Paused' : 'Active'}
-        </button>
+        </span>
       </div>
 
       {showDeskSection ? (
@@ -135,22 +167,14 @@ export function YourAiPage({
             <div className={styles.canTitle}>DESK</div>
           </div>
           <ul className={styles.canList}>
-            {DESK_LINES.map((line) => {
-              if (
-                !DESK_AI_HOLD_CONVERT_ENABLED &&
-                line.toLowerCase().includes('hold rands')
-              ) {
-                // Still show in UI mock per Part 25 boards; grey note covers legal.
-              }
-              return (
-                <li key={line} className={styles.canRow}>
-                  <span className={styles.tick} aria-hidden>
-                    <Check size={14} strokeWidth={2.8} />
-                  </span>
-                  <span>{line}</span>
-                </li>
-              )
-            })}
+            {DESK_LINES.map((line) => (
+              <li key={line} className={styles.canRow}>
+                <span className={styles.tick} aria-hidden>
+                  <Check size={14} strokeWidth={2.8} />
+                </span>
+                <span>{line}</span>
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}
@@ -183,18 +207,16 @@ export function YourAiPage({
         </div>
       ) : null}
 
-      <p className={styles.note}>
-        It can&apos;t pay in, and it only sees your data.
-        {!DESK_AI_HOLD_CONVERT_ENABLED
-          ? ' Hold / convert stay off until legal review.'
-          : null}
-      </p>
+      <p className={styles.note}>It can&apos;t pay in, or see anyone else&apos;s data.</p>
 
       <div className={styles.actionsRow}>
         <button
           type="button"
           className={styles.pauseBtn}
-          onClick={() => void handleTogglePause()}
+          onClick={() => {
+            setError(null)
+            setConfirm(paused ? 'resume' : 'pause')
+          }}
           disabled={busy}
         >
           {paused ? 'Resume' : 'Pause'}
@@ -202,7 +224,10 @@ export function YourAiPage({
         <button
           type="button"
           className={styles.disconnectSolid}
-          onClick={() => setConfirm(true)}
+          onClick={() => {
+            setError(null)
+            setConfirm('disconnect')
+          }}
           disabled={busy}
         >
           Disconnect
@@ -210,36 +235,51 @@ export function YourAiPage({
       </div>
 
       {confirm ? (
-        <div className={styles.modalScrim} role="dialog" aria-modal="true">
-          <div className={styles.modal}>
-            <div className={styles.modalTitle}>Disconnect your AI?</div>
-            <p className={styles.modalBody}>
-              It will stop acting on your desk and vault. You can connect again later.
-            </p>
+        <div
+          className={styles.modalScrim}
+          role="presentation"
+          onClick={closeConfirm}
+        >
+          <div
+            className={styles.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="your-ai-confirm-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalTitle} id="your-ai-confirm-title">
+              {confirmTitle}
+            </div>
+            <p className={styles.modalBody}>{confirmBody}</p>
+            {error ? <p className={styles.modalError}>{error}</p> : null}
             <div className={styles.modalActions}>
-              <button type="button" className={styles.cancelBtn} onClick={() => setConfirm(false)}>
+              <button
+                type="button"
+                className={styles.cancelBtn}
+                onClick={closeConfirm}
+                disabled={busy}
+              >
                 Cancel
               </button>
               <button
                 type="button"
                 className={styles.confirmBtn}
                 disabled={busy}
-                onClick={() => void handleDisconnect()}
+                onClick={() => void handleConfirmAction()}
               >
-                {busy ? '…' : 'Disconnect'}
+                {busy ? (
+                  <>
+                    <Spinner />
+                    {confirmBusyLabel}
+                  </>
+                ) : (
+                  confirmLabel
+                )}
               </button>
             </div>
           </div>
         </div>
       ) : null}
     </section>
-  )
-}
-
-function ChevronLeft() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M15 5 8 12l7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   )
 }
