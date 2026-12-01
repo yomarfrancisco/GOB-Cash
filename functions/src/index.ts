@@ -125,6 +125,7 @@ export {
   desk_mcpRoutingAgent,
   desk_expireAgentPairings,
 } from './desk/routingAgent'
+export { desk_chatgptActions } from './desk/chatgptActions'
 export {
   vault_goalProofs,
   vault_writeGoalSnapshot,

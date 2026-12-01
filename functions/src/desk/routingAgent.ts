@@ -24,6 +24,14 @@ function db() {
 const PAIRING_TTL_MS = 15 * 60 * 1000
 const HTTP_URL =
   'https://us-central1-gobankless-dev.cloudfunctions.net/desk_mcpRoutingAgent'
+/** ChatGPT Actions (OpenAPI) + Streamable HTTP MCP. */
+export const CHATGPT_ACTIONS_URL =
+  'https://us-central1-gobankless-dev.cloudfunctions.net/desk_chatgptActions'
+export const CHATGPT_OPENAPI_URL = `${CHATGPT_ACTIONS_URL}/openapi.json`
+export const CHATGPT_MCP_URL = `${CHATGPT_ACTIONS_URL}/mcp`
+/** Public mirror on mozpaga (same OpenAPI via Next proxy). */
+export const CHATGPT_PUBLIC_OPENAPI_URL = 'https://www.mozpaga.xyz/api/desk/openapi'
+export const CHATGPT_PUBLIC_MCP_URL = 'https://www.mozpaga.xyz/api/desk/mcp'
 
 const DEFAULT_MANDATE = {
   canReadRates: true,
@@ -88,22 +96,23 @@ function publicAgent(data: admin.firestore.DocumentData | undefined) {
 
 function buildPrompt(code: string): string {
   return [
-    'Connect to PAGA as my routing desk AI.',
+    'Connect to PAGA as my routing desk AI. Pairing code (expires in 15 min): ' + code,
     '',
-    `HTTP tools endpoint (POST JSON): ${HTTP_URL}`,
-    `Pairing code: ${code} (expires in 15 min)`,
+    '=== ChatGPT (preferred on mobile) ===',
+    `1) In ChatGPT → Plugins → Add custom MCP server`,
+    `   Server URL: ${CHATGPT_PUBLIC_MCP_URL}`,
+    `   Auth: None`,
+    `2) Or Custom GPT Actions: import OpenAPI from ${CHATGPT_PUBLIC_OPENAPI_URL} (Auth: None)`,
+    `3) Call tool pair with code "${code}" and name "ChatGPT". Save api_key from the result.`,
+    '4) Pass that api_key on every later tool call (get_rates, get_payments, get_linked_banks, split_payout).',
     '',
-    `1) Pair: POST {"tool":"pair","code":"${code}","name":"Claude"}`,
-    '   Use name "Claude", "Cursor", or "ChatGPT" so the desk shows the right icon.',
-    '   → save api_key from the response.',
-    '2) Then call tools with header Authorization: Bearer <api_key>',
-    '   {"tool":"get_rates"} {"tool":"get_payments"} {"tool":"get_linked_banks"}',
-    '   {"tool":"split_payout","legs":[{"amountZar":1000,"linkedBankId":"..."}]}',
+    '=== Cursor / Claude / curl ===',
+    `HTTP tools: POST ${HTTP_URL}`,
+    `{"tool":"pair","code":"${code}","name":"Claude"}  → save api_key`,
+    'Then Authorization: Bearer <api_key> with {"tool":"get_rates"} etc.',
     '',
-    'You may: read rates, payments and arrival times; split ZAR payouts to my verified accounts only.',
-    'Never pay in. Only see my data.',
-    'Hold rands / convert rewards are not enabled yet (legal review).',
-    'ChatGPT mobile cannot attach custom MCP — use HTTP/curl or Cursor.',
+    'Rules: name must be Claude, Cursor, or ChatGPT (desk icon). Never pay in. Verified banks only.',
+    'Hold rands / convert rewards are off (legal review).',
   ].join('\n')
 }
 
@@ -294,12 +303,10 @@ export const desk_revokeAgent = functions
     return { ok: true, agent: publicAgent(agentDoc) }
   })
 
-async function resolveAgentFromBearer(
-  req: functions.https.Request
+async function resolveAgentFromApiKey(
+  apiKey: string
 ): Promise<{ uid: string; agent: admin.firestore.DocumentData }> {
-  const header = String(req.get('authorization') || '')
-  const match = header.match(/^Bearer\s+(.+)$/i)
-  const key = match?.[1]?.trim()
+  const key = String(apiKey || '').trim()
   if (!key) {
     throw Object.assign(new Error('Missing Bearer token'), { status: 401 })
   }
@@ -317,6 +324,313 @@ async function resolveAgentFromBearer(
   }
   const agentSnap = await agentRef(uid).get()
   return { uid, agent: agentSnap.data() || {} }
+}
+
+export type DeskToolResult = { status: number; json: Record<string, unknown> }
+
+/**
+ * Shared desk tool runner for HTTP MCP, ChatGPT Actions REST, and Streamable MCP.
+ * Auth: Bearer header OR body.api_key (ChatGPT Actions cannot set dynamic Bearer).
+ */
+export async function executeDeskRoutingTool(params: {
+  tool: string
+  body?: Record<string, unknown>
+  bearerToken?: string | null
+}): Promise<DeskToolResult> {
+  if (!deskRoutingAiEnabled()) {
+    return { status: 503, json: { error: 'Desk routing AI is disabled' } }
+  }
+
+  const body = params.body || {}
+  const tool = String(params.tool || '').replace(/^tools\//, '')
+
+  try {
+    if (tool === 'pair' || tool === 'exchange_pairing') {
+      const code = String(body.code || body.pairing_code || '').trim().toUpperCase()
+      const name = String(body.name || body.agent_name || 'Routing AI').slice(0, 64)
+      if (!code) return { status: 400, json: { error: 'pairing code required' } }
+
+      const codeHash = hashSecret(code)
+      const pairingRef = db().collection('deskAgentPairings').doc(codeHash)
+      const pairingSnap = await pairingRef.get()
+      if (!pairingSnap.exists) {
+        return { status: 400, json: { error: 'Invalid or used pairing code' } }
+      }
+      const pairing = pairingSnap.data() || {}
+      const expiresAtMs = Number(pairing.expiresAtMs) || 0
+      if (Date.now() > expiresAtMs) {
+        await pairingRef.delete().catch(() => undefined)
+        return { status: 400, json: { error: 'Pairing code expired' } }
+      }
+      const uid = String(pairing.uid || '')
+      if (!uid) return { status: 400, json: { error: 'Invalid pairing code' } }
+
+      const apiKey = randomApiKey()
+      const keyHash = hashSecret(apiKey)
+      const keySuffix = apiKey.slice(-4)
+      const now = Date.now()
+      const agentSnap = await agentRef(uid).get()
+      const mandate = asMandate(agentSnap.data()?.mandate)
+      const nameLower = name.toLowerCase()
+      const clientKind =
+        nameLower.includes('claude') || nameLower.includes('anthropic')
+          ? 'claude'
+          : nameLower.includes('cursor')
+            ? 'cursor'
+            : nameLower.includes('chatgpt') ||
+                nameLower.includes('openai') ||
+                /\bgpt\b/.test(nameLower)
+              ? 'chatgpt'
+              : 'unknown'
+
+      await db().runTransaction(async (tx) => {
+        const fresh = await tx.get(pairingRef)
+        if (!fresh.exists) throw new Error('Pairing already used')
+        tx.delete(pairingRef)
+        tx.set(
+          agentRef(uid),
+          {
+            status: 'active',
+            name,
+            clientKind,
+            keySuffix,
+            keyHash,
+            pairingCodeHash: null,
+            pairingExpiresAtMs: null,
+            mandate,
+            connectedAtMs: now,
+            lastActionText: 'paired',
+            lastActionAtMs: now,
+            updatedAtMs: now,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+        tx.set(db().collection('deskAgentKeys').doc(keyHash), {
+          uid,
+          status: 'active',
+          name,
+          clientKind,
+          createdAtMs: now,
+        })
+      })
+
+      return {
+        status: 200,
+        json: {
+          ok: true,
+          api_key: apiKey,
+          agent_name: name,
+          mandate,
+          http_url: HTTP_URL,
+          chatgpt_openapi_url: CHATGPT_PUBLIC_OPENAPI_URL,
+          chatgpt_mcp_url: CHATGPT_PUBLIC_MCP_URL,
+          note:
+            'Store api_key. ChatGPT Actions/MCP: pass api_key in each tool body. Cursor/HTTP: Authorization Bearer.',
+        },
+      }
+    }
+
+    const token =
+      String(params.bearerToken || '').trim() ||
+      String(body.api_key || body.apiKey || '').trim()
+    const { uid, agent } = await resolveAgentFromApiKey(token)
+    const mandate = assertActive(agent)
+
+    if (tool === 'get_mandate') {
+      return {
+        status: 200,
+        json: {
+          ok: true,
+          mandate,
+          status: agent.status,
+          name: agent.name,
+          holdConvertEnabled: deskAiHoldConvertEnabled(),
+        },
+      }
+    }
+
+    if (tool === 'get_rates') {
+      if (!mandate.canReadRates) {
+        return { status: 403, json: { error: 'Mandate does not allow reading rates' } }
+      }
+      const sellRate = await fetchQuotedMznPerZar()
+      return {
+        status: 200,
+        json: {
+          ok: true,
+          corridor: 'MZN_ZAR',
+          sellRateMZNperZAR: sellRate,
+          cutoff: '15:00 SAST',
+          nextLiquidityOpen: '09:00 SAST',
+          note: 'Rates are live quotes — not a fixed APY.',
+        },
+      }
+    }
+
+    if (tool === 'get_payments') {
+      if (!mandate.canReadPayments) {
+        return { status: 403, json: { error: 'Mandate does not allow reading payments' } }
+      }
+      const [events, zarWallet] = await Promise.all([
+        db()
+          .collection('users')
+          .doc(uid)
+          .collection('activityEvents')
+          .orderBy('createdAt', 'desc')
+          .limit(20)
+          .get(),
+        db().collection('users').doc(uid).collection('wallets').doc('cashZAR').get(),
+      ])
+      const payments = events.docs.map((d) => {
+        const x = d.data()
+        return {
+          id: d.id,
+          kind: x.kind || null,
+          title: x.title || null,
+          body: x.body || null,
+          amountValue: x.amountValue ?? null,
+          amountCurrency: x.amountCurrency || null,
+          createdAtMs: x.createdAt?.toMillis?.() || null,
+        }
+      })
+      const zar = zarWallet.data() || {}
+      return {
+        status: 200,
+        json: {
+          ok: true,
+          zarBalance: Number(zar.fiatBalance) || 0,
+          liquidZar: Number(zar.liquidZarBalance ?? zar.fiatBalance) || 0,
+          payments,
+        },
+      }
+    }
+
+    if (tool === 'get_linked_banks') {
+      const banks = await loadLinkedBanks(uid)
+      return {
+        status: 200,
+        json: {
+          ok: true,
+          banks: banks.map((b, i) => ({
+            linkedBankId: linkedBankKey(b, i),
+            country: b.country || null,
+            bankName: b.bankName || null,
+            accountHolderName: b.accountHolderName || null,
+            accountMasked: String(b.accountNumber || '').replace(/\d(?=\d{4})/g, '•'),
+            isDefault: Boolean(b.isDefault),
+          })),
+        },
+      }
+    }
+
+    if (tool === 'hold_rands' || tool === 'convert_reward') {
+      return {
+        status: 403,
+        json: {
+          error: `${tool} is not enabled (pending legal review). Feature flag DESK_AI_HOLD_CONVERT_ENABLED is off.`,
+          holdConvertEnabled: false,
+        },
+      }
+    }
+
+    if (tool === 'split_payout') {
+      if (!mandate.canSplitPayouts) {
+        return { status: 403, json: { error: 'Mandate does not allow split payouts' } }
+      }
+      const legsRaw = Array.isArray(body.legs) ? (body.legs as SplitLegInput[]) : []
+      if (legsRaw.length > mandate.maxSplitLegs) {
+        return {
+          status: 400,
+          json: { error: `Too many legs (max ${mandate.maxSplitLegs})` },
+        }
+      }
+      const banks = await loadLinkedBanks(uid)
+      const resolved = resolveSplitLegs(banks, legsRaw)
+      if (!resolved.ok) {
+        return { status: 400, json: { error: resolved.error } }
+      }
+
+      const groupId = `desk-ai-split-${Date.now()}`
+      const results: Array<{ txId: string; amountZar: number; linkedBankId: string }> = []
+      for (const leg of resolved.legs) {
+        const bank = leg.bank
+        const out = await createBankWithdrawalRequestForUser(
+          uid,
+          {
+            country: String(bank.country || 'South Africa'),
+            bankName: String(bank.bankName || 'Bank'),
+            accountHolderName: String(bank.accountHolderName || ''),
+            accountNumber: String(bank.accountNumber || ''),
+            swiftBic: String(bank.swiftBic || 'ZARZAJJ'),
+            sourceCurrency: 'ZAR',
+            amountZAR: leg.amountZar,
+            linkedBankId: leg.linkedBankId,
+            groupId,
+          },
+          {
+            instructionSource: 'AGENT_INSTRUCTED',
+            recordingSource: 'ROUTING_AI',
+          }
+        )
+        results.push({
+          txId: out.txId,
+          amountZar: leg.amountZar,
+          linkedBankId: leg.linkedBankId,
+        })
+      }
+
+      const now = Date.now()
+      await agentRef(uid).set(
+        {
+          lastActionText: `split payout ${results.length} leg(s)`,
+          lastActionAtMs: now,
+          updatedAtMs: now,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      )
+
+      return {
+        status: 200,
+        json: {
+          ok: true,
+          action: 'split_payout',
+          groupId,
+          legs: results,
+        },
+      }
+    }
+
+    return {
+      status: 400,
+      json: {
+        error: 'Unknown tool',
+        tools: [
+          'pair',
+          'get_mandate',
+          'get_rates',
+          'get_payments',
+          'get_linked_banks',
+          'split_payout',
+          'hold_rands',
+          'convert_reward',
+        ],
+      },
+    }
+  } catch (err: unknown) {
+    const status = Number((err as { status?: number })?.status) || 500
+    const message = err instanceof Error ? err.message : 'Server error'
+    if (status === 401) return { status: 401, json: { error: message } }
+    if (err instanceof functions.https.HttpsError) {
+      return { status: 400, json: { error: err.message } }
+    }
+    functions.logger.error('executeDeskRoutingTool', err)
+    return {
+      status: status >= 400 && status < 600 ? status : 500,
+      json: { error: message },
+    }
+  }
 }
 
 function assertActive(agent: admin.firestore.DocumentData | undefined): Mandate {
@@ -350,290 +664,16 @@ export const desk_mcpRoutingAgent = functions
       res.status(204).send('')
       return
     }
-    if (!deskRoutingAiEnabled()) {
-      res.status(503).json({ error: 'Desk routing AI is disabled' })
-      return
-    }
-
-    try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}
-      const tool = String(body.tool || body.method || req.query.tool || '').replace(/^tools\//, '')
-
-      if (tool === 'pair' || tool === 'exchange_pairing') {
-        const code = String(body.code || body.pairing_code || '').trim().toUpperCase()
-        const name = String(body.name || body.agent_name || 'Routing AI').slice(0, 64)
-        if (!code) {
-          res.status(400).json({ error: 'pairing code required' })
-          return
-        }
-        const codeHash = hashSecret(code)
-        const pairingRef = db().collection('deskAgentPairings').doc(codeHash)
-        const pairingSnap = await pairingRef.get()
-        if (!pairingSnap.exists) {
-          res.status(400).json({ error: 'Invalid or used pairing code' })
-          return
-        }
-        const pairing = pairingSnap.data() || {}
-        const expiresAtMs = Number(pairing.expiresAtMs) || 0
-        if (Date.now() > expiresAtMs) {
-          await pairingRef.delete().catch(() => undefined)
-          res.status(400).json({ error: 'Pairing code expired' })
-          return
-        }
-        const uid = String(pairing.uid || '')
-        if (!uid) {
-          res.status(400).json({ error: 'Invalid pairing code' })
-          return
-        }
-
-        const apiKey = randomApiKey()
-        const keyHash = hashSecret(apiKey)
-        const keySuffix = apiKey.slice(-4)
-        const now = Date.now()
-        const agentSnap = await agentRef(uid).get()
-        const mandate = asMandate(agentSnap.data()?.mandate)
-        const nameLower = name.toLowerCase()
-        const clientKind =
-          nameLower.includes('claude') || nameLower.includes('anthropic')
-            ? 'claude'
-            : nameLower.includes('cursor')
-              ? 'cursor'
-              : nameLower.includes('chatgpt') ||
-                  nameLower.includes('openai') ||
-                  /\bgpt\b/.test(nameLower)
-                ? 'chatgpt'
-                : 'unknown'
-
-        await db().runTransaction(async (tx) => {
-          const fresh = await tx.get(pairingRef)
-          if (!fresh.exists) throw new Error('Pairing already used')
-          tx.delete(pairingRef)
-          tx.set(
-            agentRef(uid),
-            {
-              status: 'active',
-              name,
-              clientKind,
-              keySuffix,
-              keyHash,
-              pairingCodeHash: null,
-              pairingExpiresAtMs: null,
-              mandate,
-              connectedAtMs: now,
-              lastActionText: 'paired',
-              lastActionAtMs: now,
-              updatedAtMs: now,
-              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            },
-            { merge: true }
-          )
-          tx.set(db().collection('deskAgentKeys').doc(keyHash), {
-            uid,
-            status: 'active',
-            name,
-            clientKind,
-            createdAtMs: now,
-          })
-        })
-
-        res.status(200).json({
-          ok: true,
-          api_key: apiKey,
-          agent_name: name,
-          mandate,
-          http_url: HTTP_URL,
-          note: 'Store api_key securely. Use Authorization: Bearer <api_key> for tools.',
-        })
-        return
-      }
-
-      const { uid, agent } = await resolveAgentFromBearer(req)
-      const mandate = assertActive(agent)
-
-      if (tool === 'get_mandate') {
-        res.status(200).json({
-          ok: true,
-          mandate,
-          status: agent.status,
-          name: agent.name,
-          holdConvertEnabled: deskAiHoldConvertEnabled(),
-        })
-        return
-      }
-
-      if (tool === 'get_rates') {
-        if (!mandate.canReadRates) {
-          res.status(403).json({ error: 'Mandate does not allow reading rates' })
-          return
-        }
-        const sellRate = await fetchQuotedMznPerZar()
-        res.status(200).json({
-          ok: true,
-          corridor: 'MZN_ZAR',
-          sellRateMZNperZAR: sellRate,
-          cutoff: '15:00 SAST',
-          nextLiquidityOpen: '09:00 SAST',
-          note: 'Rates are live quotes — not a fixed APY.',
-        })
-        return
-      }
-
-      if (tool === 'get_payments') {
-        if (!mandate.canReadPayments) {
-          res.status(403).json({ error: 'Mandate does not allow reading payments' })
-          return
-        }
-        const [events, zarWallet] = await Promise.all([
-          db()
-            .collection('users')
-            .doc(uid)
-            .collection('activityEvents')
-            .orderBy('createdAt', 'desc')
-            .limit(20)
-            .get(),
-          db().collection('users').doc(uid).collection('wallets').doc('cashZAR').get(),
-        ])
-        const payments = events.docs.map((d) => {
-          const x = d.data()
-          return {
-            id: d.id,
-            kind: x.kind || null,
-            title: x.title || null,
-            body: x.body || null,
-            amountValue: x.amountValue ?? null,
-            amountCurrency: x.amountCurrency || null,
-            createdAtMs: x.createdAt?.toMillis?.() || null,
-          }
-        })
-        const zar = zarWallet.data() || {}
-        res.status(200).json({
-          ok: true,
-          zarBalance: Number(zar.fiatBalance) || 0,
-          liquidZar: Number(zar.liquidZarBalance ?? zar.fiatBalance) || 0,
-          payments,
-        })
-        return
-      }
-
-      if (tool === 'get_linked_banks') {
-        const banks = await loadLinkedBanks(uid)
-        res.status(200).json({
-          ok: true,
-          banks: banks.map((b, i) => ({
-            linkedBankId: linkedBankKey(b, i),
-            country: b.country || null,
-            bankName: b.bankName || null,
-            accountHolderName: b.accountHolderName || null,
-            accountMasked: String(b.accountNumber || '').replace(/\d(?=\d{4})/g, '•'),
-            isDefault: Boolean(b.isDefault),
-          })),
-        })
-        return
-      }
-
-      if (tool === 'hold_rands' || tool === 'convert_reward') {
-        res.status(403).json({
-          error: `${tool} is not enabled (pending legal review). Feature flag DESK_AI_HOLD_CONVERT_ENABLED is off.`,
-          holdConvertEnabled: false,
-        })
-        return
-      }
-
-      if (tool === 'split_payout') {
-        if (!mandate.canSplitPayouts) {
-          res.status(403).json({ error: 'Mandate does not allow split payouts' })
-          return
-        }
-        const legsRaw = Array.isArray(body.legs) ? (body.legs as SplitLegInput[]) : []
-        if (legsRaw.length > mandate.maxSplitLegs) {
-          res.status(400).json({
-            error: `Too many legs (max ${mandate.maxSplitLegs})`,
-          })
-          return
-        }
-        const banks = await loadLinkedBanks(uid)
-        const resolved = resolveSplitLegs(banks, legsRaw)
-        if (!resolved.ok) {
-          res.status(400).json({ error: resolved.error })
-          return
-        }
-
-        const groupId = `desk-ai-split-${Date.now()}`
-        const results: Array<{ txId: string; amountZar: number; linkedBankId: string }> = []
-        for (const leg of resolved.legs) {
-          const bank = leg.bank
-          const out = await createBankWithdrawalRequestForUser(
-            uid,
-            {
-              country: String(bank.country || 'South Africa'),
-              bankName: String(bank.bankName || 'Bank'),
-              accountHolderName: String(bank.accountHolderName || ''),
-              accountNumber: String(bank.accountNumber || ''),
-              swiftBic: String(bank.swiftBic || 'ZARZAJJ'),
-              sourceCurrency: 'ZAR',
-              amountZAR: leg.amountZar,
-              linkedBankId: leg.linkedBankId,
-              groupId,
-            },
-            {
-              instructionSource: 'AGENT_INSTRUCTED',
-              recordingSource: 'ROUTING_AI',
-            }
-          )
-          results.push({
-            txId: out.txId,
-            amountZar: leg.amountZar,
-            linkedBankId: leg.linkedBankId,
-          })
-        }
-
-        const now = Date.now()
-        await agentRef(uid).set(
-          {
-            lastActionText: `split payout ${results.length} leg(s)`,
-            lastActionAtMs: now,
-            updatedAtMs: now,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        )
-
-        res.status(200).json({
-          ok: true,
-          action: 'split_payout',
-          groupId,
-          legs: results,
-        })
-        return
-      }
-
-      res.status(400).json({
-        error: 'Unknown tool',
-        tools: [
-          'pair',
-          'get_mandate',
-          'get_rates',
-          'get_payments',
-          'get_linked_banks',
-          'split_payout',
-          'hold_rands',
-          'convert_reward',
-        ],
-      })
-    } catch (err: unknown) {
-      const status = Number((err as { status?: number })?.status) || 500
-      const message = err instanceof Error ? err.message : 'Server error'
-      if (status === 401) {
-        res.status(401).json({ error: message })
-        return
-      }
-      if (err instanceof functions.https.HttpsError) {
-        res.status(400).json({ error: err.message })
-        return
-      }
-      functions.logger.error('desk_mcpRoutingAgent', err)
-      res.status(status >= 400 && status < 600 ? status : 500).json({ error: message })
-    }
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}
+    const tool = String(body.tool || body.method || req.query.tool || '').replace(/^tools\//, '')
+    const header = String(req.get('authorization') || '')
+    const match = header.match(/^Bearer\s+(.+)$/i)
+    const out = await executeDeskRoutingTool({
+      tool,
+      body,
+      bearerToken: match?.[1]?.trim() || null,
+    })
+    res.status(out.status).json(out.json)
   })
 
 export const desk_expireAgentPairings = functions

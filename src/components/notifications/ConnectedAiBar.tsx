@@ -76,7 +76,7 @@ export function ConnectedAiBar() {
         useNotificationStore.getState().pushNotification({
           kind: 'payment_sent',
           title: 'Prompt copied',
-          body: 'Paste it into Claude, Cursor or ChatGPT (HTTP tools).',
+          body: 'ChatGPT: add MCP https://www.mozpaga.xyz/api/desk/mcp (auth none), then pair. Or Cursor/Claude HTTP.',
           skipActivityStore: true,
           actor: { type: 'system', name: 'PAGA' },
         })
