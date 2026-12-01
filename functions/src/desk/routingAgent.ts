@@ -10,6 +10,7 @@ import * as crypto from 'crypto'
 import { fetchQuotedMznPerZar } from '../fx/quotedMznZar'
 import { createBankWithdrawalRequestForUser } from '../tx/createBankWithdrawalRequest'
 import { DAILY_LIQUID_ZAR_CAP, readDailyLiquidState } from '../treasury/dailyLiquidZar'
+import { getOrInitReserve, roundMajor } from '../treasury/reserveBooks'
 import { deskAiHoldConvertEnabled, deskRoutingAiEnabled } from './routingAgentFlags'
 import {
   computeDeskOperatorSchedule,
@@ -129,6 +130,9 @@ function buildPrompt(code: string): string {
     'Use tool conversion helpers / roundMajor 2dp. Match the operator number style when they use 95.000.',
     'Bank PDF/screenshot/"pago" is not proof — thank them and report system status from get_payments only.',
     'No tomorrow prices or discounts — only the live sell rate.',
+    'Liquidity / "Tem ZAR?": use get_payments.instantLiquidity (deskReserveZarAvailable + yourInstantHeadroomZar). Never treat yourWallet.zarBalance=0 or yourResidualQueue.bookedZarForNextOpen=0 as "no desk liquidity". Those are THIS operator\'s wallet / residual booking only.',
+    'payInDelivery / nextLiquidityOpen = when a NEW pay-in under the current cut-off is expected to deliver — not "ZAR available tomorrow".',
+    'For tomorrow\'s availability: say the daily instant budget refreshes next SAST day (up to the R100k cap, subject to live reserve then) and re-check then — do not invent a promise from today\'s zeros.',
     'If state is missing or stale, say so in one line. Never estimate.',
     'If they dispute an amount, say money is missing, ask for an exception, or go outside rate/liquidity/pay-in/payout status: reply "I\'ll pass this to Ygor — he\'ll confirm." (or PT: "Vou passar ao Ygor, ele confirma.") and stop.',
     'split_payout / hold / convert are off for this desk agent.',
@@ -487,6 +491,10 @@ export async function executeDeskRoutingTool(params: {
           cutoff: schedule.cutoff,
           cutoffAtMs: schedule.cutoffAtMs,
           cutoffLabel: schedule.cutoffLabel,
+          /** When a NEW MZN pay-in under this cut-off is expected to deliver (09:00). */
+          payInDeliveryAtMs: schedule.deliveryAtMs,
+          payInDeliveryLabel: schedule.deliveryLabel,
+          /** @deprecated alias of payInDeliveryLabel — NOT "desk ZAR available at". */
           deliveryAtMs: schedule.deliveryAtMs,
           deliveryLabel: schedule.deliveryLabel,
           nextLiquidityOpen: schedule.nextLiquidityOpen,
@@ -509,6 +517,8 @@ export async function executeDeskRoutingTool(params: {
             },
             rule: 'ZAR→MZN and MZN→ZAR use live sell rate with 2 decimal (cent) rounding.',
           },
+          scheduleMeaning:
+            'cutoff / payInDelivery = calendar for NEW pay-ins. Do not read nextLiquidityOpen as "PAGA has no ZAR until then".',
           note: 'Live sell quote only — re-fetch for every question. Not a fixed APY. No future/discount prices.',
         },
       }
@@ -519,7 +529,8 @@ export async function executeDeskRoutingTool(params: {
         return { status: 403, json: { error: 'Mandate does not allow reading payments' } }
       }
       const nowMs = Date.now()
-      const [events, zarWallet, mznWallet, daily] = await Promise.all([
+      const schedule = computeDeskOperatorSchedule(nowMs)
+      const [events, zarWallet, mznWallet, daily, zarReserve] = await Promise.all([
         db()
           .collection('users')
           .doc(uid)
@@ -530,6 +541,7 @@ export async function executeDeskRoutingTool(params: {
         db().collection('users').doc(uid).collection('wallets').doc('cashZAR').get(),
         db().collection('users').doc(uid).collection('wallets').doc('cashMZN').get(),
         readDailyLiquidState(uid, nowMs),
+        getOrInitReserve('ZAR'),
       ])
       const zar = zarWallet.data() || {}
       const mzn = mznWallet.data() || {}
@@ -606,6 +618,40 @@ export async function executeDeskRoutingTool(params: {
       const liquidZar = Number(zar.liquidZarBalance ?? zar.fiatBalance) || 0
       const queueMzn = Number(mzn.liquidityQueueMzn) || 0
       const nextOpenBookedZar = Number(mzn.nextOpenBookedZar || zar.nextOpenBookedZar) || 0
+      const deskReserveZarAvailable = roundMajor(Number(zarReserve.fiatBalance) || 0)
+      const yourInstantHeadroomZar = roundMajor(
+        Math.min(deskReserveZarAvailable, daily.leftZar)
+      )
+
+      const yourWallet = {
+        mznBalance,
+        zarBalance,
+        liquidZar,
+        meaning:
+          "THIS operator's balances in PAGA. zarBalance/liquidZar = 0 does NOT mean the desk has no ZAR.",
+      }
+      const instantLiquidity = {
+        deskReserveZarAvailable,
+        yourDailyCapZar: DAILY_LIQUID_ZAR_CAP,
+        yourDailyUsedZar: daily.usedZar,
+        yourDailyLeftZar: daily.leftZar,
+        yourDailyKey: daily.dayKey,
+        yourInstantHeadroomZar,
+        meaning:
+          'Use for "Tem ZAR?" TODAY. Headroom = min(desk ZAR reserve, this operator\'s remaining daily instant cap). Daily left refreshes next SAST calendar day to the full cap (still capped by live reserve then).',
+      }
+      const yourResidualQueue = {
+        liquidityQueueMzn: queueMzn,
+        bookedZarForNextOpen: nextOpenBookedZar,
+        meaning:
+          'Only THIS operator\'s residual queue for the next 09:00 open. bookedZarForNextOpen = 0 means YOU have nothing queued — not "no desk liquidity tomorrow".',
+      }
+      const payInSchedule = {
+        cutoffLabel: schedule.cutoffLabel,
+        payInDeliveryLabel: schedule.deliveryLabel,
+        meaning:
+          'Calendar for NEW MZN pay-ins (pay by cut-off → delivery morning). Not a statement that ZAR is unavailable before that time.',
+      }
 
       return {
         status: 200,
@@ -621,6 +667,11 @@ export async function executeDeskRoutingTool(params: {
             recipient: a.recipient,
             accountNumber: a.nib,
           })),
+          yourWallet,
+          instantLiquidity,
+          yourResidualQueue,
+          payInSchedule,
+          // Legacy flat fields (same numbers) — prefer nested objects + meanings above.
           mznBalance,
           zarBalance,
           liquidZar,
@@ -636,8 +687,10 @@ export async function executeDeskRoutingTool(params: {
           lastPayIn,
           lastPayout,
           payments: payments.slice(0, 20),
+          answerTemZar:
+            'For "Tem ZAR?" / how much today: quote instantLiquidity.yourInstantHeadroomZar (and deskReserveZarAvailable if useful). Never say no liquidity because yourWallet is R0 or yourResidualQueue.bookedZarForNextOpen is 0. For tomorrow: daily instant budget refreshes next SAST day up to R100k subject to live reserve — tell them to re-ask then; do not invent availability from today\'s wallet zeros.',
           note:
-            'Pay-in is recognised only when the system shows a credit/activity — not from operator PDFs. If balances and lastPayIn are empty, say it is not in the system yet.',
+            'Pay-in is recognised only when the system shows a credit/activity — not from operator PDFs. If lastPayIn is empty and mznBalance is 0, say their pay-in is not in the system yet.',
         },
       }
     }

@@ -286,7 +286,7 @@ const MCP_TOOLS = [
   {
     name: 'get_payments',
     description:
-      'Operator payment reference, MZN/ZAR balances, instant ZAR left today, last pay-in/payout, recent activity. Pay-in only when the system shows a credit.',
+      'Operator ref, yourWallet vs instantLiquidity (Tem ZAR? = yourInstantHeadroomZar), residual queue, pay-in schedule, activity. Wallet R0 ≠ no desk liquidity.',
     inputSchema: {
       type: 'object',
       required: ['api_key'],
