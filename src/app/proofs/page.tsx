@@ -58,10 +58,13 @@ export default function ProofsPage() {
     <main
       style={{
         maxWidth: 720,
-        margin: '40px auto',
-        padding: '0 16px 64px',
+        width: '100%',
+        margin: '0 auto',
+        padding: '40px 16px 96px',
         fontFamily: 'system-ui, sans-serif',
         color: '#111',
+        boxSizing: 'border-box',
+        overflowX: 'hidden',
       }}
     >
       <h1 style={{ fontSize: 22, marginBottom: 8 }}>PAGA proofs</h1>
@@ -139,6 +142,9 @@ export default function ProofsPage() {
                 padding: 12,
                 borderRadius: 8,
                 overflow: 'auto',
+                maxWidth: '100%',
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
               }}
             >
               {JSON.stringify(data.goal || {}, null, 2)}
@@ -154,6 +160,9 @@ export default function ProofsPage() {
                   padding: 12,
                   borderRadius: 8,
                   overflow: 'auto',
+                  maxWidth: '100%',
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {JSON.stringify(data.lastCycle, null, 2)}
@@ -173,10 +182,12 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
         border: '1px solid #e6e6e6',
         borderRadius: 12,
         padding: 16,
+        minWidth: 0,
+        overflow: 'hidden',
       }}
     >
       <h2 style={{ fontSize: 15, margin: '0 0 12px' }}>{title}</h2>
-      <div style={{ display: 'grid', gap: 8 }}>{children}</div>
+      <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>{children}</div>
     </section>
   )
 }
@@ -191,9 +202,25 @@ function Row({
   mono?: boolean
 }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14 }}>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 0.9fr) minmax(0, 1.1fr)',
+        gap: 12,
+        fontSize: 14,
+        alignItems: 'start',
+      }}
+    >
       <span style={{ color: '#666' }}>{label}</span>
-      <span style={{ fontFamily: mono ? 'ui-monospace, monospace' : undefined, textAlign: 'right' }}>
+      <span
+        style={{
+          fontFamily: mono ? 'ui-monospace, Menlo, monospace' : undefined,
+          textAlign: 'right',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+          minWidth: 0,
+        }}
+      >
         {value}
       </span>
     </div>
