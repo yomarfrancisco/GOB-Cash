@@ -53,7 +53,7 @@ function toastCopied() {
   useNotificationStore.getState().pushNotification({
     kind: 'payment_sent',
     title: 'Prompt copied',
-    body: 'Paste it into Claude, Cursor or ChatGPT.',
+    body: 'Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw.',
     skipActivityStore: true,
     actor: { type: 'system', name: 'PAGA' },
   })
@@ -185,7 +185,9 @@ export function AgentCard({ onManage }: { onManage: () => void }) {
         <AgentLogoStack />
         <div className={styles.copyBlock}>
           <div className={styles.title}>Connect an agent</div>
-          <div className={styles.sub}>Optional. Paste the prompt into Claude, Cursor or ChatGPT.</div>
+          <div className={styles.sub}>
+            Optional. Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw.
+          </div>
         </div>
       </div>
       <button

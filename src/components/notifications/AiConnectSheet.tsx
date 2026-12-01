@@ -93,8 +93,8 @@ export function AiConnectSheet() {
               <h2 className={styles.title}>Let your AI run your desk and vault.</h2>
             </div>
             <p className={styles.body}>
-              Paste the prompt into Claude, Cursor or ChatGPT. It can see your payments, split
-              payouts and hold or earn. It can&apos;t pay in.
+              Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw. It can see your payments,
+              split payouts and hold or earn. It can&apos;t pay in.
             </p>
             <button
               type="button"

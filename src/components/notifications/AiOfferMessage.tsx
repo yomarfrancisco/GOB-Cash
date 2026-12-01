@@ -112,7 +112,7 @@ export function AiOfferMessage() {
               <p className={styles.panelHint}>Connected to {connectedName}</p>
             ) : (
               <p className={styles.panelHint}>
-                Paste into ChatGPT (MCP), Claude or Cursor.
+                Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw.
               </p>
             )}
             {connected ? <span className={styles.connectedPill}>Connected</span> : null}

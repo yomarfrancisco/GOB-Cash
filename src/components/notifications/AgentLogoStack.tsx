@@ -13,15 +13,16 @@ const STACK: Record<StackSize, { tile: number; overlap: number; chatgptScale: nu
 
 export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
   const s = STACK[size]
+  const radius = Math.round(s.tile * 0.26)
   return (
     <span
       className={styles.logoStack}
       style={{ height: s.tile }}
-      aria-label="Works with Claude, Cursor and ChatGPT"
+      aria-label="Works with Claude, Cursor, ChatGPT or OpenClaw"
     >
       <span
         className={styles.logoTile}
-        style={{ zIndex: 3, width: s.tile, height: s.tile, borderRadius: Math.round(s.tile * 0.26) }}
+        style={{ zIndex: 4, width: s.tile, height: s.tile, borderRadius: radius }}
       >
         <Image
           src="/assets/agents/claude.png"
@@ -35,10 +36,10 @@ export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
       <span
         className={`${styles.logoTile} ${styles.logoOverlap}`}
         style={{
-          zIndex: 2,
+          zIndex: 3,
           width: s.tile,
           height: s.tile,
-          borderRadius: Math.round(s.tile * 0.26),
+          borderRadius: radius,
           marginLeft: -s.overlap,
         }}
       >
@@ -54,10 +55,10 @@ export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
       <span
         className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoChatgpt}`}
         style={{
-          zIndex: 1,
+          zIndex: 2,
           width: s.tile,
           height: s.tile,
-          borderRadius: Math.round(s.tile * 0.26),
+          borderRadius: radius,
           marginLeft: -s.overlap,
         }}
       >
@@ -67,6 +68,25 @@ export function AgentLogoStack({ size = 'md' }: { size?: StackSize }) {
           width={Math.round(s.tile * s.chatgptScale)}
           height={Math.round(s.tile * s.chatgptScale)}
           className={styles.logoChatgptImg}
+          unoptimized
+        />
+      </span>
+      <span
+        className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoOpenclaw}`}
+        style={{
+          zIndex: 1,
+          width: s.tile,
+          height: s.tile,
+          borderRadius: radius,
+          marginLeft: -s.overlap,
+        }}
+      >
+        <Image
+          src="/assets/agents/logo-openclaw.png"
+          alt=""
+          width={s.tile}
+          height={s.tile}
+          className={styles.logoImg}
           unoptimized
         />
       </span>
@@ -112,6 +132,10 @@ export function CursorTile({ size = 28 }: { size?: number }) {
 
 export function ChatGptTile({ size = 28 }: { size?: number }) {
   return <AgentTile src="/assets/agents/chatgpt.jpg" size={size} contain />
+}
+
+export function OpenClawTile({ size = 28 }: { size?: number }) {
+  return <AgentTile src="/assets/agents/logo-openclaw.png" size={size} />
 }
 
 export function NeutralAiTile({ size = 28 }: { size?: number }) {

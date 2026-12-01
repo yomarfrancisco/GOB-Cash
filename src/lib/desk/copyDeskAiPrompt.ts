@@ -50,7 +50,7 @@ export async function copyDeskAiPrompt(opts?: { forceFresh?: boolean }): Promise
     useNotificationStore.getState().pushNotification({
       kind: 'payment_sent',
       title: 'Prompt copied',
-      body: 'Paste it into Claude, Cursor or ChatGPT.',
+      body: 'Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw.',
       skipActivityStore: true,
       actor: { type: 'system', name: 'PAGA' },
     })
