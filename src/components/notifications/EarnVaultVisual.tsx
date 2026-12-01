@@ -13,7 +13,6 @@ import { requestVaultWithdrawFlow } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
 import { useEarnAgentStore } from '@/store/earnAgent'
-import { AgentCard } from './AgentCard'
 import { ManageAgent } from './ManageAgent'
 import styles from './EarnVaultVisual.module.css'
 
@@ -371,7 +370,7 @@ export function EarnVaultVisual({
         </div>
       ) : null}
 
-      <AgentCard onManage={() => setManageOpen(true)} />
+      {/* Part 25: Connect an agent card removed — floating AI FAB covers it. */}
     </section>
   )
 }

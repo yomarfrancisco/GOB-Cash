@@ -83,13 +83,36 @@
   padding: 16px 16px 6px;
 }
 
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.sectionIcon {
+  display: inline-flex;
+  color: #18181b;
+}
+
 .canTitle {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #8e8e93;
-  margin-bottom: 4px;
+  flex: 1;
+}
+
+.limitsLink {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #18181b;
+  cursor: pointer;
 }
 
 .canList {
@@ -137,17 +160,32 @@
   color: #5e5e66;
 }
 
-.disconnect {
+.actionsRow {
   margin-top: 18px;
-  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pauseBtn,
+.disconnectSolid {
   height: 48px;
   border-radius: 999px;
-  border: 1.5px solid #18181b;
-  background: #fff;
-  color: #18181b;
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.pauseBtn {
+  border: 1.5px solid #18181b;
+  background: #fff;
+  color: #18181b;
+}
+
+.disconnectSolid {
+  border: none;
+  background: #18181b;
+  color: #fff;
 }
 
 .modalScrim {

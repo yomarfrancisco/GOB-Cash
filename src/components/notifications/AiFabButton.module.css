@@ -1,0 +1,114 @@
+.fab {
+  position: absolute;
+  right: 18px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  z-index: 7;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  pointer-events: auto;
+}
+
+.fab:active {
+  transform: scale(0.97);
+  opacity: 0.92;
+}
+
+.stack {
+  position: relative;
+  width: 80px; /* 48 + 32 overlap */
+  height: 48px;
+  display: block;
+}
+
+.stackTile {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  border: 2px solid #fff;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stackTileImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stackTileChatgptImg {
+  display: block;
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
+
+.connectedWrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+
+.connectedTile {
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  border: 2px solid #fff;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.connectedTile :global(*) {
+  box-shadow: none !important;
+}
+
+.dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dotWaiting {
+  background: #f6d27e;
+  box-shadow: 0 0 0 0 rgba(246, 210, 126, 0.55);
+  animation: aiFabPulse 1.6s ease-out infinite;
+}
+
+.dotConnected {
+  background: #2f9e6b;
+}
+
+@keyframes aiFabPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(246, 210, 126, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(246, 210, 126, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(246, 210, 126, 0);
+  }
+}

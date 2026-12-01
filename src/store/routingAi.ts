@@ -15,9 +15,13 @@ export type DeskAgentMeta = {
 
 const CYCLE: RoutingAiState[] = ['none', 'offered', 'waiting', 'connected']
 
+export type RoutingAiSheet = 'none' | 'offer' | 'waiting'
+
 type RoutingAiStore = {
   aiState: RoutingAiState
   yourAiOpen: boolean
+  /** Part 25 bottom FAB sheets (offer / waiting). */
+  aiSheet: RoutingAiSheet
   agentMeta: DeskAgentMeta
   /** Live pairing code expiry (waiting). */
   pairingExpiresAtMs: number | null
@@ -30,6 +34,7 @@ type RoutingAiStore = {
   setPairingExpiresAtMs: (ms: number | null) => void
   setLastPrompt: (prompt: string | null) => void
   setOfferInView: (inView: boolean) => void
+  setAiSheet: (sheet: RoutingAiSheet) => void
   cycleAiState: () => void
   setYourAiOpen: (open: boolean) => void
   disconnect: () => void
@@ -64,6 +69,7 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
   // Show the offer as soon as a first paid-out exists in the feed.
   aiState: 'offered',
   yourAiOpen: false,
+  aiSheet: 'none',
   agentMeta: EMPTY_META,
   pairingExpiresAtMs: null,
   lastPrompt: null,
@@ -73,6 +79,8 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
       aiState,
       yourAiOpen: aiState === 'connected' ? get().yourAiOpen : false,
       pairingExpiresAtMs: aiState === 'waiting' ? get().pairingExpiresAtMs : null,
+      // Connected closes waiting sheet; disconnect/expire leave sheet to callers.
+      aiSheet: aiState === 'connected' ? 'none' : get().aiSheet,
     }),
   setAgentMeta: (meta) => {
     const next = { ...get().agentMeta, ...meta }
@@ -84,6 +92,7 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
   setPairingExpiresAtMs: (pairingExpiresAtMs) => set({ pairingExpiresAtMs }),
   setLastPrompt: (lastPrompt) => set({ lastPrompt }),
   setOfferInView: (offerInView) => set({ offerInView }),
+  setAiSheet: (aiSheet) => set({ aiSheet }),
   cycleAiState: () => {
     const cur = get().aiState
     const idx = CYCLE.indexOf(cur)
@@ -91,17 +100,19 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
     const patch: Partial<RoutingAiStore> = {
       aiState: next,
       yourAiOpen: false,
+      aiSheet: 'none',
       agentMeta: mockMetaForState(next),
       pairingExpiresAtMs: next === 'waiting' ? Date.now() + 15 * 60 * 1000 : null,
     }
     set(patch)
   },
-  setYourAiOpen: (yourAiOpen) => set({ yourAiOpen }),
+  setYourAiOpen: (yourAiOpen) => set({ yourAiOpen, aiSheet: yourAiOpen ? 'none' : get().aiSheet }),
   // After revoke, re-offer so Copy prompt can create a fresh pairing.
   disconnect: () =>
     set({
       aiState: 'offered',
       yourAiOpen: false,
+      aiSheet: 'none',
       agentMeta: EMPTY_META,
       pairingExpiresAtMs: null,
       lastPrompt: null,

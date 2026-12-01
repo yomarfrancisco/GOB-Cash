@@ -29,8 +29,10 @@ import { useEarnAgentStore } from '@/store/earnAgent'
 import { useRoutingAiStore } from '@/store/routingAi'
 import { EarnVaultVisual } from '@/components/notifications/EarnVaultVisual'
 import { AiOfferMessage } from '@/components/notifications/AiOfferMessage'
-import { ConnectedAiBar } from '@/components/notifications/ConnectedAiBar'
 import { YourAiPage } from '@/components/notifications/YourAiPage'
+import { AiFabButton } from '@/components/notifications/AiFabButton'
+import { AiConnectSheet } from '@/components/notifications/AiConnectSheet'
+import { useVaultStore } from '@/store/vault'
 import { RoutingAiConnectedFeed } from '@/components/notifications/RoutingAiConnectedFeed'
 import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
 import { useRoutingPlaybackStore } from '@/store/routingPlayback'
@@ -1653,10 +1655,9 @@ export function NotificationsList({
   const cycleRoutingAi = useRoutingAiStore((s) => s.cycleAiState)
   const yourAiOpen = useRoutingAiStore((s) => s.yourAiOpen)
   const setYourAiOpen = useRoutingAiStore((s) => s.setYourAiOpen)
-  const offerInView = useRoutingAiStore((s) => s.offerInView)
+  const vaultSupplied = useVaultStore((s) => Number(s.position.suppliedUsdc) || 0)
   const hideHeaderChrome =
-    (deskChromeMode === 'earn' && manageAgentOpen) ||
-    (deskChromeMode === 'desk' && yourAiOpen)
+    (deskChromeMode === 'earn' && manageAgentOpen) || yourAiOpen
   const latestAwaitingId = useMemo(
     () => (deskBlocked ? null : latestAwaitingRoutingId(allItems)),
     [allItems, deskBlocked]
@@ -2009,15 +2010,12 @@ export function NotificationsList({
   }
 
   const hasFirstPaidOut = paidOutItems.length > 0
-  const pinEligible =
-    deskChromeMode === 'desk' &&
+  const hasVaultDeposit = vaultSupplied > 0
+  const showAiFab =
     !yourAiOpen &&
-    hasFirstPaidOut &&
-    routingAiState !== 'none'
-  const showAiPin =
-    pinEligible &&
-    (routingAiState === 'connected' ||
-      ((routingAiState === 'offered' || routingAiState === 'waiting') && !offerInView))
+    !manageAgentOpen &&
+    routingAiState !== 'none' &&
+    (hasFirstPaidOut || hasVaultDeposit)
 
   return (
     <>
@@ -2025,18 +2023,21 @@ export function NotificationsList({
         className={listStyles.conversationList}
         data-desk-feed
         data-earn-panel={deskChromeMode === 'earn' ? 'true' : undefined}
-        data-ai-bar={showAiPin ? 'true' : undefined}
       >
         <div className={`${styles.activityContainer} ${styles.deskFeed}`} ref={listRootRef}>
-          {deskChromeMode === 'earn' ? (
+          {yourAiOpen ? (
+            <div className={styles.activityList}>
+              <YourAiPage
+                onBack={() => setYourAiOpen(false)}
+                showDeskSection={hasFirstPaidOut}
+                showVaultSection={hasVaultDeposit}
+              />
+            </div>
+          ) : deskChromeMode === 'earn' ? (
             <div className={styles.activityList}>
               <EarnVaultVisual
                 onSupply={() => startSupplyUsdcWithPhantom()}
               />
-            </div>
-          ) : yourAiOpen ? (
-            <div className={styles.activityList}>
-              <YourAiPage onBack={() => setYourAiOpen(false)} />
             </div>
           ) : (
             <>
@@ -2150,7 +2151,8 @@ export function NotificationsList({
           </button>
         </div>
       )}
-      {showAiPin ? <ConnectedAiBar /> : null}
+      {showAiFab ? <AiFabButton /> : null}
+      {showAiFab ? <AiConnectSheet /> : null}
     </>
   )
 }
