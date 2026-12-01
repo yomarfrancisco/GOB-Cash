@@ -1647,11 +1647,13 @@ export function NotificationsList({
   const listRootRef = useRef<HTMLDivElement>(null)
   const skipScrollRef = useRef(false)
   const bottomPinnedRef = useRef(true)
+  const [aiFabAtBottom, setAiFabAtBottom] = useState(true)
   const deskChromeMode = useDeskChromeStore((s) => s.mode)
   const setDeskChromeMode = useDeskChromeStore((s) => s.setMode)
   const manageAgentOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageAgentOpen = useEarnAgentStore((s) => s.setManageOpen)
   const routingAiState = useRoutingAiStore((s) => s.aiState)
+  const aiSheet = useRoutingAiStore((s) => s.aiSheet)
   const cycleRoutingAi = useRoutingAiStore((s) => s.cycleAiState)
   const yourAiOpen = useRoutingAiStore((s) => s.yourAiOpen)
   const setYourAiOpen = useRoutingAiStore((s) => s.setYourAiOpen)
@@ -1780,7 +1782,9 @@ export function NotificationsList({
 
     const onScroll = () => {
       const distanceFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight
-      bottomPinnedRef.current = distanceFromBottom <= 48
+      const atBottom = distanceFromBottom <= 48
+      bottomPinnedRef.current = atBottom
+      setAiFabAtBottom(atBottom)
       if (frame) cancelAnimationFrame(frame)
       frame = requestAnimationFrame(syncFromScroll)
     }
@@ -1801,12 +1805,19 @@ export function NotificationsList({
     if (deskChromeMode === 'earn') {
       bottomPinnedRef.current = false
       feed.scrollTop = 0
+      setAiFabAtBottom(false)
+      // Short Earn content: already at bottom if nothing to scroll.
+      requestAnimationFrame(() => {
+        const distanceFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight
+        setAiFabAtBottom(distanceFromBottom <= 48)
+      })
       return
     }
     setManageAgentOpen(false)
     setYourAiOpen(false)
     bottomPinnedRef.current = true
     feed.scrollTop = feed.scrollHeight
+    setAiFabAtBottom(true)
   }, [deskChromeMode, setManageAgentOpen, setYourAiOpen])
 
   // Keep the latest post pinned while the desk opens and while content grows
@@ -2015,7 +2026,8 @@ export function NotificationsList({
     !yourAiOpen &&
     !manageAgentOpen &&
     routingAiState !== 'none' &&
-    (hasFirstPaidOut || hasVaultDeposit)
+    (hasFirstPaidOut || hasVaultDeposit) &&
+    aiFabAtBottom
 
   return (
     <>
@@ -2152,7 +2164,7 @@ export function NotificationsList({
         </div>
       )}
       {showAiFab ? <AiFabButton /> : null}
-      {showAiFab ? <AiConnectSheet /> : null}
+      {showAiFab || aiSheet !== 'none' ? <AiConnectSheet /> : null}
     </>
   )
 }
