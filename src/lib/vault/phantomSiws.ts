@@ -61,7 +61,7 @@ export async function phantomSignSiwsMessage(message: string): Promise<{
   const provider = getPhantomProvider()
   if (!provider) {
     throw new Error(
-      'Phantom not found. Open mozpaga.xyz in a desktop browser with the Phantom extension, or in Phantom’s in-app browser.'
+      'Phantom not found. Open https://www.mozpaga.xyz in Chrome/Brave with the Phantom extension, or in Phantom’s in-app browser.'
     )
   }
   const connected = await provider.connect()

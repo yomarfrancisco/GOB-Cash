@@ -614,6 +614,50 @@ export const vault_updateAgentMandate = functions
   })
 
 /**
+ * Re-issue the pending SIWS challenge for the origin of the signing page.
+ * Phantom rejects messages whose domain/uri do not match window.location.
+ */
+export const vault_alignPendingSiwsOrigin = functions
+  .region('us-central1')
+  .https.onCall(async (data, context) => {
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError('unauthenticated', 'Sign in required')
+    }
+    const uid = context.auth.uid
+    const origin = String((data || {}).origin || '').trim()
+    const ref = agentRef(uid)
+    const snap = await ref.get()
+    const agent = snap.data() || {}
+    const pending = publicPendingSiws(agent.pendingSiws)
+    if (!pending) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'No pending Phantom signature. Ask your agent to propose the action again.'
+      )
+    }
+    const address = String(pending.address || '').trim()
+    if (!isLikelySolanaAddress(address)) {
+      throw new functions.https.HttpsError('invalid-argument', 'Valid Solana address required')
+    }
+    const challenge = await issueSiwsChallenge({
+      uid,
+      address,
+      statement: String(pending.statement || 'Authorize PAGA vault action'),
+      action: String(pending.action || pending.tool || 'generic'),
+      origin,
+    })
+    await savePendingSiws({
+      uid,
+      action: String(pending.action || pending.tool || 'generic'),
+      tool: String(pending.tool || pending.action || 'generic'),
+      challenge,
+      propose: pending.propose || null,
+    })
+    const next = await ref.get()
+    return { ok: true, agent: publicAgent(next.data()) }
+  })
+
+/**
  * Owner signs a pending agent SIWS challenge in the PAGA app (Phantom),
  * then we complete the proposed write without pasting signatures into Cursor.
  */
@@ -1036,6 +1080,7 @@ export const vault_mcpEarnAgent = functions
           address,
           statement,
           action,
+          origin: body.origin != null ? String(body.origin) : undefined,
         })
         res.status(200).json({ ok: true, challenge })
         return

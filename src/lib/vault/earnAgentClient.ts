@@ -78,6 +78,14 @@ export async function updateAgentMandate(
   }
 }
 
+/** Rewrite pending SIWS domain/uri to this page origin before Phantom sign. */
+export async function alignPendingSiwsOrigin(origin: string): Promise<EarnAgentState | null> {
+  const fn = httpsCallable(functionsUsCentral(), 'vault_alignPendingSiwsOrigin')
+  const res = await fn({ origin })
+  const data = res.data as { agent?: unknown }
+  return data.agent ? parseEarnAgent(data.agent) : null
+}
+
 /** Complete a pending agent SIWS challenge after Phantom signMessage in-app. */
 export async function completePendingSiws(params: {
   signature: string

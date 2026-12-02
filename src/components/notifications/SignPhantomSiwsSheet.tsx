@@ -3,11 +3,17 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { useEarnAgentStore } from '@/store/earnAgent'
-import { completePendingSiws } from '@/lib/vault/earnAgentClient'
+import { alignPendingSiwsOrigin, completePendingSiws } from '@/lib/vault/earnAgentClient'
 import { phantomProviderAvailable, phantomSignSiwsMessage } from '@/lib/vault/phantomSiws'
 import { useNotificationStore } from '@/store/notifications'
 import { shortenSolanaAddress } from '@/lib/vault/solanaPayUrl'
 import styles from './SignPhantomSiwsSheet.module.css'
+
+function siwsDomainFromMessage(message: string): string {
+  const line = String(message || '').split('\n')[0] || ''
+  const cut = line.indexOf(' wants you to sign in')
+  return cut > 0 ? line.slice(0, cut) : ''
+}
 
 function actionLabel(action: string | null | undefined): string {
   const a = String(action || '')
@@ -52,10 +58,21 @@ export function SignPhantomSiwsSheet() {
     try {
       if (!phantomProviderAvailable()) {
         throw new Error(
-          'Phantom not available here. Open mozpaga.xyz in Chrome/Brave with Phantom, or Phantom’s in-app browser.'
+          'Phantom not available here. Open https://www.mozpaga.xyz in Chrome/Brave with Phantom, or Phantom’s in-app browser.'
         )
       }
-      const signed = await phantomSignSiwsMessage(pending.message)
+      let message = pending.message
+      const pageHost = window.location.host
+      if (siwsDomainFromMessage(message) !== pageHost) {
+        const aligned = await alignPendingSiwsOrigin(window.location.origin)
+        const nextMessage = aligned?.pendingSiws?.message
+        if (!nextMessage) {
+          throw new Error('Could not align the sign-in message with this page. Try again.')
+        }
+        if (aligned) setAgent(aligned)
+        message = nextMessage
+      }
+      const signed = await phantomSignSiwsMessage(message)
       if (pending.address && signed.address !== pending.address) {
         throw new Error(
           `Wrong Phantom account. Switch to ${walletShort || 'the agent wallet'} and try again.`

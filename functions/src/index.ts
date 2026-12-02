@@ -110,6 +110,7 @@ export {
   vault_revokeAgent,
   vault_updateAgentMandate,
   vault_completePendingSiws,
+  vault_alignPendingSiwsOrigin,
   vault_mcpEarnAgent,
   vault_expireAgentPairings,
 } from './vault/earnAgent'

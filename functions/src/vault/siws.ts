@@ -6,9 +6,39 @@ import * as crypto from 'crypto'
 import * as admin from 'firebase-admin'
 import bs58 from 'bs58'
 
-const DOMAIN = 'paga.cash'
-const URI = 'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent'
+/** Phantom SIWS: domain must equal the signing page host; uri origin must match too. */
+export const DEFAULT_SIWS_ORIGIN = 'https://www.mozpaga.xyz'
 const NONCE_TTL_MS = 10 * 60 * 1000
+
+function isAllowedSiwsOrigin(uri: string): boolean {
+  try {
+    const u = new URL(uri)
+    if (u.hostname === 'www.mozpaga.xyz' || u.hostname === 'mozpaga.xyz') {
+      return u.protocol === 'https:'
+    }
+    if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return true
+    return false
+  } catch {
+    return false
+  }
+}
+
+/** Map a browser origin (or host) onto SIWS domain + uri Phantom will accept. */
+export function siwsPartsFromOrigin(origin?: string | null): { domain: string; uri: string } {
+  const raw = String(origin || '').trim() || DEFAULT_SIWS_ORIGIN
+  let url: URL
+  try {
+    url = new URL(raw.includes('://') ? raw : `https://${raw}`)
+  } catch {
+    url = new URL(DEFAULT_SIWS_ORIGIN)
+  }
+  const uri = `${url.protocol}//${url.host}`
+  if (!isAllowedSiwsOrigin(uri)) {
+    const fallback = new URL(DEFAULT_SIWS_ORIGIN)
+    return { domain: fallback.host, uri: DEFAULT_SIWS_ORIGIN }
+  }
+  return { domain: url.host, uri }
+}
 
 function db() {
   return admin.firestore()
@@ -73,21 +103,24 @@ export async function issueSiwsChallenge(params: {
   address: string
   statement: string
   action?: string
+  /** Browser origin where Phantom will prompt, e.g. https://www.mozpaga.xyz */
+  origin?: string | null
 }): Promise<SiwsChallenge> {
   const address = String(params.address || '').trim()
   if (!isLikelySolanaAddress(address)) {
     throw Object.assign(new Error('Invalid Solana address'), { status: 400 })
   }
+  const { domain, uri } = siwsPartsFromOrigin(params.origin)
   const now = Date.now()
   const expiresAtMs = now + NONCE_TTL_MS
   const nonce = crypto.randomBytes(16).toString('hex')
   const issuedAt = new Date(now).toISOString()
   const expirationTime = new Date(expiresAtMs).toISOString()
   const challenge: SiwsChallenge = {
-    domain: DOMAIN,
+    domain,
     address,
     statement: params.statement.slice(0, 280),
-    uri: URI,
+    uri,
     version: '1',
     chainId: 'mainnet',
     nonce,
