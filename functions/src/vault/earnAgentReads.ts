@@ -144,7 +144,7 @@ export function riskDisclosurePayload() {
       'In-use capital cannot be withdrawn mid-cycle; idle/offered capital can leave to the deposit wallet within ~24h.',
       'PAGA never holds agent or Phantom private keys. Agents propose; wallet signatures move funds.',
       'Outside providers lending USDC for a share of margin may be regulated activity — claim→USDC remains legally gated.',
-      'Bank routing can pause deposits (circuit breaker). Caps, KYT, and SIWS harden in later stages.',
+      'Bank routing can pause deposits (circuit breaker). Caps, KYT, and OAuth harden in later stages. Mutating MCP writes require SIWS once an agent wallet is registered.',
     ],
   }
 }

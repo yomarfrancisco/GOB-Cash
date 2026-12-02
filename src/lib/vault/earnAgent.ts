@@ -12,6 +12,9 @@ export type EarnAgentState = {
   status: EarnAgentStatus
   name: string | null
   keySuffix: string | null
+  /** Part 27 Stage 4 — one registered Solana wallet for the agent. */
+  agentWallet: string | null
+  agentWalletRegisteredAtMs: number | null
   pairingExpiresAtMs: number | null
   lastActionText: string | null
   lastActionAtMs: number | null
@@ -31,6 +34,8 @@ export const EMPTY_EARN_AGENT: EarnAgentState = {
   status: 'none',
   name: null,
   keySuffix: null,
+  agentWallet: null,
+  agentWalletRegisteredAtMs: null,
   pairingExpiresAtMs: null,
   lastActionText: null,
   lastActionAtMs: null,
@@ -57,6 +62,11 @@ export function parseEarnAgent(raw: unknown): EarnAgentState {
     status,
     name: o.name == null ? null : String(o.name),
     keySuffix: o.keySuffix == null ? null : String(o.keySuffix),
+    agentWallet: o.agentWallet == null ? null : String(o.agentWallet),
+    agentWalletRegisteredAtMs:
+      o.agentWalletRegisteredAtMs == null
+        ? null
+        : Number(o.agentWalletRegisteredAtMs) || null,
     pairingExpiresAtMs:
       o.pairingExpiresAtMs == null ? null : Number(o.pairingExpiresAtMs) || null,
     lastActionText: o.lastActionText == null ? null : String(o.lastActionText),
@@ -93,13 +103,16 @@ export function buildAgentPrompt(params: { code: string; wallet: string }): stri
     `1) Pair: POST {"tool":"pair","code":"${code}","name":"Treasury bot"}`,
     '   → save api_key from the response.',
     '2) Then call tools with header Authorization: Bearer <api_key>',
-    '   Examples: {"tool":"get_opportunity"} {"tool":"get_position"}',
-    '   {"tool":"supply","amountUsdc":100}  (offers idle USDC into the cycle)',
-    '   {"tool":"deposit_instructions","amountUsdc":100}  (Solana Pay URL; you sign)',
+    '   Reads: get_position, get_terms, get_capacity, get_withdrawal_status,',
+    '           get_cycle_history, get_risk_disclosure, get_opportunity, get_mandate',
+    '   Wallet: register_agent_wallet (SIWS), get_siws_challenge',
+    '   Writes (SIWS once agent wallet registered): supply / commit_to_cycle,',
+    '           deposit_instructions / create_deposit_intent, cancel_offer /',
+    '           withdraw_commitment, request_withdrawal, request_redemption',
     '',
-    `You may: read the opportunity feed, supply USDC from ${wallet}, cancel`,
-    'idle offers and request redemptions, within my mandate.',
-    `Never send funds anywhere except ${wallet}.`,
+    `You may: read vault terms/capacity/position; propose writes for ${wallet}.`,
+    'Chat is read-and-propose — mutating calls without SIWS return a challenge.',
+    'Never send funds except the registered agent / deposit wallet.',
     'PAGA never holds your keys. ChatGPT mobile cannot attach custom MCP — use HTTP/curl or Cursor.',
   ].join('\n')
 }

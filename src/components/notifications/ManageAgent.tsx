@@ -65,8 +65,16 @@ export function ManageAgent({ onBack }: { onBack: () => void }) {
         value: redeemWallet ? shortenSolanaAddress(redeemWallet) : '—',
         editable: false,
       },
+      {
+        key: 'agentWallet' as const,
+        label: 'Agent wallet',
+        value: agent.agentWallet
+          ? shortenSolanaAddress(agent.agentWallet)
+          : 'Not registered (SIWS)',
+        editable: false,
+      },
     ],
-    [agent.mandate, redeemWallet]
+    [agent.mandate, agent.agentWallet, redeemWallet]
   )
 
   const openEdit = (key: EditKey) => {

@@ -18,6 +18,12 @@ import {
   vaultTermsPayload,
   withdrawalStatusPayload,
 } from './earnAgentReads'
+import {
+  consumeSiwsProof,
+  isLikelySolanaAddress,
+  issueSiwsChallenge,
+} from './siws'
+import { requestUsdcWithdrawalForUser } from './usdcWithdrawal'
 
 function db() {
   return admin.firestore()
@@ -92,6 +98,11 @@ function publicAgent(data: admin.firestore.DocumentData | undefined) {
     status: String(data?.status || 'none'),
     name: data?.name == null ? null : String(data.name),
     keySuffix: data?.keySuffix == null ? null : String(data.keySuffix),
+    agentWallet: data?.agentWallet == null ? null : String(data.agentWallet),
+    agentWalletRegisteredAtMs:
+      data?.agentWalletRegisteredAtMs == null
+        ? null
+        : Number(data.agentWalletRegisteredAtMs) || null,
     pairingExpiresAtMs:
       data?.pairingExpiresAtMs == null ? null : Number(data.pairingExpiresAtMs) || null,
     lastActionText: data?.lastActionText == null ? null : String(data.lastActionText),
@@ -99,6 +110,83 @@ function publicAgent(data: admin.firestore.DocumentData | undefined) {
     mandate,
     updatedAtMs: data?.updatedAtMs == null ? null : Number(data.updatedAtMs) || null,
   }
+}
+
+type SiwsBody = {
+  address?: string
+  message?: string
+  signature?: string
+  signedMessage?: string
+}
+
+function readSiwsFromBody(body: Record<string, unknown>): SiwsBody {
+  const nested =
+    body.siws && typeof body.siws === 'object'
+      ? (body.siws as Record<string, unknown>)
+      : null
+  return {
+    address: nested?.address != null ? String(nested.address) : body.address != null ? String(body.address) : undefined,
+    message:
+      nested?.message != null
+        ? String(nested.message)
+        : nested?.signedMessage != null
+          ? String(nested.signedMessage)
+          : body.message != null
+            ? String(body.message)
+            : body.signedMessage != null
+              ? String(body.signedMessage)
+              : undefined,
+    signature:
+      nested?.signature != null
+        ? String(nested.signature)
+        : body.signature != null
+          ? String(body.signature)
+          : undefined,
+  }
+}
+
+/**
+ * When an agent wallet is registered, mutating tools require SIWS from that wallet.
+ * Chat surfaces without a signature get a challenge to forward to the wallet (read-and-propose).
+ */
+async function requireAgentSiwsOrChallenge(params: {
+  uid: string
+  agent: admin.firestore.DocumentData
+  body: Record<string, unknown>
+  action: string
+  statement: string
+}): Promise<{ ok: true } | { needsSiws: true; challenge: unknown }> {
+  const agentWallet =
+    params.agent.agentWallet == null ? null : String(params.agent.agentWallet)
+  if (!agentWallet) {
+    // Transition: Bearer-only writes until the agent registers a wallet.
+    return { ok: true }
+  }
+  const siws = readSiwsFromBody(params.body)
+  if (!siws.message || !siws.signature) {
+    const challenge = await issueSiwsChallenge({
+      uid: params.uid,
+      address: agentWallet,
+      statement: params.statement,
+      action: params.action,
+    })
+    return { needsSiws: true, challenge }
+  }
+  const address = String(siws.address || agentWallet).trim()
+  if (address !== agentWallet) {
+    throw Object.assign(
+      new Error('SIWS must be signed by the registered agent wallet'),
+      { status: 401 }
+    )
+  }
+  await consumeSiwsProof({
+    uid: params.uid,
+    address,
+    message: siws.message,
+    signature: siws.signature,
+    expectedAction: params.action,
+  })
+  return { ok: true }
 }
 
 function buildPrompt(code: string, wallet: string): string {
@@ -114,13 +202,14 @@ function buildPrompt(code: string, wallet: string): string {
     '2) Then call tools with header Authorization: Bearer <api_key>',
     '   Reads: get_position, get_terms, get_capacity, get_withdrawal_status,',
     '           get_cycle_history, get_risk_disclosure, get_opportunity, get_mandate',
-    '   Writes: {"tool":"supply","amountUsdc":100}',
-    '           {"tool":"deposit_instructions","amountUsdc":100}  (Solana Pay; you sign)',
-    '           cancel_offer, request_redemption',
+    '   Wallet: register_agent_wallet (SIWS), get_siws_challenge',
+    '   Writes (SIWS required once agent wallet is registered):',
+    '           supply / commit_to_cycle, deposit_instructions / create_deposit_intent,',
+    '           cancel_offer / withdraw_commitment, request_withdrawal, request_redemption',
     '',
-    `You may: read vault terms/capacity/position, supply USDC from ${w}, cancel`,
-    'idle offers and request redemptions, within my mandate.',
-    `Never send funds anywhere except ${w}.`,
+    `You may: read vault terms/capacity/position; propose writes for wallet ${w}.`,
+    'Chat is read-and-propose — mutating calls without SIWS return a challenge.',
+    `Never send funds anywhere except the registered agent / deposit wallet.`,
     'PAGA never holds your keys. ChatGPT mobile cannot attach custom MCP — use HTTP/curl or Cursor.',
   ].join('\n')
 }
@@ -297,6 +386,8 @@ export const vault_revokeAgent = functions
       name: null,
       keySuffix: null,
       keyHash: null,
+      agentWallet: null,
+      agentWalletRegisteredAtMs: null,
       pairingCodeHash: null,
       pairingExpiresAtMs: null,
       lastActionText: null,
@@ -392,9 +483,8 @@ function cors(res: functions.Response) {
 
 /**
  * MCP-compatible HTTP surface for pairing + read/write tools.
- * Stage 3 reads: get_position (Part 27 balances), get_terms, get_capacity,
- * get_withdrawal_status, get_cycle_history, get_risk_disclosure.
- * Writes: supply / cancel_offer / request_redemption / deposit_instructions.
+ * Stage 3 reads + Stage 4: agent wallet registration, SIWS challenges,
+ * wallet-signed writes (request_withdrawal + aliases) on human vault rails.
  */
 export const vault_mcpEarnAgent = functions
   .region('us-central1')
@@ -543,7 +633,117 @@ export const vault_mcpEarnAgent = functions
         return
       }
 
-      if (tool === 'deposit_instructions') {
+      if (tool === 'get_siws_challenge' || tool === 'siws_challenge') {
+        const agentWallet =
+          agent.agentWallet == null ? null : String(agent.agentWallet)
+        const address = String(body.address || agentWallet || '').trim()
+        if (!isLikelySolanaAddress(address)) {
+          res.status(400).json({
+            error:
+              'address required (registered agentWallet or Solana pubkey to register)',
+          })
+          return
+        }
+        const action = String(body.action || 'generic').slice(0, 64)
+        const statement = String(
+          body.statement ||
+            `Authorize PAGA vault action "${action}" for agent ${agent.name || 'bot'}`
+        )
+        const challenge = await issueSiwsChallenge({
+          uid,
+          address,
+          statement,
+          action,
+        })
+        res.status(200).json({ ok: true, challenge })
+        return
+      }
+
+      if (tool === 'register_agent_wallet' || tool === 'register_wallet') {
+        const siws = readSiwsFromBody(body as Record<string, unknown>)
+        const address = String(siws.address || body.wallet || '').trim()
+        if (!isLikelySolanaAddress(address)) {
+          res.status(400).json({ error: 'wallet / address required' })
+          return
+        }
+        if (!siws.message || !siws.signature) {
+          const challenge = await issueSiwsChallenge({
+            uid,
+            address,
+            statement: `Register ${address} as my PAGA capital-provider agent wallet.`,
+            action: 'register_agent_wallet',
+          })
+          res.status(200).json({
+            ok: false,
+            needsSiws: true,
+            challenge,
+            note: 'Sign challenge.message with this wallet, then retry with siws.message + siws.signature (base58).',
+          })
+          return
+        }
+        const existingWallet =
+          agent.agentWallet == null ? null : String(agent.agentWallet)
+        if (existingWallet && existingWallet !== address) {
+          res.status(400).json({
+            error:
+              'An agent wallet is already registered. Revoke the agent to clear it, then pair again.',
+            agentWallet: existingWallet,
+          })
+          return
+        }
+        await consumeSiwsProof({
+          uid,
+          address,
+          message: siws.message,
+          signature: siws.signature,
+          expectedAction: 'register_agent_wallet',
+        })
+        const now = Date.now()
+        await agentRef(uid).set(
+          {
+            agentWallet: address,
+            agentWalletRegisteredAtMs: now,
+            lastActionText: 'registered_agent_wallet',
+            lastActionAtMs: now,
+            updatedAtMs: now,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            mandate: {
+              ...mandate,
+              // Prefer agent wallet as redeem target when registering.
+              redeemToWallet: address,
+            },
+          },
+          { merge: true }
+        )
+        const next = await agentRef(uid).get()
+        res.status(200).json({
+          ok: true,
+          agentWallet: address,
+          agent: publicAgent(next.data()),
+        })
+        return
+      }
+
+      if (tool === 'deposit_instructions' || tool === 'create_deposit_intent') {
+        const gate = await requireAgentSiwsOrChallenge({
+          uid,
+          agent,
+          body: body as Record<string, unknown>,
+          action: 'deposit_instructions',
+          statement: 'Create a PAGA USDC deposit intent for my agent wallet.',
+        })
+        if ('needsSiws' in gate) {
+          res.status(200).json({
+            ok: false,
+            needsSiws: true,
+            challenge: gate.challenge,
+            propose: {
+              tool: 'deposit_instructions',
+              amountUsdc: body.amountUsdc ?? null,
+            },
+          })
+          return
+        }
         // Bot or human deposits via Solana Pay; PAGA never holds keys.
         const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
         const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -606,7 +806,23 @@ export const vault_mcpEarnAgent = functions
         return
       }
 
-      if (tool === 'supply') {
+      if (tool === 'supply' || tool === 'commit_to_cycle') {
+        const gate = await requireAgentSiwsOrChallenge({
+          uid,
+          agent,
+          body: body as Record<string, unknown>,
+          action: 'supply',
+          statement: `Commit ${Number(body.amountUsdc) || 0} USDC into the PAGA cycle.`,
+        })
+        if ('needsSiws' in gate) {
+          res.status(200).json({
+            ok: false,
+            needsSiws: true,
+            challenge: gate.challenge,
+            propose: { tool: 'commit_to_cycle', amountUsdc: body.amountUsdc ?? null },
+          })
+          return
+        }
         // Legacy: offer idle USDC into the cycle. New Phantom/agent deposits
         // auto-commit on credit (capitalAutoCommitDeposit) — use this for
         // residual idle that was never committed.
@@ -625,7 +841,26 @@ export const vault_mcpEarnAgent = functions
         return
       }
 
-      if (tool === 'cancel_offer') {
+      if (tool === 'cancel_offer' || tool === 'withdraw_commitment') {
+        const gate = await requireAgentSiwsOrChallenge({
+          uid,
+          agent,
+          body: body as Record<string, unknown>,
+          action: 'cancel_offer',
+          statement: 'Cancel open PAGA capital offers back to available.',
+        })
+        if ('needsSiws' in gate) {
+          res.status(200).json({
+            ok: false,
+            needsSiws: true,
+            challenge: gate.challenge,
+            propose: {
+              tool: 'withdraw_commitment',
+              amountUsdc: body.amountUsdc ?? null,
+            },
+          })
+          return
+        }
         const result = await capitalCancelOffer({
           uid,
           amountUsdc:
@@ -638,6 +873,25 @@ export const vault_mcpEarnAgent = functions
       }
 
       if (tool === 'request_redemption') {
+        const gate = await requireAgentSiwsOrChallenge({
+          uid,
+          agent,
+          body: body as Record<string, unknown>,
+          action: 'request_redemption',
+          statement: `Queue redemption of ${Number(body.amountUsdc) || 0} USDC at cycle release.`,
+        })
+        if ('needsSiws' in gate) {
+          res.status(200).json({
+            ok: false,
+            needsSiws: true,
+            challenge: gate.challenge,
+            propose: {
+              tool: 'request_redemption',
+              amountUsdc: body.amountUsdc ?? null,
+            },
+          })
+          return
+        }
         const amountUsdc = Number(body.amountUsdc) || 0
         if (!(amountUsdc > 0)) {
           res.status(400).json({ error: 'amountUsdc must be positive' })
@@ -645,6 +899,48 @@ export const vault_mcpEarnAgent = functions
         }
         const result = await capitalRequestRedemption({ uid, amountUsdc })
         res.status(200).json({ ok: true, action: 'request_redemption', ...result, mandate })
+        return
+      }
+
+      if (tool === 'request_withdrawal' || tool === 'request_usdc_withdrawal') {
+        const gate = await requireAgentSiwsOrChallenge({
+          uid,
+          agent,
+          body: body as Record<string, unknown>,
+          action: 'request_withdrawal',
+          statement: `Withdraw ${
+            body.amountUsdc != null ? Number(body.amountUsdc) : 'available'
+          } USDC from PAGA to the deposit wallet within 24h.`,
+        })
+        if ('needsSiws' in gate) {
+          res.status(200).json({
+            ok: false,
+            needsSiws: true,
+            challenge: gate.challenge,
+            propose: {
+              tool: 'request_withdrawal',
+              amountUsdc: body.amountUsdc ?? null,
+            },
+          })
+          return
+        }
+        const amountUsdc =
+          body.amountUsdc == null ? undefined : Number(body.amountUsdc)
+        const result = await requestUsdcWithdrawalForUser(uid, {
+          amountUsdc,
+          source: 'agent',
+        })
+        res.status(200).json({ ok: true, action: 'request_withdrawal', ...result, mandate })
+        return
+      }
+
+      if (tool === 'claim_rewards') {
+        res.status(403).json({
+          ok: false,
+          error:
+            'PAG claim → USDC is legally gated and not enabled yet. Accrued points remain on get_position.pagPoints.',
+          gated: true,
+        })
         return
       }
 
@@ -660,10 +956,17 @@ export const vault_mcpEarnAgent = functions
           'get_cycle_history',
           'get_risk_disclosure',
           'get_opportunity',
+          'get_siws_challenge',
+          'register_agent_wallet',
           'deposit_instructions',
+          'create_deposit_intent',
           'supply',
+          'commit_to_cycle',
           'cancel_offer',
+          'withdraw_commitment',
           'request_redemption',
+          'request_withdrawal',
+          'claim_rewards',
         ],
       })
     } catch (err: unknown) {
