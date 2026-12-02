@@ -63,6 +63,18 @@
 
 .copyBtn:disabled {
   opacity: 0.55;
+  cursor: default;
+}
+
+.copyBtnCopied:disabled {
+  opacity: 1;
+  background: #18181b;
+}
+
+.copyCheck {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .waitingTitle {

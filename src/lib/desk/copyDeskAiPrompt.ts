@@ -14,10 +14,17 @@ async function copyText(value: string): Promise<boolean> {
   }
 }
 
-/** Copy desk pairing prompt and flip UI to waiting. */
-export async function copyDeskAiPrompt(opts?: { forceFresh?: boolean }): Promise<boolean> {
+/**
+ * Create/reuse desk pairing prompt and copy it.
+ * Set `advanceSheet: false` to keep the offer sheet up so UI can show “Copied” first.
+ */
+export async function copyDeskAiPrompt(opts?: {
+  forceFresh?: boolean
+  advanceSheet?: boolean
+}): Promise<boolean> {
   const store = useRoutingAiStore.getState()
   const { lastPrompt, pairingExpiresAtMs, aiState } = store
+  const advanceSheet = opts?.advanceSheet !== false
   let prompt = lastPrompt
   const needFresh =
     Boolean(opts?.forceFresh) ||
@@ -55,7 +62,9 @@ export async function copyDeskAiPrompt(opts?: { forceFresh?: boolean }): Promise
       actor: { type: 'system', name: 'PAGA' },
     })
     store.setAiState('waiting')
-    store.setAiSheet('waiting')
+    if (advanceSheet) {
+      store.setAiSheet('waiting')
+    }
     return true
   } catch (err: unknown) {
     useNotificationStore.getState().pushNotification({

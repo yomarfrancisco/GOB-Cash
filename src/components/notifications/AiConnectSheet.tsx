@@ -1,10 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
 import { useRoutingAiStore } from '@/store/routingAi'
 import { copyDeskAiPrompt } from '@/lib/desk/copyDeskAiPrompt'
 import { AgentLogoStack } from './AgentLogoStack'
 import styles from './AiConnectSheet.module.css'
+
+type CopyPhase = 'idle' | 'preparing' | 'copied'
 
 function formatCountdown(msLeft: number): string {
   const total = Math.max(0, Math.ceil(msLeft / 1000))
@@ -35,7 +38,8 @@ export function AiConnectSheet() {
   const setAiState = useRoutingAiStore((s) => s.setAiState)
   const pairingExpiresAtMs = useRoutingAiStore((s) => s.pairingExpiresAtMs)
   const setPairingExpiresAtMs = useRoutingAiStore((s) => s.setPairingExpiresAtMs)
-  const [busy, setBusy] = useState(false)
+  const [offerPhase, setOfferPhase] = useState<CopyPhase>('idle')
+  const [againPhase, setAgainPhase] = useState<CopyPhase>('idle')
   const [nowMs, setNowMs] = useState(() => Date.now())
 
   useEffect(() => {
@@ -43,6 +47,11 @@ export function AiConnectSheet() {
       setAiSheet('none')
     }
   }, [aiState, aiSheet, setAiSheet])
+
+  useEffect(() => {
+    if (aiSheet === 'offer') setOfferPhase('idle')
+    if (aiSheet === 'waiting') setAgainPhase('idle')
+  }, [aiSheet])
 
   useEffect(() => {
     if (aiSheet !== 'waiting' && aiState !== 'waiting') return
@@ -67,18 +76,40 @@ export function AiConnectSheet() {
 
   if (aiSheet === 'none') return null
 
-  const onCopy = async (forceFresh?: boolean) => {
-    if (busy) return
-    setBusy(true)
-    await copyDeskAiPrompt({ forceFresh })
-    setBusy(false)
+  const onOfferCopy = async () => {
+    if (offerPhase !== 'idle') return
+    setOfferPhase('preparing')
+    const ok = await copyDeskAiPrompt({ forceFresh: true, advanceSheet: false })
+    if (!ok) {
+      setOfferPhase('idle')
+      return
+    }
+    setOfferPhase('copied')
+    window.setTimeout(() => {
+      useRoutingAiStore.getState().setAiSheet('waiting')
+    }, 700)
+  }
+
+  const onCopyAgain = async () => {
+    if (againPhase !== 'idle') return
+    setAgainPhase('preparing')
+    const ok = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: true })
+    if (!ok) {
+      setAgainPhase('idle')
+      return
+    }
+    setAgainPhase('copied')
+    window.setTimeout(() => setAgainPhase('idle'), 1200)
   }
 
   return (
     <div
       className={styles.scrim}
       role="presentation"
-      onClick={() => setAiSheet('none')}
+      onClick={() => {
+        if (offerPhase === 'preparing' || offerPhase === 'copied') return
+        setAiSheet('none')
+      }}
     >
       <div
         className={styles.card}
@@ -98,12 +129,25 @@ export function AiConnectSheet() {
             </p>
             <button
               type="button"
-              className={styles.copyBtn}
-              disabled={busy}
-              onClick={() => void onCopy(true)}
+              className={
+                offerPhase === 'copied'
+                  ? `${styles.copyBtn} ${styles.copyBtnCopied}`
+                  : styles.copyBtn
+              }
+              disabled={offerPhase !== 'idle'}
+              onClick={() => void onOfferCopy()}
+              aria-live="polite"
             >
-              <CopyIcon />
-              {busy ? 'Preparing…' : 'Copy prompt'}
+              {offerPhase === 'copied' ? (
+                <Check className={styles.copyCheck} strokeWidth={2.8} aria-hidden />
+              ) : (
+                <CopyIcon />
+              )}
+              {offerPhase === 'preparing'
+                ? 'Preparing…'
+                : offerPhase === 'copied'
+                  ? 'Copied'
+                  : 'Copy prompt'}
             </button>
           </>
         ) : (
@@ -124,10 +168,15 @@ export function AiConnectSheet() {
               <button
                 type="button"
                 className={styles.copyAgain}
-                disabled={busy}
-                onClick={() => void onCopy(false)}
+                disabled={againPhase !== 'idle'}
+                onClick={() => void onCopyAgain()}
+                aria-live="polite"
               >
-                Copy again
+                {againPhase === 'preparing'
+                  ? 'Preparing…'
+                  : againPhase === 'copied'
+                    ? 'Copied'
+                    : 'Copy again'}
               </button>
             </div>
           </>
