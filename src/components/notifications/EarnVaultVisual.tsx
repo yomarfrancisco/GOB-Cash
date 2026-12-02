@@ -11,7 +11,12 @@ import { pagAccrued } from '@/lib/vault/pagRewards'
 import { requestVaultUsdcWithdrawal } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
-import { isVaultAgentMode, useEarnAgentStore } from '@/store/earnAgent'
+import { useEarnAgentStore } from '@/store/earnAgent'
+import { useRoutingAiStore } from '@/store/routingAi'
+import {
+  isVaultCardAgentMode,
+  vaultCardAgentWallet,
+} from '@/lib/vault/vaultCardAgentMode'
 import { ManageAgent } from './ManageAgent'
 import styles from './EarnVaultVisual.module.css'
 
@@ -128,7 +133,15 @@ export function EarnVaultVisual({
   const agent = useEarnAgentStore((s) => s.agent)
   const agentModeToast = useEarnAgentStore((s) => s.agentModeToast)
   const clearAgentModeToast = useEarnAgentStore((s) => s.clearAgentModeToast)
-  const agentMode = isVaultAgentMode(agent)
+  const deskAiState = useRoutingAiStore((s) => s.aiState)
+  const deskMeta = useRoutingAiStore((s) => s.agentMeta)
+  const agentMode = isVaultCardAgentMode({
+    earnAgent: agent,
+    deskAiState,
+  })
+  const agentPaused =
+    agent.status === 'paused' ||
+    (deskAiState === 'connected' && deskMeta.status === 'paused')
   const agentActiveTag = agentMode
   const depositsPaused = position.depositsPaused === true
 
@@ -191,12 +204,14 @@ export function EarnVaultVisual({
   const humanWalletShort = position.linkedSolanaWallet
     ? shortenSolanaAddress(position.linkedSolanaWallet)
     : null
-  const agentWalletRaw = agent.agentWallet || agent.mandate.redeemToWallet
+  const agentWalletRaw = vaultCardAgentWallet({
+    earnAgent: agent,
+    linkedSolanaWallet: position.linkedSolanaWallet,
+  })
   const agentWalletShort = agentWalletRaw ? shortenSolanaAddress(agentWalletRaw) : null
-  const cardWalletShort = agentMode ? agentWalletShort : humanWalletShort
   const subLineWalletLabel = agentMode
     ? `${formatMinorUsdLike(supplied, 'USDC')} · agent wallet`
-    : cardWalletShort
+    : humanWalletShort
       ? `${formatMinorUsdLike(supplied, 'USDC')} · your wallet`
       : formatMinorUsdLike(supplied, 'USDC')
 
@@ -316,7 +331,7 @@ export function EarnVaultVisual({
             <div className={styles.subLine}>{subLineWalletLabel}</div>
             {agentActiveTag ? (
               <div className={styles.agentActiveTag}>
-                {agent.status === 'paused' ? 'Agent paused' : 'Agent active'}
+                {agentPaused ? 'Agent paused' : 'Agent active'}
               </div>
             ) : null}
             <div className={styles.actionRow}>

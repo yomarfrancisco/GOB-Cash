@@ -2,16 +2,28 @@
 
 import { doc, onSnapshot } from 'firebase/firestore'
 import { getFirebaseAuth, getFirestoreDb } from '@/lib/firebase'
-import { inferAiClientKind } from '@/lib/desk/aiClientKind'
+import { displayAiClientName, inferAiClientKind } from '@/lib/desk/aiClientKind'
 import { useRoutingAiStore } from '@/store/routingAi'
+import { useEarnAgentStore } from '@/store/earnAgent'
+import { useVaultStore } from '@/store/vault'
+import {
+  shortenWalletForToast,
+  vaultCardAgentWallet,
+} from '@/lib/vault/vaultCardAgentMode'
 
-/** Map Firestore desk/agent → routing AI UI state. */
+/** Map Firestore desk/agent → routing AI UI state (+ vault card agent-mode toast). */
 export function subscribeDeskAgent(): () => void {
   const auth = getFirebaseAuth()
   let unsubDoc: (() => void) | null = null
+  /** Avoid re-firing the vault toast on every Firestore snapshot while connected. */
+  let wasDeskConnected = false
+  /** Skip toast on the first snapshot after attach (reload already connected). */
+  let deskSnapPrimed = false
 
   const attach = (uid: string) => {
     unsubDoc?.()
+    wasDeskConnected = false
+    deskSnapPrimed = false
     unsubDoc = onSnapshot(
       doc(getFirestoreDb(), 'users', uid, 'desk', 'agent'),
       (snap) => {
@@ -26,6 +38,9 @@ export function subscribeDeskAgent(): () => void {
             data.clientKind === 'chatgpt'
               ? data.clientKind
               : inferAiClientKind(name)
+          const entering = deskSnapPrimed && !wasDeskConnected
+          wasDeskConnected = true
+          deskSnapPrimed = true
           store.setAiState('connected')
           store.setPairingExpiresAtMs(null)
           store.setAgentMeta({
@@ -35,11 +50,30 @@ export function subscribeDeskAgent(): () => void {
             keySuffix: data.keySuffix == null ? null : String(data.keySuffix),
             clientKind: storedKind,
           })
+          // Part 27: desk connect drives Phantom vault agent-mode UI.
+          if (entering) {
+            const earn = useEarnAgentStore.getState().agent
+            const linked = useVaultStore.getState().position.linkedSolanaWallet
+            const wallet = vaultCardAgentWallet({
+              earnAgent: earn,
+              linkedSolanaWallet: linked,
+            })
+            const label = displayAiClientName(storedKind, name)
+            useEarnAgentStore
+              .getState()
+              .showAgentModeToast(
+                `Now showing your agent's wallet · ${label} · ${shortenWalletForToast(wallet)}`
+              )
+          }
         } else if (status === 'waiting') {
+          wasDeskConnected = false
+          deskSnapPrimed = true
           store.setAiState('waiting')
           const exp = data.pairingExpiresAtMs == null ? null : Number(data.pairingExpiresAtMs) || null
           store.setPairingExpiresAtMs(exp)
         } else {
+          wasDeskConnected = false
+          deskSnapPrimed = true
           // revoked / missing / none → show offer again after first paid-out
           store.setAiState('offered')
           store.setPairingExpiresAtMs(null)
@@ -62,6 +96,8 @@ export function subscribeDeskAgent(): () => void {
   const unsubAuth = auth.onAuthStateChanged((user) => {
     unsubDoc?.()
     unsubDoc = null
+    wasDeskConnected = false
+    deskSnapPrimed = false
     if (user?.uid) attach(user.uid)
   })
 
