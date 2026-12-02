@@ -7,7 +7,6 @@ import { checkUsdcSupplyRequest } from '@/lib/vault/supplyUsdcClient'
 import { shortenSolanaAddress } from '@/lib/vault/solanaPayUrl'
 import { useVaultStore, type VaultPosition, vaultHasSupply } from '@/store/vault'
 import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
-import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { pagAccrued } from '@/lib/vault/pagRewards'
 import { requestVaultWithdrawFlow } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
@@ -16,7 +15,6 @@ import { useEarnAgentStore } from '@/store/earnAgent'
 import { ManageAgent } from './ManageAgent'
 import styles from './EarnVaultVisual.module.css'
 
-const FX_USD_ZAR_DEFAULT = 18.1
 const STARTER_DONE_KEY = 'earnGetStartedComplete'
 
 function formatVaultMajor(amount: number): string {
@@ -35,16 +33,6 @@ function formatMinorUsdLike(amount: number, unit: string): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })} ${unit}`
-}
-
-function formatSpaceAmount(amount: number): string {
-  const n = Math.max(0, Number(amount) || 0)
-  const { major, cents } = formatCardTopline(n)
-  return cents != null ? `${major}.${cents}` : major
-}
-
-function formatRandMajor(amount: number): string {
-  return `R ${formatSpaceAmount(amount)}`
 }
 
 function formatPagFigure(amount: number): string {
@@ -119,7 +107,6 @@ export function EarnVaultVisual({
   const position = useVaultStore((s) => s.position)
   const setPendingSupply = useVaultStore((s) => s.setPendingSupply)
   const closeSupplySheet = useSupplyUsdcSheet((s) => s.close)
-  const { rates: fxRates } = useFxRates(['USD'])
   const [open, setOpen] = useState(false)
   const [supplyBusy, setSupplyBusy] = useState(false)
   const [phantomDetectedLocal, setPhantomDetectedLocal] = useState(false)
@@ -170,12 +157,6 @@ export function EarnVaultVisual({
   const hasSupply = vaultHasSupply(position)
   const hasWithdrawable = available > 0.005
   const linkedWallet = position.linkedSolanaWallet ? shortenSolanaAddress(position.linkedSolanaWallet) : null
-
-  const liveUsdPerZar =
-    typeof fxRates?.rates?.USD === 'number' && fxRates.rates.USD > 0
-      ? fxRates.rates.USD
-      : 1 / FX_USD_ZAR_DEFAULT
-  const zarInUse = liveUsdPerZar > 0 ? inUse / liveUsdPerZar : inUse * FX_USD_ZAR_DEFAULT
 
   const pagTotal = pagAccrued(position)
   const hasPag = pagTotal > 0.5
@@ -265,10 +246,6 @@ export function EarnVaultVisual({
             {open ? (
               <div className={styles.expanded}>
                 <div className={styles.stack}>
-                  <div className={styles.zarCard} aria-label="ZAR in use">
-                    <span>ZAR</span>
-                    <span>{formatRandMajor(zarInUse)}</span>
-                  </div>
                   <div className={styles.rewardsMini}>
                     <span className={styles.rewardsCorner} aria-hidden />
                     <div className={styles.rewardsMiniValue}>{formatPagFigure(pagTotal)}</div>

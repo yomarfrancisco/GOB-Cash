@@ -132,7 +132,7 @@ const allCardsData: CardData[] = [
   },
 ]
 
-// Desk: MZN + ZAR + Rewards (Rewards pinned). Phantom: Rewards + Vault + ZAR (ZAR pinned).
+// Desk/Route: MZN + ZAR. Phantom: Rewards + Vault. No static back cards.
 const ALWAYS_HIDDEN_CARD_TYPES: CardType[] = ['yield', 'btc', 'zwd', 'yieldSurprise']
 
 function cardByType(type: CardType): CardData | undefined {
@@ -143,17 +143,17 @@ function homeCardsForMode(deskMode: DeskChromeMode): CardData[] {
   if (deskMode === 'earn') {
     const earn = cardByType('earn')
     const vault = cardByType('vault')
-    const zar = cardByType('savings')
-    return [earn, vault, zar].filter((c): c is CardData => Boolean(c))
+    return [earn, vault].filter((c): c is CardData => Boolean(c))
   }
+  // Route/Desk: MZN + ZAR only (no static Rewards behind).
   const visible = allCardsData.filter(
     (card) =>
-      !ALWAYS_HIDDEN_CARD_TYPES.includes(card.type) && card.type !== 'vault'
+      !ALWAYS_HIDDEN_CARD_TYPES.includes(card.type) &&
+      card.type !== 'vault' &&
+      card.type !== 'earn'
   )
-  // Front → back: MZN, ZAR, Rewards.
   return [...visible].sort((a, b) => {
-    const rank = (type: CardType) =>
-      type === 'mzn' ? 0 : type === 'savings' ? 1 : type === 'earn' ? 2 : 3
+    const rank = (type: CardType) => (type === 'mzn' ? 0 : type === 'savings' ? 1 : 2)
     return rank(a.type) - rank(b.type)
   })
 }
@@ -162,43 +162,22 @@ function indexOfType(cardsData: CardData[], type: CardType): number {
   return cardsData.findIndex((c) => c.type === type)
 }
 
-/**
- * Desk (lamp): MZN/ZAR flip; Rewards stays pinned at the back.
- * Phantom: Rewards/Vault flip; ZAR stays pinned at the back.
- */
-function cycleStackOrder(
-  prevOrder: number[],
-  cardsData: CardData[],
-  deskMode: DeskChromeMode
-): number[] {
+/** Rotate the stack front → back. */
+function cycleStackOrder(prevOrder: number[]): number[] {
   if (prevOrder.length <= 1) return prevOrder
-  const pinnedType: CardType = deskMode === 'earn' ? 'savings' : 'earn'
-  const pinnedIdx = indexOfType(cardsData, pinnedType)
-  if (pinnedIdx < 0) {
-    return [...prevOrder.slice(1), prevOrder[0]]
-  }
-  const rotatable = prevOrder.filter((i) => i !== pinnedIdx)
-  if (rotatable.length <= 1) {
-    return [...rotatable, pinnedIdx]
-  }
-  const nextRotatable = [...rotatable.slice(1), rotatable[0]]
-  return [...nextRotatable, pinnedIdx]
+  return [...prevOrder.slice(1), prevOrder[0]]
 }
 
 function pinModeStack(order: number[], cardsData: CardData[], deskMode: DeskChromeMode): number[] {
   if (deskMode === 'earn') {
     const earnIdx = indexOfType(cardsData, 'earn')
     const vaultIdx = indexOfType(cardsData, 'vault')
-    const zarIdx = indexOfType(cardsData, 'savings')
     const front = [earnIdx, vaultIdx].filter((i) => i >= 0)
-    const rest = order.filter((i) => !front.includes(i) && i !== zarIdx)
-    if (zarIdx >= 0) return [...front, ...rest, zarIdx]
+    const rest = order.filter((i) => !front.includes(i))
     return [...front, ...rest]
   }
-  const earnIdx = indexOfType(cardsData, 'earn')
-  if (earnIdx < 0) return order
-  const rest = order.filter((i) => i !== earnIdx)
-  return [...rest, earnIdx]
+  // Route: keep MZN / ZAR order; no pinned Rewards.
+  return order
 }
 
 // Card labels mapping
@@ -404,12 +383,8 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
           'earn'
         )
       }
-      const earnIdx = indexOfType(cardsData, 'earn')
-      const middle = cardsData
-        .map((_, i) => i)
-        .filter((i) => i !== dominantIdx && i !== earnIdx)
-      if (earnIdx < 0) return [dominantIdx, ...middle]
-      return [dominantIdx, ...middle, earnIdx]
+      const middle = cardsData.map((_, i) => i).filter((i) => i !== dominantIdx)
+      return [dominantIdx, ...middle]
     })
   }, [isAuthed, isBalanceReady, demoMode, liveMzn, walletMzn, walletZar, walletTransitZar, cardsData])
 
@@ -567,10 +542,9 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   const flipToCard = useCallback(
     async (targetCardType: CardType, _direction: 'forward' | 'back' = 'forward'): Promise<void> => {
       const mode = deskModeRef.current
-      // Desk: Rewards inaccessible. Phantom: ZAR inaccessible.
+      // Cards outside the active mode set are unreachable.
       if (mode === 'desk' && (targetCardType === 'earn' || targetCardType === 'vault')) return
-      if (mode === 'earn' && targetCardType === 'savings') return
-      if (mode === 'earn' && targetCardType === 'mzn') return
+      if (mode === 'earn' && (targetCardType === 'savings' || targetCardType === 'mzn')) return
 
       const targetIndex = getCardIndex(targetCardType)
       if (targetIndex === -1) return
@@ -585,13 +559,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       const targetPosition = liveOrder.indexOf(targetIndex)
       if (targetPosition <= 0) return
 
-      const pinnedType: CardType = mode === 'earn' ? 'savings' : 'earn'
-      const pinnedIdx = indexOfType(cardsData, pinnedType)
-      const rotatable =
-        pinnedIdx >= 0 ? liveOrder.filter((i) => i !== pinnedIdx) : liveOrder
-      const targetInRotatable = rotatable.indexOf(targetIndex)
-      if (targetInRotatable < 0) return
-      const cyclesNeeded = targetInRotatable
+      const cyclesNeeded = targetPosition
       if (cyclesNeeded <= 0) return
 
       return new Promise((resolve) => {
@@ -626,7 +594,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
 
           setTimeout(() => {
             setOrder((prevOrder) => {
-              const next = cycleStackOrder(prevOrder, cardsData, deskModeRef.current)
+              const next = cycleStackOrder(prevOrder)
               orderRef.current = next
               return next
             })
@@ -651,14 +619,14 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
 
   const cycle = () => {
     if (isAnimating) return
-    // Desk cycles MZN/ZAR; Phantom cycles Rewards/Vault (pinned card stays back).
+    // Desk cycles MZN/ZAR; Phantom cycles Rewards/Vault.
 
     setIsAnimating(true)
     setPhase('animating')
 
     setTimeout(() => {
       setOrder((prevOrder) => {
-        const next = cycleStackOrder(prevOrder, cardsData, deskModeRef.current)
+        const next = cycleStackOrder(prevOrder)
         orderRef.current = next
         return next
       })
