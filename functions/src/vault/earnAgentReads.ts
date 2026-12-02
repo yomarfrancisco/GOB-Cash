@@ -1,0 +1,244 @@
+/**
+ * Part 27 Stage 3 — read payloads for vault MCP (position, terms, capacity,
+ * withdrawal status, cycle history, risk disclosure).
+ */
+import * as admin from 'firebase-admin'
+import { bucketsFromPosition } from './capitalLedger'
+import {
+  buildLiveOpportunity,
+  loadOpportunityHistory,
+} from './capitalOpportunityStore'
+import { liveCycleReturnPct } from './capitalOpportunity'
+
+function db() {
+  return admin.firestore()
+}
+
+function roundUsdc(n: number): number {
+  return Math.round(Math.max(0, n) * 1e6) / 1e6
+}
+
+function formatExpectedBy(ms: number): string {
+  const sast = new Date(ms + 2 * 3600_000)
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const day = days[sast.getUTCDay()]
+  const hh = String(sast.getUTCHours()).padStart(2, '0')
+  const mm = String(sast.getUTCMinutes()).padStart(2, '0')
+  return `${day} ${hh}:${mm}`
+}
+
+export type PendingUsdcWithdrawalView = {
+  id: string
+  amountUsdc: number
+  status: 'processing' | 'scheduled' | 'paid'
+  expectedByMs: number
+  expectedByLabel: string
+  toWallet: string
+  createdAtMs: number
+  paidAtMs: number | null
+  txHash: string | null
+} | null
+
+function asPendingWithdrawal(raw: unknown): PendingUsdcWithdrawalView {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  const id = String(o.id || '')
+  const amountUsdc = roundUsdc(Number(o.amountUsdc) || 0)
+  const statusRaw = String(o.status || '')
+  const status =
+    statusRaw === 'processing' || statusRaw === 'scheduled' || statusRaw === 'paid'
+      ? statusRaw
+      : null
+  const expectedByMs = Number(o.expectedByMs) || 0
+  if (!id || !(amountUsdc > 0) || !status || !expectedByMs) return null
+  return {
+    id,
+    amountUsdc,
+    status,
+    expectedByMs,
+    expectedByLabel: formatExpectedBy(expectedByMs),
+    toWallet: String(o.toWallet || ''),
+    createdAtMs: Number(o.createdAtMs) || 0,
+    paidAtMs: o.paidAtMs == null ? null : Number(o.paidAtMs) || null,
+    txHash: o.txHash == null ? null : String(o.txHash),
+  }
+}
+
+/**
+ * Part 27 five balances + ledger aliases for older clients.
+ * available ≈ idle, committed ≈ offered (FIFO queue), inUse ≈ used.
+ */
+export function buildPart27Position(
+  raw: Record<string, unknown> | undefined,
+  redeemToWallet: string | null
+) {
+  const p = raw || {}
+  const b = bucketsFromPosition(p)
+  const pendingWithdrawal = asPendingWithdrawal(p.pendingUsdcWithdrawal)
+  const pagPoints = Math.max(0, Number(p.pagAccrued) || 0)
+
+  return {
+    // Part 27 names
+    availableUsdc: b.idleUsdc,
+    committedUsdc: b.offeredUsdc,
+    inUseUsdc: b.usedUsdc,
+    pendingWithdrawalUsdc: pendingWithdrawal?.amountUsdc ?? 0,
+    pagPoints,
+    // Pending withdrawal detail (also via get_withdrawal_status)
+    pendingWithdrawal,
+    // Legacy / internal aliases
+    suppliedUsdc: b.suppliedUsdc,
+    idleUsdc: b.idleUsdc,
+    offeredUsdc: b.offeredUsdc,
+    usedUsdc: b.usedUsdc,
+    redemptionRequestedUsdc: b.redemptionRequestedUsdc,
+    withdrawableNowUsd: b.idleUsdc,
+    earnedUsdToday: b.earnedUsdToday,
+    linkedSolanaWallet: p.linkedSolanaWallet == null ? null : String(p.linkedSolanaWallet),
+    redeemToWallet,
+    note:
+      'Part 27: available=idle, committed=FIFO offered (not yet used), inUse=funding deliveries. Legacy committedUsdc on the Firestore doc still means used — prefer inUseUsdc / offeredUsdc here.',
+  }
+}
+
+export function vaultTermsPayload() {
+  const now = Date.now()
+  return {
+    ok: true as const,
+    corridor: 'MZN_ZAR',
+    deposit: {
+      asset: 'USDC',
+      chain: 'Solana',
+      autoCommit: true,
+      note: 'Confirmed Phantom/agent deposits auto-commit into the FIFO offer book (idle → committed/offered).',
+    },
+    cycle: {
+      cutoff: '15:00 SAST',
+      returnAt: '09:00 SAST next day',
+      typicalLockHours: 18,
+      liveReturnPct: liveCycleReturnPct(now),
+      fillRule: 'Mandate-eligible offers, then FIFO by offer time',
+      note: 'Rates are variable for the open window — not a fixed APY.',
+    },
+    rewards: {
+      unit: 'PAG',
+      accrual: 'Accrues on USDC that funds deliveries (in use) for the cycle; stored as pagAccrued until claim is gated live.',
+      claimToUsdc: 'Claim converts PAG→USDC under the live rule and uses the same ≤24h withdrawal pipeline to the deposit wallet. Claim is feature-gated.',
+      withdrawTogether: true,
+    },
+    withdrawal: {
+      destination: 'Deposit wallet only (linkedSolanaWallet). No destination field.',
+      slaHours: 24,
+      statuses: ['processing', 'scheduled', 'paid'] as const,
+      midCycle: 'In-use capital cannot leave mid-cycle; idle + offered (cancel) can.',
+    },
+  }
+}
+
+export function riskDisclosurePayload() {
+  return {
+    ok: true as const,
+    disclosures: [
+      'USDC funding deliveries leaves the on-chain treasury into the MZN↔ZAR corridor until cycle return.',
+      'Returns are variable and depend on desk demand, FX, and settlement — not a fixed APY or guaranteed yield.',
+      'In-use capital cannot be withdrawn mid-cycle; idle/offered capital can leave to the deposit wallet within ~24h.',
+      'PAGA never holds agent or Phantom private keys. Agents propose; wallet signatures move funds.',
+      'Outside providers lending USDC for a share of margin may be regulated activity — claim→USDC remains legally gated.',
+      'Bank routing can pause deposits (circuit breaker). Caps, KYT, and SIWS harden in later stages.',
+    ],
+  }
+}
+
+export async function capacityPayload(mandate: unknown) {
+  const current = await buildLiveOpportunity()
+  const remainingDemandUsdc = roundUsdc(
+    Math.max(0, current.demandUsdc - current.filledUsdc)
+  )
+  const openCapacityUsdc = roundUsdc(
+    Math.max(remainingDemandUsdc, 0) // desk still needs this much; open offers sit ahead in FIFO
+  )
+  return {
+    ok: true as const,
+    current: {
+      cycleDay: current.cycleDay,
+      status: current.status,
+      cycleReturnPct: current.cycleReturnPct,
+      lockHours: current.lockHours,
+      cutoff: current.cutoff,
+      returnAt: current.returnAt,
+      demandUsdc: current.demandUsdc,
+      filledUsdc: current.filledUsdc,
+      openOfferUsdc: current.openOfferUsdc,
+      utilizationPct: current.utilizationPct,
+      remainingDemandUsdc,
+      openCapacityUsdc,
+    },
+    next: {
+      note: 'Next cycle opens after today’s returnAt; liveReturnPct will refresh in the open window.',
+      expectedCutoff: current.cutoff,
+      expectedReturnAt: current.returnAt,
+      liveReturnPctHint: liveCycleReturnPct(Date.now()),
+    },
+    mandate,
+  }
+}
+
+export async function withdrawalStatusPayload(uid: string) {
+  const pos = await db().collection('users').doc(uid).collection('vault').doc('position').get()
+  const pending = asPendingWithdrawal(pos.data()?.pendingUsdcWithdrawal)
+
+  const snap = await db()
+    .collection('users')
+    .doc(uid)
+    .collection('vaultWithdrawals')
+    .orderBy('createdAtMs', 'desc')
+    .limit(10)
+    .get()
+
+  const recent = snap.docs.map((d) => {
+    const w = d.data()
+    const expectedByMs = Number(w.expectedByMs) || 0
+    return {
+      id: String(w.id || d.id),
+      amountUsdc: roundUsdc(Number(w.amountUsdc) || 0),
+      status: String(w.status || ''),
+      expectedByMs,
+      expectedByLabel: expectedByMs ? formatExpectedBy(expectedByMs) : null,
+      toWallet: String(w.toWallet || ''),
+      createdAtMs: Number(w.createdAtMs) || 0,
+      paidAtMs: w.paidAtMs == null ? null : Number(w.paidAtMs) || null,
+      txHash: w.txHash == null ? null : String(w.txHash),
+    }
+  })
+
+  return {
+    ok: true as const,
+    pending,
+    recent,
+    note:
+      pending == null
+        ? 'No open vault USDC withdrawal.'
+        : pending.status === 'paid'
+          ? 'Latest withdrawal marked paid.'
+          : `Open withdrawal ${pending.status}; arrives by ${pending.expectedByLabel} (≤24h).`,
+  }
+}
+
+export async function cycleHistoryPayload(limit = 14) {
+  const history = await loadOpportunityHistory(Math.min(30, Math.max(1, limit)))
+  return {
+    ok: true as const,
+    cycles: history.map((h) => ({
+      cycleDay: h.cycleDay,
+      status: h.status,
+      cycleReturnPct: h.cycleReturnPct,
+      demandUsdc: h.demandUsdc,
+      filledUsdc: h.filledUsdc,
+      utilizationPct: h.utilizationPct,
+      expectedMarginUsdc: h.expectedMarginUsdc,
+      realizedMarginUsdc: h.realizedMarginUsdc,
+      lockHours: h.lockHours,
+      atMs: h.atMs,
+    })),
+  }
+}

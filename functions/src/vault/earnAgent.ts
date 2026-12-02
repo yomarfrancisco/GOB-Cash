@@ -10,6 +10,14 @@ import {
   capitalRequestRedemption,
 } from './capitalOps'
 import { getOpportunityFeed } from './capitalOpportunityStore'
+import {
+  buildPart27Position,
+  capacityPayload,
+  cycleHistoryPayload,
+  riskDisclosurePayload,
+  vaultTermsPayload,
+  withdrawalStatusPayload,
+} from './earnAgentReads'
 
 function db() {
   return admin.firestore()
@@ -104,11 +112,13 @@ function buildPrompt(code: string, wallet: string): string {
     '1) Pair: POST {"tool":"pair","code":"' + code + '","name":"Treasury bot"}',
     '   → save api_key from the response.',
     '2) Then call tools with header Authorization: Bearer <api_key>',
-    '   Examples: {"tool":"get_opportunity"} {"tool":"get_position"}',
-    '   {"tool":"supply","amountUsdc":100}  (offers idle USDC into the cycle)',
-    '   {"tool":"deposit_instructions","amountUsdc":100}  (Solana Pay URL; you sign)',
+    '   Reads: get_position, get_terms, get_capacity, get_withdrawal_status,',
+    '           get_cycle_history, get_risk_disclosure, get_opportunity, get_mandate',
+    '   Writes: {"tool":"supply","amountUsdc":100}',
+    '           {"tool":"deposit_instructions","amountUsdc":100}  (Solana Pay; you sign)',
+    '           cancel_offer, request_redemption',
     '',
-    `You may: read the opportunity feed, supply USDC from ${w}, cancel`,
+    `You may: read vault terms/capacity/position, supply USDC from ${w}, cancel`,
     'idle offers and request redemptions, within my mandate.',
     `Never send funds anywhere except ${w}.`,
     'PAGA never holds your keys. ChatGPT mobile cannot attach custom MCP — use HTTP/curl or Cursor.',
@@ -381,9 +391,10 @@ function cors(res: functions.Response) {
 }
 
 /**
- * Minimal MCP-compatible HTTP surface for pairing + read/write tools.
- * supply = offer idle USDC into the cycle; cancel_offer / request_redemption on vault rails.
- * deposit_instructions = Solana Pay URL for the bot/person to deposit (PAGA never signs).
+ * MCP-compatible HTTP surface for pairing + read/write tools.
+ * Stage 3 reads: get_position (Part 27 balances), get_terms, get_capacity,
+ * get_withdrawal_status, get_cycle_history, get_risk_disclosure.
+ * Writes: supply / cancel_offer / request_redemption / deposit_instructions.
  */
 export const vault_mcpEarnAgent = functions
   .region('us-central1')
@@ -489,21 +500,40 @@ export const vault_mcpEarnAgent = functions
 
       if (tool === 'get_position') {
         const pos = await positionRef(uid).get()
-        const p = pos.data() || {}
         res.status(200).json({
           ok: true,
-          position: {
-            suppliedUsdc: Number(p.suppliedUsdc) || 0,
-            idleUsdc: Number(p.withdrawableNowUsd) || 0,
-            offeredUsdc: Number(p.offeredUsdc) || 0,
-            usedUsdc: Number(p.usedUsdc) || Number(p.committedUsdc) || 0,
-            redemptionRequestedUsdc: Number(p.redemptionRequestedUsdc) || 0,
-            withdrawableNowUsd: Number(p.withdrawableNowUsd) || 0,
-            earnedUsdToday: Number(p.earnedUsdToday) || 0,
-            linkedSolanaWallet: p.linkedSolanaWallet || null,
-            redeemToWallet: mandate.redeemToWallet,
-          },
+          position: buildPart27Position(
+            (pos.data() || {}) as Record<string, unknown>,
+            mandate.redeemToWallet
+          ),
         })
+        return
+      }
+
+      if (tool === 'get_terms' || tool === 'get_vault_terms') {
+        res.status(200).json(vaultTermsPayload())
+        return
+      }
+
+      if (tool === 'get_risk_disclosure' || tool === 'get_risk') {
+        res.status(200).json(riskDisclosurePayload())
+        return
+      }
+
+      if (tool === 'get_capacity' || tool === 'get_utilization') {
+        res.status(200).json(await capacityPayload(mandate))
+        return
+      }
+
+      if (tool === 'get_withdrawal_status' || tool === 'get_withdrawals') {
+        res.status(200).json(await withdrawalStatusPayload(uid))
+        return
+      }
+
+      if (tool === 'get_cycle_history' || tool === 'get_cycles') {
+        const limit =
+          body.limit != null && Number(body.limit) > 0 ? Number(body.limit) : 14
+        res.status(200).json(await cycleHistoryPayload(limit))
         return
       }
 
@@ -624,6 +654,11 @@ export const vault_mcpEarnAgent = functions
           'pair',
           'get_mandate',
           'get_position',
+          'get_terms',
+          'get_capacity',
+          'get_withdrawal_status',
+          'get_cycle_history',
+          'get_risk_disclosure',
           'get_opportunity',
           'deposit_instructions',
           'supply',
