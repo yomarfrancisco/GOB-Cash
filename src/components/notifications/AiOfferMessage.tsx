@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useRoutingAiStore } from '@/store/routingAi'
 import { DESK_TEAM } from '@/lib/desk/threadModel'
 import { displayAiClientName } from '@/lib/desk/aiClientKind'
-import { copyDeskAiPrompt } from '@/lib/desk/copyDeskAiPrompt'
+import { copyDeskAiPrompt, prefetchDeskAiPairing } from '@/lib/desk/copyDeskAiPrompt'
 import { AgentLogoStack } from './AgentLogoStack'
 import styles from './AiOfferMessage.module.css'
 import activity from '@/app/activity/activity.module.css'
@@ -69,10 +69,16 @@ export function AiOfferMessage() {
     return () => window.clearInterval(id)
   }, [waiting])
 
+  useEffect(() => {
+    if (connected || waiting) return
+    void prefetchDeskAiPairing()
+  }, [connected, waiting])
+
   const handleCopy = async () => {
     if (busy || connected) return
     setBusy(true)
-    await copyDeskAiPrompt({ forceFresh: !waiting })
+    // Prefer prefetched code so clipboard runs in the tap gesture.
+    await copyDeskAiPrompt({ forceFresh: false })
     setBusy(false)
   }
 

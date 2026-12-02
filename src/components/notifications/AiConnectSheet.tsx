@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { useRoutingAiStore } from '@/store/routingAi'
-import { copyDeskAiPrompt } from '@/lib/desk/copyDeskAiPrompt'
+import { copyDeskAiPrompt, prefetchDeskAiPairing } from '@/lib/desk/copyDeskAiPrompt'
 import { AgentLogoStack } from './AgentLogoStack'
 import styles from './AiConnectSheet.module.css'
 
@@ -49,7 +49,11 @@ export function AiConnectSheet() {
   }, [aiState, aiSheet, setAiSheet])
 
   useEffect(() => {
-    if (aiSheet === 'offer') setOfferPhase('idle')
+    if (aiSheet === 'offer') {
+      setOfferPhase('idle')
+      // Pair before the tap so Copy stays inside the user-gesture (iOS clipboard).
+      void prefetchDeskAiPairing()
+    }
     if (aiSheet === 'waiting') setAgainPhase('idle')
   }, [aiSheet])
 
@@ -78,8 +82,10 @@ export function AiConnectSheet() {
 
   const onOfferCopy = async () => {
     if (offerPhase !== 'idle') return
-    setOfferPhase('preparing')
-    const ok = await copyDeskAiPrompt({ forceFresh: true, advanceSheet: false })
+    const needsPrepare = !useRoutingAiStore.getState().lastPrompt
+    if (needsPrepare) setOfferPhase('preparing')
+    // Reuse prefetched pairing when possible — avoids await-before-clipboard on iOS.
+    const ok = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: false })
     if (!ok) {
       setOfferPhase('idle')
       return
@@ -92,7 +98,12 @@ export function AiConnectSheet() {
 
   const onCopyAgain = async () => {
     if (againPhase !== 'idle') return
-    setAgainPhase('preparing')
+    const store = useRoutingAiStore.getState()
+    const needsPrepare =
+      !store.lastPrompt ||
+      store.pairingExpiresAtMs == null ||
+      store.pairingExpiresAtMs - Date.now() < 30_000
+    if (needsPrepare) setAgainPhase('preparing')
     const ok = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: true })
     if (!ok) {
       setAgainPhase('idle')
