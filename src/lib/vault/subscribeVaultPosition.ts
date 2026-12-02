@@ -6,6 +6,7 @@ import {
   useVaultStore,
   type VaultLastSupply,
   type VaultPendingSupply,
+  type VaultPendingUsdcWithdrawal,
   type VaultPosition,
 } from '@/store/vault'
 import { parseEarnOnboarding } from '@/lib/vault/earnOnboarding'
@@ -29,6 +30,32 @@ function asPending(raw: unknown): VaultPendingSupply | null {
   const createdAtMs = Number(o.createdAtMs) || 0
   if (!id || !reference) return null
   return { id, reference, createdAtMs }
+}
+
+function asPendingUsdcWithdrawal(raw: unknown): VaultPendingUsdcWithdrawal | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as Record<string, unknown>
+  const id = String(o.id || '')
+  const amountUsdc = Number(o.amountUsdc) || 0
+  const statusRaw = String(o.status || '')
+  const status =
+    statusRaw === 'processing' || statusRaw === 'scheduled' || statusRaw === 'paid'
+      ? statusRaw
+      : null
+  const expectedByMs = Number(o.expectedByMs) || 0
+  const toWallet = String(o.toWallet || '')
+  const createdAtMs = Number(o.createdAtMs) || 0
+  if (!id || !(amountUsdc > 0) || !status || !expectedByMs) return null
+  return {
+    id,
+    amountUsdc,
+    status,
+    expectedByMs,
+    toWallet,
+    createdAtMs,
+    paidAtMs: o.paidAtMs == null ? null : Number(o.paidAtMs) || null,
+    txHash: o.txHash == null ? null : String(o.txHash),
+  }
 }
 
 function mapPosition(data: Record<string, unknown> | undefined): VaultPosition {
@@ -90,6 +117,7 @@ function mapPosition(data: Record<string, unknown> | undefined): VaultPosition {
       data?.linkedSolanaWallet == null ? null : String(data.linkedSolanaWallet),
     lastSupply: asLastSupply(data?.lastSupply),
     pendingSupply: asPending(data?.pendingSupply),
+    pendingUsdcWithdrawal: asPendingUsdcWithdrawal(data?.pendingUsdcWithdrawal),
     pagAccrued: data?.pagAccrued == null ? 0 : Math.max(0, Number(data.pagAccrued) || 0),
     earnOnboarding: parseEarnOnboarding(data?.earnOnboarding),
   }

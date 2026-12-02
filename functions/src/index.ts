@@ -97,6 +97,11 @@ export {
   vault_checkUsdcSupply,
   vault_pollUsdcSupplies,
 } from './vault/solanaUsdcSupply'
+export {
+  vault_requestUsdcWithdrawal,
+  vault_markUsdcWithdrawalPaid,
+  vault_alertUsdcWithdrawalSla,
+} from './vault/usdcWithdrawal'
 export { vault_recordEarnOnboarding } from './vault/earnOnboarding'
 export {
   vault_createAgentPairing,

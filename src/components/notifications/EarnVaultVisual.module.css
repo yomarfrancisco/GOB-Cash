@@ -89,6 +89,15 @@
   gap: 10px;
 }
 
+.withdrawStatus {
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
 .cardPill {
   display: inline-flex;
   align-items: center;

@@ -8,7 +8,7 @@ import { shortenSolanaAddress } from '@/lib/vault/solanaPayUrl'
 import { useVaultStore, type VaultPosition, vaultHasSupply } from '@/store/vault'
 import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
 import { pagAccrued } from '@/lib/vault/pagRewards'
-import { requestVaultWithdrawFlow } from '@/lib/vault/requestVaultWithdrawFlow'
+import { requestVaultUsdcWithdrawal } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
 import { useEarnAgentStore } from '@/store/earnAgent'
@@ -39,6 +39,16 @@ function formatPagFigure(amount: number): string {
   const n = Math.max(0, Number(amount) || 0)
   if (n < 0.5) return '0'
   return Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
+}
+
+/** SAST-ish label matching functions/vault expectedBy display. */
+function formatArrivesBy(ms: number): string {
+  const sast = new Date(ms + 2 * 3600_000)
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const day = days[sast.getUTCDay()]
+  const hh = String(sast.getUTCHours()).padStart(2, '0')
+  const mm = String(sast.getUTCMinutes()).padStart(2, '0')
+  return `${day} ${hh}:${mm}`
 }
 
 function ArrowDownIcon() {
@@ -109,6 +119,7 @@ export function EarnVaultVisual({
   const closeSupplySheet = useSupplyUsdcSheet((s) => s.close)
   const [open, setOpen] = useState(false)
   const [supplyBusy, setSupplyBusy] = useState(false)
+  const [withdrawBusy, setWithdrawBusy] = useState(false)
   const [phantomDetectedLocal, setPhantomDetectedLocal] = useState(false)
   const [starterHiddenLocal] = useState(readStarterDone)
   const onboarding = position.earnOnboarding
@@ -153,9 +164,20 @@ export function EarnVaultVisual({
 
   const supplied = Math.max(0, Number(position.suppliedUsdc) || 0)
   const inUse = Math.max(0, Number(position.usedUsdc) || Number(position.committedUsdc) || 0)
-  const available = Math.max(0, Number(position.withdrawableNowUsd) || Math.max(0, supplied - inUse))
+  const idle = Math.max(0, Number(position.withdrawableNowUsd) || 0)
+  const offered = Math.max(0, Number(position.offeredUsdc) || 0)
+  // Offered cancels into idle on withdraw — count both as withdrawable now.
+  const available =
+    idle + offered > 0.005 ? idle + offered : Math.max(0, supplied - inUse)
   const hasSupply = vaultHasSupply(position)
   const hasWithdrawable = available > 0.005
+  const pendingWithdraw = position.pendingUsdcWithdrawal
+  const showPendingWithdraw =
+    !!pendingWithdraw &&
+    (pendingWithdraw.status === 'processing' ||
+      pendingWithdraw.status === 'scheduled' ||
+      (pendingWithdraw.status === 'paid' &&
+        Date.now() - (pendingWithdraw.paidAtMs || pendingWithdraw.createdAtMs) < 48 * 3600_000))
   const linkedWallet = position.linkedSolanaWallet ? shortenSolanaAddress(position.linkedSolanaWallet) : null
 
   const pagTotal = pagAccrued(position)
@@ -205,13 +227,22 @@ export function EarnVaultVisual({
   }
 
   const handleWithdraw = () => {
-    if (!hasWithdrawable) return
+    if (!hasWithdrawable || withdrawBusy) return
     if (onWithdraw) {
       onWithdraw()
       return
     }
-    requestVaultWithdrawFlow()
+    setWithdrawBusy(true)
+    void requestVaultUsdcWithdrawal().finally(() => setWithdrawBusy(false))
   }
+
+  const withdrawStatusLine = (() => {
+    if (!showPendingWithdraw || !pendingWithdraw) return null
+    const amt = formatVaultMajor(pendingWithdraw.amountUsdc)
+    if (pendingWithdraw.status === 'paid') return `${amt} paid to deposit wallet`
+    if (pendingWithdraw.status === 'processing') return `${amt} withdrawing…`
+    return `${amt} arrives by ${formatArrivesBy(pendingWithdraw.expectedByMs)}`
+  })()
 
   const earnPagBody = hasPag
     ? `${formatPagFigure(pagTotal)} PAG so far`
@@ -238,11 +269,21 @@ export function EarnVaultVisual({
                 <span className={styles.iconBubble}><ArrowDownIcon /></span>
                 Deposit
               </button>
-              <button type="button" className={styles.cardPill} onClick={handleWithdraw} disabled={!hasWithdrawable}>
+              <button
+                type="button"
+                className={styles.cardPill}
+                onClick={handleWithdraw}
+                disabled={!hasWithdrawable || withdrawBusy}
+              >
                 <span className={styles.iconBubble}><ArrowUpRightIcon /></span>
-                Withdraw
+                {withdrawBusy ? 'Withdrawing…' : 'Withdraw'}
               </button>
             </div>
+            {withdrawStatusLine ? (
+              <div className={styles.withdrawStatus} role="status">
+                {withdrawStatusLine}
+              </div>
+            ) : null}
             {open ? (
               <div className={styles.expanded}>
                 <div className={styles.stack}>

@@ -33,7 +33,6 @@ import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { useNotificationStore } from '@/store/notifications'
 import { useNotificationsStore } from '@/state/notifications'
 import { useVaultStore } from '@/store/vault'
-import { VAULT_WITHDRAW_REQUEST_EVENT } from '@/lib/vault/requestVaultWithdrawFlow'
 import { liveNoteRatePct } from '@/lib/vault/deliveryNote'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import { applyRoutingAiQueryParam } from '@/store/routingAi'
@@ -297,11 +296,6 @@ function HomeContent() {
   const openWithdrawSheet = useCallback(() => setOpenWithdraw(true), [])
   const closeWithdraw = useCallback(() => setOpenWithdraw(false), [])
 
-  useEffect(() => {
-    const openFromVault = () => setOpenWithdraw(true)
-    window.addEventListener(VAULT_WITHDRAW_REQUEST_EVENT, openFromVault)
-    return () => window.removeEventListener(VAULT_WITHDRAW_REQUEST_EVENT, openFromVault)
-  }, [])
   const closeAmount = useCallback(() => {
     setOpenAmount(false)
     setAmountEntryPoint(undefined) // Reset entry point when closing

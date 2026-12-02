@@ -26,6 +26,18 @@ export type VaultPendingSupply = {
   createdAtMs: number
 }
 
+/** Part 27 Stage 2 — USDC leaving the vault back to the deposit wallet. */
+export type VaultPendingUsdcWithdrawal = {
+  id: string
+  amountUsdc: number
+  status: 'processing' | 'scheduled' | 'paid'
+  expectedByMs: number
+  toWallet: string
+  createdAtMs: number
+  paidAtMs?: number | null
+  txHash?: string | null
+}
+
 export type VaultPosition = {
   /** USDC supplied into today's note (0 = empty). */
   suppliedUsdc: number
@@ -62,6 +74,8 @@ export type VaultPosition = {
   linkedSolanaWallet: string | null
   lastSupply: VaultLastSupply | null
   pendingSupply: VaultPendingSupply | null
+  /** Open vault→wallet USDC withdrawal (cleared after paid UI fades / next request). */
+  pendingUsdcWithdrawal: VaultPendingUsdcWithdrawal | null
   /** Optional off-chain PAG accrual until minting goes live. */
   pagAccrued?: number | null
   /** Earn Get-started checklist timestamps + history (backend). */
@@ -93,6 +107,7 @@ const EMPTY: VaultPosition = {
   linkedSolanaWallet: null,
   lastSupply: null,
   pendingSupply: null,
+  pendingUsdcWithdrawal: null,
   pagAccrued: 0,
   earnOnboarding: null,
 }
@@ -128,6 +143,7 @@ const DEMO_FUNDED: VaultPosition = {
     atMs: Date.now(),
   },
   pendingSupply: null,
+  pendingUsdcWithdrawal: null,
   pagAccrued: 1240,
   earnOnboarding: {
     phantomDetectedAtMs: Date.now() - 86_400_000,
