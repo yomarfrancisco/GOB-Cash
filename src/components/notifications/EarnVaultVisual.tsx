@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import { formatCardTopline } from '@/lib/formatCurrency'
 import { checkUsdcSupplyRequest } from '@/lib/vault/supplyUsdcClient'
@@ -131,25 +130,12 @@ export function EarnVaultVisual({
   const manageOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageOpen = useEarnAgentStore((s) => s.setManageOpen)
   const agent = useEarnAgentStore((s) => s.agent)
-  const agentModeToast = useEarnAgentStore((s) => s.agentModeToast)
-  const clearAgentModeToast = useEarnAgentStore((s) => s.clearAgentModeToast)
   const deskAiState = useRoutingAiStore((s) => s.aiState)
-  const deskMeta = useRoutingAiStore((s) => s.agentMeta)
   const agentMode = isVaultCardAgentMode({
     earnAgent: agent,
     deskAiState,
   })
-  const agentPaused =
-    agent.status === 'paused' ||
-    (deskAiState === 'connected' && deskMeta.status === 'paused')
-  const agentActiveTag = agentMode
   const depositsPaused = position.depositsPaused === true
-
-  useEffect(() => {
-    if (!agentModeToast) return
-    const id = window.setTimeout(() => clearAgentModeToast(), 3000)
-    return () => window.clearTimeout(id)
-  }, [agentModeToast, clearAgentModeToast])
 
   useEffect(() => {
     if (!position.pendingSupply?.id) return
@@ -317,23 +303,12 @@ export function EarnVaultVisual({
 
   return (
     <section className={styles.root} aria-label="Earn vault">
-      {agentModeToast ? (
-        <div className={styles.agentModeToast} role="status" aria-live="polite" key={agentModeToast.id}>
-          {agentModeToast.message}
-        </div>
-      ) : null}
-
       <div className={styles.vaultShell}>
         <div className={styles.vaultCard}>
           <div className={styles.vaultBackdrop} aria-hidden />
           <div className={styles.vaultInner}>
             <div className={styles.amount}>{formatVaultMajor(supplied)}</div>
             <div className={styles.subLine}>{subLineWalletLabel}</div>
-            {agentActiveTag ? (
-              <div className={styles.agentActiveTag}>
-                {agentPaused ? 'Agent paused' : 'Agent active'}
-              </div>
-            ) : null}
             <div className={styles.actionRow}>
               <button
                 type="button"
@@ -368,16 +343,6 @@ export function EarnVaultVisual({
                     <span className={styles.rewardsCorner} aria-hidden />
                     <div className={styles.rewardsMiniValue}>{formatPagFigure(pagTotal)}</div>
                     <div className={styles.rewardsMiniLabel}>PAG rewards</div>
-                  </div>
-                  <div className={styles.stackBadge}>
-                    <Image
-                      src="/assets/cards/card_rewardsA.jpg"
-                      alt=""
-                      width={42}
-                      height={42}
-                      className={styles.stackBadgeImg}
-                      unoptimized
-                    />
                   </div>
                 </div>
                 <div className={styles.expandCopy}>{expandStatusLine}</div>

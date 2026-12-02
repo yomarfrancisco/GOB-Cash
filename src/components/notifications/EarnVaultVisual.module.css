@@ -9,37 +9,6 @@
   color: var(--desk-ink, #18181b);
 }
 
-.agentModeToast {
-  position: sticky;
-  top: 8px;
-  z-index: 6;
-  align-self: center;
-  max-width: min(420px, calc(100% - 16px));
-  margin: 0 0 -10px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: #18181b;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: center;
-  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.28);
-  pointer-events: none;
-  animation: agentModeToastIn 220ms ease-out;
-}
-
-@keyframes agentModeToastIn {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .vaultShell {
   position: relative;
   padding-bottom: 18px;
@@ -98,20 +67,6 @@
   font-weight: 500;
   color: rgba(255, 255, 255, 0.6);
   font-variant-numeric: tabular-nums;
-}
-
-.agentActiveTag {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 10px;
-  min-height: 22px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.38);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
 }
 
 .actionRow {
@@ -241,30 +196,6 @@
   font-size: 14px;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.72);
-}
-
-.stackBadge {
-  position: absolute;
-  left: -2px;
-  top: 18px;
-  z-index: 3;
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  overflow: hidden;
-  border: 3px solid #fff;
-  box-sizing: border-box;
-  background: #f3f0e8;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-}
-
-.stackBadgeImg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 78% 18%;
-  transform: scale(1.9);
-  transform-origin: 78% 18%;
 }
 
 .expandCopy {

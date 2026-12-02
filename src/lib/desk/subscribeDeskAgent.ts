@@ -2,14 +2,12 @@
 
 import { doc, onSnapshot } from 'firebase/firestore'
 import { getFirebaseAuth, getFirestoreDb } from '@/lib/firebase'
-import { displayAiClientName, inferAiClientKind } from '@/lib/desk/aiClientKind'
+import { inferAiClientKind } from '@/lib/desk/aiClientKind'
 import { useRoutingAiStore } from '@/store/routingAi'
 import { useEarnAgentStore } from '@/store/earnAgent'
 import { useVaultStore } from '@/store/vault'
-import {
-  shortenWalletForToast,
-  vaultCardAgentWallet,
-} from '@/lib/vault/vaultCardAgentMode'
+import { vaultCardAgentWallet } from '@/lib/vault/vaultCardAgentMode'
+import { showVaultAgentModeToast } from '@/lib/vault/showVaultAgentModeToast'
 
 /** Map Firestore desk/agent → routing AI UI state (+ vault card agent-mode toast). */
 export function subscribeDeskAgent(): () => void {
@@ -50,20 +48,18 @@ export function subscribeDeskAgent(): () => void {
             keySuffix: data.keySuffix == null ? null : String(data.keySuffix),
             clientKind: storedKind,
           })
-          // Part 27: desk connect drives Phantom vault agent-mode UI.
+          // Part 27: desk connect → dark top toast + vault card agent mode.
           if (entering) {
             const earn = useEarnAgentStore.getState().agent
             const linked = useVaultStore.getState().position.linkedSolanaWallet
-            const wallet = vaultCardAgentWallet({
-              earnAgent: earn,
-              linkedSolanaWallet: linked,
+            showVaultAgentModeToast({
+              clientKind: storedKind,
+              name,
+              wallet: vaultCardAgentWallet({
+                earnAgent: earn,
+                linkedSolanaWallet: linked,
+              }),
             })
-            const label = displayAiClientName(storedKind, name)
-            useEarnAgentStore
-              .getState()
-              .showAgentModeToast(
-                `Now showing your agent's wallet · ${label} · ${shortenWalletForToast(wallet)}`
-              )
           }
         } else if (status === 'waiting') {
           wasDeskConnected = false

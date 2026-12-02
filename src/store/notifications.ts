@@ -89,6 +89,8 @@ export type NotificationItem = {
   autoDismissMs?: number
   /** When set, open the Phantom desk in this chrome mode on tap. */
   deskMode?: 'desk' | 'earn'
+  /** Dark top toast (e.g. vault agent-mode switch) — same shape as default toasts. */
+  tone?: 'default' | 'dark'
 }
 
 type NotificationState = {

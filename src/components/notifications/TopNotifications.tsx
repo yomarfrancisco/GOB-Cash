@@ -218,6 +218,7 @@ export default function TopNotifications() {
           <div
             key={notification.id}
             className={clsx('notification-item', {
+              'notification-item--dark': notification.tone === 'dark',
               'notification--ai': actor?.type === 'ai_manager',
               'notification--member': actor?.type === 'member',
               'notification--co-op': actor?.type === 'co_op',
@@ -249,6 +250,8 @@ export default function TopNotifications() {
           >
             <div className={clsx('notification-avatar', {
               'notification-avatar--ai': isAiManager(actor) || avatarUrl === MOZPAGA_ADMIN_AVATAR,
+              'notification-avatar--tile':
+                notification.tone === 'dark' && isAiManager(actor),
             })}>
               {useProfileAvatar ? (
                 <Avatar
@@ -265,7 +268,12 @@ export default function TopNotifications() {
                   alt={getAltText()}
                   width={38}
                   height={38}
-                  className="notification-avatar-img"
+                  className={clsx(
+                    'notification-avatar-img',
+                    notification.tone === 'dark' &&
+                      isAiManager(actor) &&
+                      'notification-avatar-img--contain'
+                  )}
                   sizes="38px"
                   quality={92}
                 />
@@ -274,9 +282,13 @@ export default function TopNotifications() {
             <div className="notification-content">
               <div className="notification-head">
                 <div className="notification-title">{notification.title}</div>
-                <div className="notification-meta">
-                  <div className="notification-timestamp">{formatRelativeShort(notification.timestamp)}</div>
-                </div>
+                {notification.tone === 'dark' ? null : (
+                  <div className="notification-meta">
+                    <div className="notification-timestamp">
+                      {formatRelativeShort(notification.timestamp)}
+                    </div>
+                  </div>
+                )}
               </div>
               {(() => {
                 const detail = getNotificationDetail(notification)

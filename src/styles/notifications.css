@@ -81,6 +81,30 @@
   opacity: 0.8;
 }
 
+/* Part 27 agent-mode switch — same toast chrome, dark fill + AI tile. */
+.notification-item--dark {
+  background: #18181b;
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.28);
+}
+
+.notification-item--dark::before {
+  display: none;
+}
+
+.notification-item--dark .notification-title {
+  color: #fff;
+}
+
+.notification-item--dark .notif__detail,
+.notification-item--dark .notification-body {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.notification-item--dark .notification-timestamp {
+  color: rgba(255, 255, 255, 0.45);
+}
+
 /* Avatar - clean, no halos or borders */
 .notification-avatar {
   flex-shrink: 0;
@@ -101,11 +125,26 @@
   background: #111;
 }
 
+/* Connected AI logos (ChatGPT / Claude / Cursor) — square tile like the FAB. */
+.notification-avatar--tile {
+  border-radius: 10px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .notification-avatar-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.notification-avatar-img--contain {
+  object-fit: contain;
+  padding: 5px;
+  box-sizing: border-box;
 }
 
 /* No zoom for notification avatars - keep original size */
