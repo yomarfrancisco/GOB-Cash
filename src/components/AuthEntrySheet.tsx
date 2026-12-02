@@ -335,7 +335,7 @@ export default function AuthEntrySheet() {
               <h1 id={headlineId} className={styles.landingHeadline}>
                 {landingPhone.headlineIn} in.
                 <br />
-                Rand out.
+                {landingPhone.headlineOut ?? 'Rand'} out.
               </h1>
               <form
                 className={styles.landingPhoneField}

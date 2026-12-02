@@ -22,6 +22,8 @@ export type LandingPhoneCountryMeta = {
   label: string
   /** Signup headline currency plural, e.g. "Meticais" → "Meticais in." */
   headlineIn: string
+  /** Second line currency plural; defaults to Rand when omitted. */
+  headlineOut?: string
   /** Strip a leading trunk 0 from national digits before E.164. */
   stripLeadingZero?: boolean
 }
@@ -111,7 +113,9 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '(201) 555-0123',
       maxDigits: 10,
       label: 'United States',
-      headlineIn: 'Dollars',
+      // US pitch flips the corridor: Meticais in, Dollars out.
+      headlineIn: 'Meticais',
+      headlineOut: 'Dollars',
     },
     ZM: {
       iso2: 'ZM',
