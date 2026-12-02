@@ -281,9 +281,16 @@ export const vault_requestUsdcWithdrawal = functions
     }
     const amountUsdc =
       data?.amountUsdc == null ? undefined : Number(data.amountUsdc)
-    return requestUsdcWithdrawalForUser(context.auth.uid, {
-      amountUsdc,
-      source: 'app',
+    const { withVaultIdempotency } = await import('./vaultSafety')
+    return withVaultIdempotency({
+      uid: context.auth.uid,
+      key: data?.idempotencyKey == null ? null : String(data.idempotencyKey),
+      action: 'request_withdrawal',
+      run: () =>
+        requestUsdcWithdrawalForUser(context.auth!.uid, {
+          amountUsdc,
+          source: 'app',
+        }),
     })
   })
 

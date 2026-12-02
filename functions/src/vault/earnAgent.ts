@@ -24,6 +24,17 @@ import {
   issueSiwsChallenge,
 } from './siws'
 import { requestUsdcWithdrawalForUser } from './usdcWithdrawal'
+import {
+  assertDepositsOpen,
+  assertWalletCleared,
+  withVaultIdempotency,
+} from './vaultSafety'
+
+const VAULT_OAUTH_RESOURCES = new Set([
+  'https://www.mozpaga.xyz/api/desk/public/mcp',
+  'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent',
+  'https://www.mozpaga.xyz/api/vault/public/mcp',
+])
 
 function db() {
   return admin.firestore()
@@ -450,15 +461,51 @@ export const vault_updateAgentMandate = functions
     return { ok: true, agent: publicAgent(next.data()) }
   })
 
+async function resolveOauthAccessToken(
+  token: string
+): Promise<{ uid: string } | null> {
+  const key = String(token || '').trim()
+  if (!key.startsWith('paga_oauth_')) return null
+  const snap = await db().collection('deskOauthTokens').doc(hashSecret(key)).get()
+  if (!snap.exists) return null
+  const data = snap.data() || {}
+  if (String(data.type) !== 'access') return null
+  if (Number(data.expiresAtMs) < Date.now()) return null
+  const resource = String(data.resource || '')
+  if (resource && !VAULT_OAUTH_RESOURCES.has(resource)) return null
+  const uid = String(data.uid || '')
+  if (!uid) return null
+  return { uid }
+}
+
 async function resolveAgentFromBearer(
   req: functions.https.Request
-): Promise<{ uid: string; agent: admin.firestore.DocumentData }> {
+): Promise<{
+  uid: string
+  agent: admin.firestore.DocumentData
+  authMode: 'pair' | 'oauth'
+}> {
   const header = String(req.get('authorization') || '')
   const match = header.match(/^Bearer\s+(.+)$/i)
   const key = match?.[1]?.trim()
   if (!key) {
     throw Object.assign(new Error('Missing Bearer token'), { status: 401 })
   }
+
+  const oauth = await resolveOauthAccessToken(key)
+  if (oauth) {
+    return {
+      uid: oauth.uid,
+      agent: {
+        status: 'active',
+        name: 'OAuth directory',
+        agentWallet: null,
+        mandate: DEFAULT_MANDATE,
+      },
+      authMode: 'oauth',
+    }
+  }
+
   const keyHash = hashSecret(key)
   const keySnap = await db().collection('agentKeys').doc(keyHash).get()
   if (!keySnap.exists) {
@@ -472,8 +519,26 @@ async function resolveAgentFromBearer(
   if (!agentSnap.exists || String(agentSnap.data()?.keyHash) !== keyHash) {
     throw Object.assign(new Error('Agent key revoked'), { status: 401 })
   }
-  return { uid, agent: agentSnap.data() || {} }
+  return { uid, agent: agentSnap.data() || {}, authMode: 'pair' }
 }
+
+const OAUTH_READ_TOOLS = new Set([
+  'get_mandate',
+  'get_position',
+  'get_terms',
+  'get_vault_terms',
+  'get_risk_disclosure',
+  'get_risk',
+  'get_capacity',
+  'get_utilization',
+  'get_withdrawal_status',
+  'get_withdrawals',
+  'get_cycle_history',
+  'get_cycles',
+  'get_opportunity',
+  'get_siws_challenge',
+  'siws_challenge',
+])
 
 function cors(res: functions.Response) {
   res.set('Access-Control-Allow-Origin', '*')
@@ -580,11 +645,30 @@ export const vault_mcpEarnAgent = functions
         return
       }
 
-      const { uid, agent } = await resolveAgentFromBearer(req)
-      const mandate = assertActiveMandate(agent)
+      const { uid, agent, authMode } = await resolveAgentFromBearer(req)
+      const mandate =
+        authMode === 'oauth'
+          ? asMandate(DEFAULT_MANDATE, null)
+          : assertActiveMandate(agent)
+
+      if (authMode === 'oauth' && !OAUTH_READ_TOOLS.has(tool)) {
+        res.status(403).json({
+          ok: false,
+          error:
+            'OAuth directory tokens are read-only on the vault MCP. Pair with an API key + SIWS for writes.',
+          authMode: 'oauth',
+        })
+        return
+      }
 
       if (tool === 'get_mandate') {
-        res.status(200).json({ ok: true, mandate, status: agent.status, name: agent.name })
+        res.status(200).json({
+          ok: true,
+          mandate,
+          status: agent.status,
+          name: agent.name,
+          authMode,
+        })
         return
       }
 
@@ -601,7 +685,7 @@ export const vault_mcpEarnAgent = functions
       }
 
       if (tool === 'get_terms' || tool === 'get_vault_terms') {
-        res.status(200).json(vaultTermsPayload())
+        res.status(200).json(await vaultTermsPayload())
         return
       }
 
@@ -698,6 +782,7 @@ export const vault_mcpEarnAgent = functions
           signature: siws.signature,
           expectedAction: 'register_agent_wallet',
         })
+        await assertWalletCleared(address)
         const now = Date.now()
         await agentRef(uid).set(
           {
@@ -744,6 +829,7 @@ export const vault_mcpEarnAgent = functions
           })
           return
         }
+        await assertDepositsOpen()
         // Bot or human deposits via Solana Pay; PAGA never holds keys.
         const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
         const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -926,9 +1012,16 @@ export const vault_mcpEarnAgent = functions
         }
         const amountUsdc =
           body.amountUsdc == null ? undefined : Number(body.amountUsdc)
-        const result = await requestUsdcWithdrawalForUser(uid, {
-          amountUsdc,
-          source: 'agent',
+        const result = await withVaultIdempotency({
+          uid,
+          key:
+            body.idempotencyKey == null ? null : String(body.idempotencyKey),
+          action: 'request_withdrawal',
+          run: () =>
+            requestUsdcWithdrawalForUser(uid, {
+              amountUsdc,
+              source: 'agent',
+            }),
         })
         res.status(200).json({ ok: true, action: 'request_withdrawal', ...result, mandate })
         return

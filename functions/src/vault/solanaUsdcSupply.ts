@@ -397,6 +397,36 @@ async function creditSupply(params: {
   const eventRef = db().collection('users').doc(uid).collection('activityEvents').doc(eventId)
   const atMs = Date.now()
 
+  // Stage 6 — breaker / caps / KYT before attributing on-chain USDC to the ledger.
+  try {
+    const { assertDepositAllowed } = await import('./vaultSafety')
+    await assertDepositAllowed({ uid, amountUsdc, senderWallet: sender })
+  } catch (err) {
+    const reason =
+      err instanceof functions.https.HttpsError
+        ? err.message
+        : err instanceof Error
+          ? err.message
+          : 'Deposit blocked by vault safety'
+    functions.logger.warn('creditSupply blocked by vault safety', { uid, supplyId, sender, reason })
+    await supplyRef.set(
+      {
+        status: 'rejected_safety',
+        safetyReason: reason,
+        sender,
+        signature,
+        amountUsdc,
+        rejectedAtMs: atMs,
+      },
+      { merge: true }
+    )
+    await db()
+      .collection('vaultSupplyByRef')
+      .doc(reference)
+      .set({ status: 'rejected_safety', rejectedAtMs: atMs }, { merge: true })
+    return
+  }
+
   await db().runTransaction(async (tx) => {
     const supplySnap = await tx.get(supplyRef)
     if (!supplySnap.exists) return
@@ -554,6 +584,8 @@ export const vault_createUsdcSupply = functions
       throw new functions.https.HttpsError('unauthenticated', 'Sign in required')
     }
     const uid = context.auth.uid
+    const { assertDepositsOpen } = await import('./vaultSafety')
+    await assertDepositsOpen()
     const reference = generateReferencePubkey()
     const supplyId = `sup_${Date.now().toString(36)}_${reference.slice(0, 8)}`
     const solanaPayUrl = buildSolanaPayUrl(reference)

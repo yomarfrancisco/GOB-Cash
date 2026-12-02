@@ -9,6 +9,7 @@ import {
   loadOpportunityHistory,
 } from './capitalOpportunityStore'
 import { liveCycleReturnPct } from './capitalOpportunity'
+import { loadVaultSafety } from './vaultSafety'
 
 function db() {
   return admin.firestore()
@@ -101,8 +102,9 @@ export function buildPart27Position(
   }
 }
 
-export function vaultTermsPayload() {
+export async function vaultTermsPayload() {
   const now = Date.now()
+  const safety = await loadVaultSafety()
   return {
     ok: true as const,
     corridor: 'MZN_ZAR',
@@ -110,7 +112,13 @@ export function vaultTermsPayload() {
       asset: 'USDC',
       chain: 'Solana',
       autoCommit: true,
+      depositsPaused: safety.depositsPaused,
+      pauseReason: safety.pauseReason,
       note: 'Confirmed Phantom/agent deposits auto-commit into the FIFO offer book (idle → committed/offered).',
+    },
+    caps: {
+      maxUsdcPerWallet: safety.maxUsdcPerWallet,
+      maxUsdcPerCycle: safety.maxUsdcPerCycle,
     },
     cycle: {
       cutoff: '15:00 SAST',
@@ -132,6 +140,12 @@ export function vaultTermsPayload() {
       statuses: ['processing', 'scheduled', 'paid'] as const,
       midCycle: 'In-use capital cannot leave mid-cycle; idle + offered (cancel) can.',
     },
+    auth: {
+      pairingApiKey: true,
+      siwsForWrites: true,
+      oauthReadOnly:
+        'Directory OAuth Bearer (paga_oauth_*) is accepted for read tools; writes require paired API key + SIWS.',
+    },
   }
 }
 
@@ -144,7 +158,11 @@ export function riskDisclosurePayload() {
       'In-use capital cannot be withdrawn mid-cycle; idle/offered capital can leave to the deposit wallet within ~24h.',
       'PAGA never holds agent or Phantom private keys. Agents propose; wallet signatures move funds.',
       'Outside providers lending USDC for a share of margin may be regulated activity — claim→USDC remains legally gated.',
-      'Bank routing can pause deposits (circuit breaker). Caps, KYT, and OAuth harden in later stages. Mutating MCP writes require SIWS once an agent wallet is registered.',
+      'Bank routing can pause deposits (circuit breaker via vaultSafety.depositsPaused).',
+      'Per-wallet and per-cycle USDC caps are enforced server-side before credit and commit.',
+      'Deposit source wallets are screened (KYT/sanctions denylist stub) before ledger credit.',
+      'Mutating MCP writes require SIWS once an agent wallet is registered; idempotencyKey is supported on withdrawals.',
+      'Directory OAuth tokens are read-only on the vault MCP.',
     ],
   }
 }

@@ -102,6 +102,7 @@ export {
   vault_markUsdcWithdrawalPaid,
   vault_alertUsdcWithdrawalSla,
 } from './vault/usdcWithdrawal'
+export { vault_setSafetyConfig, vault_getSafetyConfig } from './vault/vaultSafety'
 export { vault_recordEarnOnboarding } from './vault/earnOnboarding'
 export {
   vault_createAgentPairing,

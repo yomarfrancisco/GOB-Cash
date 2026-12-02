@@ -114,6 +114,18 @@ export async function capitalAutoCommitDeposit(params: {
   }
 
   try {
+    // Stage 6 cycle intake cap (wallet already credited).
+    const { assertCycleCap, loadVaultSafety } = await import('./vaultSafety')
+    const safety = await loadVaultSafety()
+    if (safety.depositsPaused) {
+      functions.logger.warn('auto-commit skipped — deposits paused', {
+        uid: params.uid,
+        amount,
+      })
+      return null
+    }
+    await assertCycleCap({ additionalUsdc: amount, cfg: safety })
+
     await appendEvent(params.uid, 'deposit_confirmed', amount, { source: params.source })
     const result = await capitalOffer({
       uid: params.uid,
