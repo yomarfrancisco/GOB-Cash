@@ -16,8 +16,8 @@ export default function LoadingScreen() {
     <div className={styles.splash} aria-hidden={hidden ? 'true' : 'false'}>
       <div className={styles.logoWrapper}>
         <Image
-          src="/assets/core/gobankless-logo.png"
-          alt="GoBankless"
+          src="/assets/core/Distressed_Charcoal_G_Logo.png"
+          alt="PAGA"
           fill
           style={{ objectFit: 'contain' }} /* keep ratio; only splash size changes */
           priority

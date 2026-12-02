@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   title: 'Liquidity for closed-currency corridors',
   description: 'Settlement-liquidity for closed-currency corridors.',
   applicationName: 'PAGA',
-  metadataBase: new URL('https://www.gobankless.app'),
+  metadataBase: new URL('https://www.mozpaga.xyz'),
   keywords: [
     'PAGA',
     'settlement liquidity',
@@ -87,19 +87,26 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'PAGA — Liquidity for African FX Operators',
     description: 'Dollars for closed-currency corridors',
-    url: 'https://www.gobankless.app',
+    url: 'https://www.mozpaga.xyz',
     siteName: 'PAGA',
     type: 'website',
-    images: ['/assets/core/gobankless-logo.png'],
+    images: [
+      {
+        url: '/assets/core/favicon_io_G/android-chrome-512x512.png',
+        width: 512,
+        height: 512,
+        alt: 'PAGA',
+      },
+    ],
   },
   twitter: {
-    card: 'summary_large_image',
+    card: 'summary',
     title: 'PAGA — Liquidity for African FX Operators',
     description: 'Dollars for closed-currency corridors',
-    images: ['/assets/core/gobankless-logo.png'],
+    images: ['/assets/core/favicon_io_G/android-chrome-512x512.png'],
   },
   alternates: {
-    canonical: 'https://www.gobankless.app',
+    canonical: 'https://www.mozpaga.xyz',
   },
 }
 
@@ -139,8 +146,8 @@ export default function RootLayout({
               '@type': 'FinancialService',
               name: 'PAGA',
               description: 'Settlement-liquidity for closed-currency corridors.',
-              url: 'https://www.gobankless.app',
-              logo: 'https://www.gobankless.app/assets/core/gobankless-logo.png',
+              url: 'https://www.mozpaga.xyz',
+              logo: 'https://www.mozpaga.xyz/assets/core/favicon_io_G/android-chrome-512x512.png',
             }),
           }}
         />
