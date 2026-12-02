@@ -35,8 +35,9 @@ import ProfilePreviewSheetWrapper from '@/components/ProfilePreviewSheetWrapper'
 import FirebaseAuthListener from '@/components/FirebaseAuthListener'
 
 export const metadata: Metadata = {
-  title: 'Liquidity for closed-currency corridors',
-  description: 'Settlement-liquidity for closed-currency corridors.',
+  title: 'Dollars that find a way through',
+  description:
+    'PAGA agents get your payments through where banks and stablecoins stall.',
   applicationName: 'PAGA',
   metadataBase: new URL('https://www.mozpaga.xyz'),
   keywords: [
@@ -85,8 +86,9 @@ export const metadata: Metadata = {
   },
   manifest: '/assets/core/favicon_io_G/site.webmanifest',
   openGraph: {
-    title: 'PAGA — Liquidity for African FX Operators',
-    description: 'Dollars for closed-currency corridors',
+    title: 'Dollars that find a way through',
+    description:
+      'PAGA agents get your payments through where banks and stablecoins stall.',
     url: 'https://www.mozpaga.xyz',
     siteName: 'PAGA',
     type: 'website',
@@ -101,8 +103,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary',
-    title: 'PAGA — Liquidity for African FX Operators',
-    description: 'Dollars for closed-currency corridors',
+    title: 'Dollars that find a way through',
+    description:
+      'PAGA agents get your payments through where banks and stablecoins stall.',
     images: ['/assets/core/favicon_io_G/android-chrome-512x512.png'],
   },
   alternates: {
@@ -145,7 +148,9 @@ export default function RootLayout({
               '@context': 'https://schema.org',
               '@type': 'FinancialService',
               name: 'PAGA',
-              description: 'Settlement-liquidity for closed-currency corridors.',
+              description:
+                'PAGA agents get your payments through where banks and stablecoins stall.',
+              slogan: 'Dollars that find a way through',
               url: 'https://www.mozpaga.xyz',
               logo: 'https://www.mozpaga.xyz/assets/core/favicon_io_G/android-chrome-512x512.png',
             }),
