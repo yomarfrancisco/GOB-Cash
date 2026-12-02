@@ -5,6 +5,14 @@
  *   idle (withdrawableNowUsd) → offered → used/committed → (settle) idle or out
  *   redemptionRequested ⊆ used until cycle release
  *
+ * Part 27 Stage 1 mapping (names differ; semantics):
+ *   available  ≈ idle
+ *   committed  ≈ offered  (deposit auto-commits into the FIFO offer book)
+ *   in use     ≈ used
+ *   pending withdrawal ≈ redemptionRequested
+ * Note: Firestore still dual-writes `committedUsdc` as an alias of `usedUsdc`
+ * for older clients — do not read that field as Part 27 "committed".
+ *
  * Rules (locked):
  * - Fill: mandate-eligible, then FIFO by offer time
  * - Idle redeem: immediate (leaves the book)
@@ -24,6 +32,7 @@ export type CapitalBuckets = {
 }
 
 export type CapitalEventKind =
+  | 'deposit_confirmed'
   | 'offer'
   | 'cancel_offer'
   | 'commit'

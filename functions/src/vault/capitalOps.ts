@@ -87,6 +87,57 @@ function asOffer(id: string, data: FirebaseFirestore.DocumentData): CapitalOffer
   }
 }
 
+/**
+ * Part 27 Stage 1 — Deposit = commit.
+ * After a Phantom (or agent) on-chain credit lands as idle, immediately enqueue
+ * it in the FIFO offer book so it can be filled next cycle without a separate
+ * "commit" tap. Uses a permissive allocation cap so human deposits are not
+ * blocked by an unset agent mandate.
+ */
+export async function capitalAutoCommitDeposit(params: {
+  uid: string
+  amountUsdc: number
+  source: 'phantom_deposit' | 'agent_deposit'
+}): Promise<{ offerId: string; amountUsdc: number } | null> {
+  const amount = roundUsdc(params.amountUsdc)
+  if (!(amount > 0)) return null
+
+  let minReturnPct = 0
+  let maxCommitmentHours = 48
+  try {
+    const agentSnap = await agentRef(params.uid).get()
+    const m = (agentSnap.data()?.mandate || {}) as Record<string, unknown>
+    if (Number(m.minReturnPct) > 0) minReturnPct = Number(m.minReturnPct)
+    if (Number(m.maxCommitmentHours) > 0) maxCommitmentHours = Number(m.maxCommitmentHours)
+  } catch {
+    // Defaults are fine for manual providers.
+  }
+
+  try {
+    await appendEvent(params.uid, 'deposit_confirmed', amount, { source: params.source })
+    const result = await capitalOffer({
+      uid: params.uid,
+      amountUsdc: amount,
+      mandate: {
+        // Cap at least this deposit — Stage 1 does not gate human deposits on mandate max.
+        maxAllocationUsdc: Math.max(amount, 1_000_000),
+        corridors: [CAPITAL_CORRIDOR],
+        minReturnPct,
+        maxCommitmentHours,
+      },
+    })
+    return result
+  } catch (err) {
+    functions.logger.warn('capitalAutoCommitDeposit failed; idle credit kept', {
+      uid: params.uid,
+      amount,
+      source: params.source,
+      err: err instanceof Error ? err.message : String(err),
+    })
+    return null
+  }
+}
+
 /** Agent: move idle USDC into an open offer (FIFO queue). */
 export async function capitalOffer(params: {
   uid: string

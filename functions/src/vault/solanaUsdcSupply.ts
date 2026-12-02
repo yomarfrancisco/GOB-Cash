@@ -533,6 +533,18 @@ async function creditSupply(params: {
   } catch (err) {
     functions.logger.warn('earnOnboarding after creditSupply', err)
   }
+
+  // Part 27 Stage 1: deposit = commit (idle → FIFO offer book).
+  try {
+    const { capitalAutoCommitDeposit } = await import('./capitalOps')
+    await capitalAutoCommitDeposit({
+      uid,
+      amountUsdc,
+      source: 'phantom_deposit',
+    })
+  } catch (err) {
+    functions.logger.warn('auto-commit after creditSupply failed', err)
+  }
 }
 
 export const vault_createUsdcSupply = functions

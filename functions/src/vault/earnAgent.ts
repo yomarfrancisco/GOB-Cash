@@ -577,7 +577,9 @@ export const vault_mcpEarnAgent = functions
       }
 
       if (tool === 'supply') {
-        // Offer already-deposited idle USDC into the cycle (not a deposit).
+        // Legacy: offer idle USDC into the cycle. New Phantom/agent deposits
+        // auto-commit on credit (capitalAutoCommitDeposit) — use this for
+        // residual idle that was never committed.
         checkSupplyAgainstMandate(mandate, Number(body.amountUsdc) || 0)
         const result = await capitalOffer({
           uid,
