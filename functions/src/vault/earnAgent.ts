@@ -645,7 +645,7 @@ export const vault_mcpEarnAgent = functions
           api_key: apiKey,
           agent_name: name,
           mandate,
-          mcp_server: MCP_URL,
+          mcp_server: MCP_URL_PUBLIC,
           note: 'Store api_key securely. Use Authorization: Bearer <api_key> for tools.',
         })
         return
