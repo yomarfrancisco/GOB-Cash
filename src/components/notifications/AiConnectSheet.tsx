@@ -163,7 +163,7 @@ export function AiConnectSheet() {
               <span className={styles.pulse} aria-hidden />
               Waiting for your AI…
             </h2>
-            <p className={styles.body}>Paste it into your AI.</p>
+            <p className={styles.body}>Paste the prompt into your AI assistant chat.</p>
             <hr className={styles.divider} />
             <div className={styles.footer}>
               <span className={styles.expires}>
