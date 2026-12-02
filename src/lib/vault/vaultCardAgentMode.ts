@@ -4,7 +4,7 @@ import { displayAiClientName, type AiClientKind } from '@/lib/desk/aiClientKind'
 
 /**
  * Part 28 — vault card “agent mode” is driven only by the earn vault agent
- * (Cursor / OpenClaw). Desk AI no longer flips the vault card.
+ * (Cursor / OpenClaw / Claude Code). Desk AI no longer flips the vault card.
  */
 export function isVaultCardAgentMode(params: {
   earnAgent: EarnAgentState

@@ -9,7 +9,7 @@ import { ConnectedAiTile } from './AgentLogoStack'
 import styles from './AiFabButton.module.css'
 
 /**
- * Part 28 — same FAB spot. Desk = ChatGPT + Claude. Vault = Cursor + OpenClaw.
+ * Part 28 — same FAB spot. Desk = ChatGPT + Claude. Vault = Cursor + OpenClaw + Claude Code.
  */
 export function AiFabButton() {
   const chromeMode = useDeskChromeStore((s) => s.mode)
@@ -50,8 +50,18 @@ export function AiFabButton() {
         aria-label={waiting ? 'Waiting for vault agent' : 'Connect a vault agent'}
         onClick={() => setAiSheet(waiting ? 'waiting' : 'offer')}
       >
-        <span className={styles.stackTwo}>
-          <span className={styles.stackTile} style={{ left: 16, zIndex: 1 }}>
+        <span className={styles.stack}>
+          <span className={styles.stackTile} style={{ left: 32, zIndex: 1 }}>
+            <Image
+              src="/assets/agents/claude.png"
+              alt=""
+              width={48}
+              height={48}
+              className={styles.stackTileImg}
+              unoptimized
+            />
+          </span>
+          <span className={styles.stackTile} style={{ left: 16, zIndex: 2 }}>
             <Image
               src="/assets/agents/logo-openclaw.png"
               alt=""
@@ -61,7 +71,7 @@ export function AiFabButton() {
               unoptimized
             />
           </span>
-          <span className={styles.stackTile} style={{ left: 0, zIndex: 2 }}>
+          <span className={styles.stackTile} style={{ left: 0, zIndex: 3 }}>
             <Image
               src="/assets/agents/cursor.png"
               alt=""

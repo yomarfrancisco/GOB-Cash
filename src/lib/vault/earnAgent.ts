@@ -101,7 +101,7 @@ export function buildAgentPrompt(params: { code: string; wallet: string }): stri
     `Pairing code: ${code} (expires in 15 min)`,
     '',
     `1) Pair: POST {"tool":"pair","code":"${code}","name":"Cursor"}`,
-    '   (or name "OpenClaw") → save api_key from the response.',
+    '   (or name "OpenClaw" / "Claude Code") → save api_key from the response.',
     '2) Then call tools with header Authorization: Bearer <api_key>',
     '   Reads: get_position, get_terms, get_capacity, get_withdrawal_status,',
     '           get_cycle_history, get_risk_disclosure, get_opportunity, get_mandate',
@@ -111,7 +111,7 @@ export function buildAgentPrompt(params: { code: string; wallet: string }): stri
     '           withdraw_commitment, request_withdrawal, request_redemption',
     '',
     `You may: read vault terms/capacity/position; propose writes for ${wallet}.`,
-    'Use Cursor or OpenClaw (HTTP/MCP). Mutating calls without SIWS return a challenge.',
+    'Use Cursor, OpenClaw or Claude Code (HTTP/MCP). Mutating calls without SIWS return a challenge.',
     'Never send funds except the registered agent / deposit wallet.',
     'PAGA never holds your keys.',
   ].join('\n')

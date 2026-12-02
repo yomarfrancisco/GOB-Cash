@@ -12,7 +12,7 @@ const STACK: Record<StackSize, { tile: number; overlap: number; containScale: nu
   sm: { tile: 22, overlap: 10, containScale: 0.72 },
 }
 
-/** Desk = ChatGPT + Claude. Vault = Cursor + OpenClaw. */
+/** Desk = ChatGPT + Claude. Vault = Cursor + OpenClaw + Claude Code. */
 export function AgentLogoStack({
   size = 'md',
   variant = 'desk',
@@ -29,7 +29,9 @@ export function AgentLogoStack({
       className={styles.logoStack}
       style={{ height: s.tile }}
       aria-label={
-        desk ? 'Works with ChatGPT or Claude' : 'Works with Cursor or OpenClaw'
+        desk
+          ? 'Works with ChatGPT or Claude'
+          : 'Works with Cursor, OpenClaw or Claude Code'
       }
     >
       {desk ? (
@@ -77,7 +79,7 @@ export function AgentLogoStack({
           <span
             className={styles.logoTile}
             style={{
-              zIndex: 2,
+              zIndex: 3,
               width: s.tile,
               height: s.tile,
               borderRadius: radius,
@@ -95,7 +97,7 @@ export function AgentLogoStack({
           <span
             className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoOpenclaw}`}
             style={{
-              zIndex: 1,
+              zIndex: 2,
               width: s.tile,
               height: s.tile,
               borderRadius: radius,
@@ -104,6 +106,25 @@ export function AgentLogoStack({
           >
             <Image
               src="/assets/agents/logo-openclaw.png"
+              alt=""
+              width={s.tile}
+              height={s.tile}
+              className={styles.logoImg}
+              unoptimized
+            />
+          </span>
+          <span
+            className={`${styles.logoTile} ${styles.logoOverlap}`}
+            style={{
+              zIndex: 1,
+              width: s.tile,
+              height: s.tile,
+              borderRadius: radius,
+              marginLeft: -s.overlap,
+            }}
+          >
+            <Image
+              src="/assets/agents/claude.png"
               alt=""
               width={s.tile}
               height={s.tile}
