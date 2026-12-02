@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
+import { useDeskChromeStore } from '@/store/deskChrome'
 import { useRoutingAiStore } from '@/store/routingAi'
+import { useEarnAgentStore } from '@/store/earnAgent'
 import { cancelDeskAiWaiting, copyDeskAiPrompt } from '@/lib/desk/copyDeskAiPrompt'
+import { cancelVaultAiWaiting, copyVaultAiPrompt } from '@/lib/vault/copyVaultAiPrompt'
 import { AgentLogoStack } from './AgentLogoStack'
 import styles from './AiConnectSheet.module.css'
 
@@ -30,22 +33,43 @@ function CopyIcon() {
   )
 }
 
-/** Part 25 offer + waiting sheets above the FAB. */
+/** Part 28 — desk vs vault offer + waiting sheets above the FAB. */
 export function AiConnectSheet() {
+  const chromeMode = useDeskChromeStore((s) => s.mode)
+  const isVault = chromeMode === 'earn'
   const aiSheet = useRoutingAiStore((s) => s.aiSheet)
   const setAiSheet = useRoutingAiStore((s) => s.setAiSheet)
-  const aiState = useRoutingAiStore((s) => s.aiState)
-  const pairingExpiresAtMs = useRoutingAiStore((s) => s.pairingExpiresAtMs)
+  const deskAiState = useRoutingAiStore((s) => s.aiState)
+  const deskExpiresAtMs = useRoutingAiStore((s) => s.pairingExpiresAtMs)
+  const earnAgent = useEarnAgentStore((s) => s.agent)
+  const waitingPrompt = useEarnAgentStore((s) => s.waitingPrompt)
   const [offerPhase, setOfferPhase] = useState<CopyPhase>('idle')
   const [againPhase, setAgainPhase] = useState<CopyPhase>('idle')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [cancelling, setCancelling] = useState(false)
 
+  const vaultWaiting = earnAgent.status === 'waiting' || Boolean(waitingPrompt)
+  const vaultExpiresAtMs = earnAgent.pairingExpiresAtMs
+  const waitingActive = isVault
+    ? vaultWaiting
+    : deskAiState === 'waiting'
+  const pairingExpiresAtMs = isVault ? vaultExpiresAtMs : deskExpiresAtMs
+
   useEffect(() => {
-    if (aiState === 'connected' && aiSheet !== 'none') {
+    if (!isVault && deskAiState === 'connected' && aiSheet !== 'none') {
       setAiSheet('none')
     }
-  }, [aiState, aiSheet, setAiSheet])
+  }, [isVault, deskAiState, aiSheet, setAiSheet])
+
+  useEffect(() => {
+    if (
+      isVault &&
+      (earnAgent.status === 'active' || earnAgent.status === 'paused') &&
+      aiSheet !== 'none'
+    ) {
+      setAiSheet('none')
+    }
+  }, [isVault, earnAgent.status, aiSheet, setAiSheet])
 
   useEffect(() => {
     if (aiSheet === 'offer') setOfferPhase('idle')
@@ -53,25 +77,26 @@ export function AiConnectSheet() {
   }, [aiSheet])
 
   useEffect(() => {
-    if (aiSheet !== 'waiting' && aiState !== 'waiting') return
+    if (aiSheet !== 'waiting' && !waitingActive) return
     const id = window.setInterval(() => setNowMs(Date.now()), 250)
     return () => window.clearInterval(id)
-  }, [aiSheet, aiState])
+  }, [aiSheet, waitingActive])
 
   useEffect(() => {
-    if (aiState !== 'waiting' || pairingExpiresAtMs == null) return
+    if (!waitingActive || pairingExpiresAtMs == null) return
     if (nowMs < pairingExpiresAtMs) return
-    // Clear server waiting or subscribeDeskAgent will revive it.
-    void cancelDeskAiWaiting()
-  }, [aiState, pairingExpiresAtMs, nowMs])
+    if (isVault) void cancelVaultAiWaiting()
+    else void cancelDeskAiWaiting()
+  }, [waitingActive, pairingExpiresAtMs, nowMs, isVault])
 
   if (aiSheet === 'none') return null
 
   const dismiss = () => {
     if (offerPhase === 'preparing' || offerPhase === 'copied' || cancelling) return
-    if (aiSheet === 'waiting' || aiState === 'waiting') {
+    if (aiSheet === 'waiting' || waitingActive) {
       setCancelling(true)
-      void cancelDeskAiWaiting().finally(() => {
+      const cancel = isVault ? cancelVaultAiWaiting() : cancelDeskAiWaiting()
+      void cancel.finally(() => {
         setCancelling(false)
         setAiSheet('none')
       })
@@ -83,7 +108,9 @@ export function AiConnectSheet() {
   const onOfferCopy = async () => {
     if (offerPhase !== 'idle') return
     setOfferPhase('preparing')
-    const result = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: false })
+    const result = isVault
+      ? await copyVaultAiPrompt({ forceFresh: false, advanceSheet: false })
+      : await copyDeskAiPrompt({ forceFresh: false, advanceSheet: false })
     if (!result.paired) {
       setOfferPhase('idle')
       return
@@ -95,26 +122,44 @@ export function AiConnectSheet() {
       }, 700)
       return
     }
-    // Paired but clipboard blocked — go to waiting so Copy again is gesture-only.
     useRoutingAiStore.getState().setAiSheet('waiting')
   }
 
   const onCopyAgain = async () => {
     if (againPhase !== 'idle') return
-    const store = useRoutingAiStore.getState()
-    const needsPrepare =
-      !store.lastPrompt ||
-      store.pairingExpiresAtMs == null ||
-      store.pairingExpiresAtMs - Date.now() < 30_000
-    if (needsPrepare) setAgainPhase('preparing')
-    const result = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: true })
-    if (!result.copied) {
-      setAgainPhase('idle')
-      return
+    if (isVault) {
+      const earn = useEarnAgentStore.getState()
+      const needsPrepare =
+        !earn.waitingPrompt ||
+        earn.agent.pairingExpiresAtMs == null ||
+        earn.agent.pairingExpiresAtMs - Date.now() < 30_000
+      if (needsPrepare) setAgainPhase('preparing')
+      const result = await copyVaultAiPrompt({ forceFresh: false, advanceSheet: true })
+      if (!result.copied) {
+        setAgainPhase('idle')
+        return
+      }
+    } else {
+      const store = useRoutingAiStore.getState()
+      const needsPrepare =
+        !store.lastPrompt ||
+        store.pairingExpiresAtMs == null ||
+        store.pairingExpiresAtMs - Date.now() < 30_000
+      if (needsPrepare) setAgainPhase('preparing')
+      const result = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: true })
+      if (!result.copied) {
+        setAgainPhase('idle')
+        return
+      }
     }
     setAgainPhase('copied')
     window.setTimeout(() => setAgainPhase('idle'), 1200)
   }
+
+  const title = isVault ? 'Let an agent manage your vault.' : 'Ask your AI about your desk.'
+  const body = isVault
+    ? 'Paste into Cursor or OpenClaw. It can check capacity, deposit and withdraw within your limits.'
+    : 'Paste into ChatGPT or Claude. It can see your rates and payments.'
 
   return (
     <div className={styles.scrim} role="presentation" onClick={dismiss}>
@@ -127,13 +172,10 @@ export function AiConnectSheet() {
         {aiSheet === 'offer' ? (
           <>
             <div className={styles.header}>
-              <AgentLogoStack />
-              <h2 className={styles.title}>Let your AI run your desk.</h2>
+              <AgentLogoStack variant={isVault ? 'vault' : 'desk'} />
+              <h2 className={styles.title}>{title}</h2>
             </div>
-            <p className={styles.body}>
-              Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw. It can see your payments,
-              split payouts and hold or earn.
-            </p>
+            <p className={styles.body}>{body}</p>
             <button
               type="button"
               className={
@@ -161,9 +203,13 @@ export function AiConnectSheet() {
           <>
             <h2 className={styles.waitingTitle}>
               <span className={styles.pulse} aria-hidden />
-              Waiting for your AI…
+              {isVault ? 'Waiting for your agent…' : 'Waiting for your AI…'}
             </h2>
-            <p className={styles.body}>Paste the prompt into your AI assistant chat.</p>
+            <p className={styles.body}>
+              {isVault
+                ? 'Paste the prompt into Cursor or OpenClaw.'
+                : 'Paste the prompt into ChatGPT or Claude.'}
+            </p>
             <hr className={styles.divider} />
             <div className={styles.footer}>
               <span className={styles.expires}>

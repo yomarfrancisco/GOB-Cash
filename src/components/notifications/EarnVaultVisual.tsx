@@ -11,7 +11,6 @@ import { requestVaultUsdcWithdrawal } from '@/lib/vault/requestVaultWithdrawFlow
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
 import { useEarnAgentStore } from '@/store/earnAgent'
-import { useRoutingAiStore } from '@/store/routingAi'
 import {
   isVaultCardAgentMode,
   vaultCardAgentWallet,
@@ -130,11 +129,7 @@ export function EarnVaultVisual({
   const manageOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageOpen = useEarnAgentStore((s) => s.setManageOpen)
   const agent = useEarnAgentStore((s) => s.agent)
-  const deskAiState = useRoutingAiStore((s) => s.aiState)
-  const agentMode = isVaultCardAgentMode({
-    earnAgent: agent,
-    deskAiState,
-  })
+  const agentMode = isVaultCardAgentMode({ earnAgent: agent })
   const depositsPaused = position.depositsPaused === true
 
   useEffect(() => {

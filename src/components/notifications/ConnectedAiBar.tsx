@@ -79,7 +79,7 @@ export function ConnectedAiBar() {
         disabled={busy}
         aria-label="Waiting for your AI — tap to copy prompt again"
       >
-        <AgentLogoStack size="sm" />
+        <AgentLogoStack size="sm" variant="desk" />
         <span className={styles.label}>
           Waiting for your AI…{' '}
           <span className={styles.countdown}>{formatCountdown(left)}</span>
@@ -100,7 +100,7 @@ export function ConnectedAiBar() {
       disabled={busy}
       aria-label="AI not connected — tap to copy prompt"
     >
-      <AgentLogoStack size="sm" />
+      <AgentLogoStack size="sm" variant="desk" />
       <span className={styles.label}>AI not connected</span>
       <span className={styles.connectCta}>{busy ? '…' : 'Connect ›'}</span>
     </button>

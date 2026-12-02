@@ -1,27 +1,22 @@
 import type { EarnAgentState } from '@/lib/vault/earnAgent'
 import { isVaultAgentMode } from '@/store/earnAgent'
-import type { RoutingAiState } from '@/store/routingAi'
 import { displayAiClientName, type AiClientKind } from '@/lib/desk/aiClientKind'
 
 /**
- * Part 27 vault card “agent mode”: driven by the earn vault agent **or**
- * a connected desk AI (ChatGPT / Claude / Cursor via the FAB prompt).
+ * Part 28 — vault card “agent mode” is driven only by the earn vault agent
+ * (Cursor / OpenClaw). Desk AI no longer flips the vault card.
  */
 export function isVaultCardAgentMode(params: {
   earnAgent: EarnAgentState
-  deskAiState: RoutingAiState
 }): boolean {
-  if (isVaultAgentMode(params.earnAgent)) return true
-  return params.deskAiState === 'connected'
+  return isVaultAgentMode(params.earnAgent)
 }
 
 export function vaultCardAgentLabel(params: {
   earnAgent: EarnAgentState
-  deskName: string | null
-  deskClientKind?: AiClientKind
 }): string {
   if (params.earnAgent.name) return params.earnAgent.name
-  return displayAiClientName(params.deskClientKind || 'unknown', params.deskName)
+  return displayAiClientName('cursor', 'Cursor')
 }
 
 export function vaultCardAgentWallet(params: {
@@ -34,6 +29,18 @@ export function vaultCardAgentWallet(params: {
     params.linkedSolanaWallet ||
     null
   )
+}
+
+export function vaultCardAgentKind(params: {
+  earnAgent: EarnAgentState
+}): AiClientKind {
+  const n = String(params.earnAgent.name || '')
+    .trim()
+    .toLowerCase()
+  if (n.includes('openclaw') || n.includes('claw')) return 'openclaw'
+  if (n.includes('cursor')) return 'cursor'
+  // Default vault pairing surface is Cursor.
+  return 'cursor'
 }
 
 export function shortenWalletForToast(addr: string | null | undefined): string {

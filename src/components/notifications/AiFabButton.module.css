@@ -24,6 +24,13 @@
   display: block;
 }
 
+.stackTwo {
+  position: relative;
+  width: 64px; /* 48 + 16 overlap */
+  height: 48px;
+  display: block;
+}
+
 .stackTile {
   position: absolute;
   top: 0;

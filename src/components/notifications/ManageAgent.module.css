@@ -39,7 +39,7 @@
 }
 
 .identityCard {
-  margin-top: 22px;
+  margin-top: 4px;
   border: 1px solid #e2ded3;
   border-radius: 18px;
   background: #fff;
@@ -49,15 +49,61 @@
   gap: 12px;
 }
 
-.initials {
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: #18181b;
-  color: #fff;
-  font-size: 14px;
+.canCard {
+  margin-top: 14px;
+  border: 1px solid #e2ded3;
+  border-radius: 18px;
+  background: #fff;
+  padding: 16px 16px 6px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.canTitle {
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8e8e93;
+  flex: 1;
+}
+
+.canList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.canRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 0;
+  border-top: 1px solid #ece8dd;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #18181b;
+}
+
+.canRow:first-of-type {
+  border-top: none;
+}
+
+.tick {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 999px;
+  background: #ddf3e8;
+  color: #2f7a55;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -108,12 +154,6 @@
   border-radius: 18px;
   background: #fff;
   padding: 16px 16px 6px;
-}
-
-.limitsTitle {
-  font-size: 16px;
-  font-weight: 700;
-  margin-bottom: 4px;
 }
 
 .limitsList {

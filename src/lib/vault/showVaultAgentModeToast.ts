@@ -11,6 +11,7 @@ export function agentAvatarForKind(kind: AiClientKind): string {
   if (kind === 'claude') return '/assets/agents/claude.png'
   if (kind === 'cursor') return '/assets/agents/cursor.png'
   if (kind === 'chatgpt') return '/assets/agents/chatgpt.jpg'
+  if (kind === 'openclaw') return '/assets/agents/logo-openclaw.png'
   return '/assets/benjamin_grey_square.png'
 }
 

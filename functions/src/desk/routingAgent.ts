@@ -116,7 +116,7 @@ function buildPrompt(code: string): string {
     '',
     '=== Connect ===',
     `Add MCP/connector: ${CHATGPT_PUBLIC_MCP_URL} (Auth: None).`,
-    `Call tool pair with code "${code}" and name "Claude", "ChatGPT", or "Cursor". Save api_key.`,
+    `Call tool pair with code "${code}" and name "Claude" or "ChatGPT". Save api_key.`,
     `Or POST ${DESK_PUBLIC_PAIR_URL} {"code":"${code}","name":"Claude"} → save api_key.`,
     `Then call get_rates / get_payments / get_linked_banks with api_key (POST ${DESK_PUBLIC_HTTP_BASE}/get_rates).`,
     `OpenAPI: ${CHATGPT_PUBLIC_OPENAPI_URL}`,

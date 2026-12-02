@@ -1803,6 +1803,10 @@ export function NotificationsList({
   useEffect(() => {
     const feed = listRootRef.current?.closest('[data-desk-feed]')
     if (!(feed instanceof HTMLElement)) return
+    // Part 28: one FAB, mode-local sheet — dismiss when switching desk ↔ vault.
+    useRoutingAiStore.getState().setAiSheet('none')
+    setYourAiOpen(false)
+    setManageAgentOpen(false)
     if (deskChromeMode === 'earn') {
       bottomPinnedRef.current = false
       feed.scrollTop = 0
@@ -1814,8 +1818,6 @@ export function NotificationsList({
       })
       return
     }
-    setManageAgentOpen(false)
-    setYourAiOpen(false)
     bottomPinnedRef.current = true
     feed.scrollTop = feed.scrollHeight
     setAiFabAtBottom(true)
@@ -2023,14 +2025,15 @@ export function NotificationsList({
 
   const hasFirstPaidOut = paidOutItems.length > 0
   const hasVaultDeposit = vaultSupplied > 0
-  // Phantom: always (even before first desk cycle). Desk: first paid-out/deposit + bottom of scroll.
+  // Vault FAB always on earn. Desk FAB after first paid-out/deposit + bottom of scroll.
   const showAiFab =
     !yourAiOpen &&
     !manageAgentOpen &&
-    routingAiState !== 'none' &&
     (deskChromeMode === 'earn'
       ? true
-      : (hasFirstPaidOut || hasVaultDeposit) && aiFabAtBottom)
+      : routingAiState !== 'none' &&
+        (hasFirstPaidOut || hasVaultDeposit) &&
+        aiFabAtBottom)
 
   return (
     <>
@@ -2042,11 +2045,7 @@ export function NotificationsList({
         <div className={`${styles.activityContainer} ${styles.deskFeed}`} ref={listRootRef}>
           {yourAiOpen ? (
             <div className={styles.activityList}>
-              <YourAiPage
-                onBack={() => setYourAiOpen(false)}
-                showDeskSection={hasFirstPaidOut}
-                showVaultSection={hasVaultDeposit}
-              />
+              <YourAiPage onBack={() => setYourAiOpen(false)} />
             </div>
           ) : deskChromeMode === 'earn' ? (
             <div className={styles.activityList}>
