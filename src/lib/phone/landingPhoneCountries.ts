@@ -61,7 +61,8 @@ export const LANDING_PHONE_COUNTRIES: Record<LandingPhoneCountry, LandingPhoneCo
       placeholder: '82 123 4567',
       maxDigits: 9,
       label: 'South Africa',
-      headlineIn: 'Rand',
+      // Corridor pitch stays Meticais→Rand; “Rand in. Rand out.” reads broken.
+      headlineIn: 'Meticais',
       stripLeadingZero: true,
     },
     LS: {
