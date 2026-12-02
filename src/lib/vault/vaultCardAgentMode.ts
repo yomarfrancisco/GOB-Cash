@@ -1,4 +1,5 @@
-import { isVaultAgentMode, type EarnAgentState } from '@/lib/vault/earnAgent'
+import type { EarnAgentState } from '@/lib/vault/earnAgent'
+import { isVaultAgentMode } from '@/store/earnAgent'
 import type { RoutingAiState } from '@/store/routingAi'
 import { displayAiClientName, type AiClientKind } from '@/lib/desk/aiClientKind'
 
