@@ -33,6 +33,7 @@ import { YourAiPage } from '@/components/notifications/YourAiPage'
 import { AiFabButton } from '@/components/notifications/AiFabButton'
 import { AiDeskToast } from '@/components/notifications/AiDeskToast'
 import { AiConnectSheet } from '@/components/notifications/AiConnectSheet'
+import { SignPhantomSiwsSheet } from '@/components/notifications/SignPhantomSiwsSheet'
 import { useVaultStore } from '@/store/vault'
 import { RoutingAiConnectedFeed } from '@/components/notifications/RoutingAiConnectedFeed'
 import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
@@ -2186,6 +2187,7 @@ export function NotificationsList({
       )}
       {showAiFab ? <AiFabButton /> : null}
       {showAiFab || aiSheet !== 'none' ? <AiConnectSheet /> : null}
+      {deskChromeMode === 'earn' ? <SignPhantomSiwsSheet /> : null}
       <AiDeskToast />
     </>
   )

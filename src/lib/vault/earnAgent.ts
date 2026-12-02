@@ -8,6 +8,16 @@ export type EarnAgentMandate = {
   redeemToWallet: string | null
 }
 
+export type PendingSiws = {
+  action: string | null
+  tool: string | null
+  statement: string | null
+  address: string
+  message: string
+  expiresAtMs: number
+  createdAtMs: number | null
+}
+
 export type EarnAgentState = {
   status: EarnAgentStatus
   name: string | null
@@ -18,6 +28,8 @@ export type EarnAgentState = {
   pairingExpiresAtMs: number | null
   lastActionText: string | null
   lastActionAtMs: number | null
+  /** Agent write waiting for owner Phantom signature in-app. */
+  pendingSiws: PendingSiws | null
   mandate: EarnAgentMandate
   updatedAtMs: number | null
 }
@@ -39,8 +51,36 @@ export const EMPTY_EARN_AGENT: EarnAgentState = {
   pairingExpiresAtMs: null,
   lastActionText: null,
   lastActionAtMs: null,
+  pendingSiws: null,
   mandate: { ...DEFAULT_MANDATE },
   updatedAtMs: null,
+}
+
+function parsePendingSiws(raw: unknown): PendingSiws | null {
+  if (!raw || typeof raw !== 'object') return null
+  const p = raw as Record<string, unknown>
+  const challenge =
+    p.challenge && typeof p.challenge === 'object'
+      ? (p.challenge as Record<string, unknown>)
+      : null
+  const message =
+    p.message != null
+      ? String(p.message)
+      : challenge?.message != null
+        ? String(challenge.message)
+        : ''
+  const expiresAtMs = Number(p.expiresAtMs || challenge?.expiresAtMs) || 0
+  const address = String(p.address || challenge?.address || '').trim()
+  if (!message || !expiresAtMs || Date.now() > expiresAtMs) return null
+  return {
+    action: p.action == null ? null : String(p.action),
+    tool: p.tool == null ? null : String(p.tool),
+    statement: p.statement == null ? null : String(p.statement),
+    address,
+    message,
+    expiresAtMs,
+    createdAtMs: p.createdAtMs == null ? null : Number(p.createdAtMs) || null,
+  }
 }
 
 export function parseEarnAgent(raw: unknown): EarnAgentState {
@@ -71,6 +111,7 @@ export function parseEarnAgent(raw: unknown): EarnAgentState {
       o.pairingExpiresAtMs == null ? null : Number(o.pairingExpiresAtMs) || null,
     lastActionText: o.lastActionText == null ? null : String(o.lastActionText),
     lastActionAtMs: o.lastActionAtMs == null ? null : Number(o.lastActionAtMs) || null,
+    pendingSiws: parsePendingSiws(o.pendingSiws),
     mandate: {
       maxAllocationUsdc: Math.max(
         0,
@@ -108,7 +149,7 @@ export function buildAgentPrompt(params: { code: string; wallet: string }): stri
     '',
     '=== First-job tools (use these) ===',
     'Reads: get_mandate, get_capacity, get_position, get_terms, get_withdrawal_status',
-    'Wallet once: register_agent_wallet — if needsSiws, show challenge.message and WAIT for me to paste siws.signature (base58). Never invent a signature.',
+    'Wallet once: register_agent_wallet — if needsSiws, tell me to open PAGA Earn and tap Sign with Phantom. Never invent a signature.',
     'Deposit: deposit_instructions (optional amountUsdc) → I pay solanaPayUrl from the agent wallet. Confirmed deposits auto-commit.',
     'Idle residual only: commit_to_cycle / supply',
     'Withdraw idle/offered: request_withdrawal (SIWS). Destination is the agent/deposit wallet only — no destination field.',
@@ -116,7 +157,7 @@ export function buildAgentPrompt(params: { code: string; wallet: string }): stri
     '=== Rules ===',
     `Preferred redeem / agent wallet hint: ${wallet}`,
     'Stay inside get_mandate limits. Do not call claim_rewards.',
-    'When a write returns needsSiws: print the challenge, stop, wait for my signature, then retry with siws:{message,signature,address}.',
+    'When a write returns needsSiws: stop and tell me "Open PAGA Earn → Sign with Phantom". Do not ask me to paste a signature into chat.',
     'PAGA never holds keys. Do not call *.cloudfunctions.net unless mozpaga fails.',
     `Firebase fallback: ${EARN_AGENT_HTTP_FIREBASE}`,
   ].join('\n')

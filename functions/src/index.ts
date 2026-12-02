@@ -109,6 +109,7 @@ export {
   vault_setAgentStatus,
   vault_revokeAgent,
   vault_updateAgentMandate,
+  vault_completePendingSiws,
   vault_mcpEarnAgent,
   vault_expireAgentPairings,
 } from './vault/earnAgent'

@@ -105,6 +105,38 @@ function asMandate(raw: unknown, redeemFallback: string | null): Mandate {
   }
 }
 
+function publicPendingSiws(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return null
+  const p = raw as Record<string, unknown>
+  const challenge =
+    p.challenge && typeof p.challenge === 'object'
+      ? (p.challenge as Record<string, unknown>)
+      : null
+  const expiresAtMs = Number(p.expiresAtMs || challenge?.expiresAtMs) || 0
+  if (!expiresAtMs || Date.now() > expiresAtMs) return null
+  const message =
+    challenge?.message != null
+      ? String(challenge.message)
+      : p.message != null
+        ? String(p.message)
+        : ''
+  if (!message) return null
+  return {
+    action: p.action == null ? null : String(p.action),
+    tool: p.tool == null ? null : String(p.tool),
+    statement: p.statement == null ? null : String(p.statement),
+    address: String(p.address || challenge?.address || ''),
+    message,
+    challenge,
+    propose:
+      p.propose && typeof p.propose === 'object'
+        ? (p.propose as Record<string, unknown>)
+        : null,
+    createdAtMs: p.createdAtMs == null ? null : Number(p.createdAtMs) || null,
+    expiresAtMs,
+  }
+}
+
 function publicAgent(data: admin.firestore.DocumentData | undefined) {
   const mandate = asMandate(data?.mandate, data?.mandate?.redeemToWallet ?? null)
   return {
@@ -120,8 +152,111 @@ function publicAgent(data: admin.firestore.DocumentData | undefined) {
       data?.pairingExpiresAtMs == null ? null : Number(data.pairingExpiresAtMs) || null,
     lastActionText: data?.lastActionText == null ? null : String(data.lastActionText),
     lastActionAtMs: data?.lastActionAtMs == null ? null : Number(data.lastActionAtMs) || null,
+    pendingSiws: publicPendingSiws(data?.pendingSiws),
     mandate,
     updatedAtMs: data?.updatedAtMs == null ? null : Number(data.updatedAtMs) || null,
+  }
+}
+
+async function savePendingSiws(params: {
+  uid: string
+  action: string
+  tool: string
+  challenge: { address: string; statement: string; message: string; expiresAtMs: number } & Record<
+    string,
+    unknown
+  >
+  propose?: Record<string, unknown> | null
+}) {
+  const now = Date.now()
+  await agentRef(params.uid).set(
+    {
+      pendingSiws: {
+        action: params.action,
+        tool: params.tool,
+        statement: params.challenge.statement,
+        address: params.challenge.address,
+        message: params.challenge.message,
+        challenge: params.challenge,
+        propose: params.propose || null,
+        createdAtMs: now,
+        expiresAtMs: params.challenge.expiresAtMs,
+      },
+      updatedAtMs: now,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  )
+}
+
+async function clearPendingSiws(uid: string) {
+  await agentRef(uid).set(
+    {
+      pendingSiws: admin.firestore.FieldValue.delete(),
+      updatedAtMs: Date.now(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  )
+}
+
+async function createAgentDepositIntent(uid: string, amountUsdc: unknown) {
+  await assertDepositsOpen()
+  const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
+  const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+  const bs58 = (await import('bs58')).default
+  const reference = bs58.encode(crypto.randomBytes(32))
+  const supplyId = db().collection('_').doc().id
+  const amountHint =
+    amountUsdc != null && Number(amountUsdc) > 0 ? Number(amountUsdc) : null
+  const payParams = new URLSearchParams()
+  payParams.set('spl-token', USDC_MINT)
+  payParams.set('reference', reference)
+  payParams.set('label', 'PAGA')
+  payParams.set('message', 'Supply USDC to PAGA')
+  if (amountHint != null) payParams.set('amount', String(amountHint))
+  const solanaPayUrl = `solana:${TREASURY}?${payParams.toString()}`
+  const now = Date.now()
+  await db()
+    .collection('users')
+    .doc(uid)
+    .collection('vaultSupplies')
+    .doc(supplyId)
+    .set({
+      id: supplyId,
+      uid,
+      reference,
+      status: 'pending',
+      treasury: TREASURY,
+      mint: USDC_MINT,
+      solanaPayUrl,
+      createdAtMs: now,
+      amountUsdc: amountHint,
+      source: 'agent',
+    })
+  await db().collection('vaultSupplyByRef').doc(reference).set({
+    uid,
+    supplyId,
+    status: 'pending',
+    createdAtMs: now,
+  })
+  await positionRef(uid).set(
+    {
+      pendingSupply: { id: supplyId, reference, createdAtMs: now },
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  )
+  return {
+    ok: true as const,
+    supplyId,
+    reference,
+    treasury: TREASURY,
+    mint: USDC_MINT,
+    amountUsdc: amountHint,
+    solanaPayUrl,
+    note:
+      'Sign and send USDC from the agent wallet (or open solanaPayUrl in Phantom). Sender becomes redeemToWallet. PAGA never holds keys.',
   }
 }
 
@@ -168,6 +303,8 @@ async function requireAgentSiwsOrChallenge(params: {
   body: Record<string, unknown>
   action: string
   statement: string
+  tool: string
+  propose?: Record<string, unknown> | null
 }): Promise<{ ok: true } | { needsSiws: true; challenge: unknown }> {
   const agentWallet =
     params.agent.agentWallet == null ? null : String(params.agent.agentWallet)
@@ -182,6 +319,13 @@ async function requireAgentSiwsOrChallenge(params: {
       address: agentWallet,
       statement: params.statement,
       action: params.action,
+    })
+    await savePendingSiws({
+      uid: params.uid,
+      action: params.action,
+      tool: params.tool,
+      challenge,
+      propose: params.propose || null,
     })
     return { needsSiws: true, challenge }
   }
@@ -199,6 +343,7 @@ async function requireAgentSiwsOrChallenge(params: {
     signature: siws.signature,
     expectedAction: params.action,
   })
+  await clearPendingSiws(params.uid).catch(() => undefined)
   return { ok: true }
 }
 
@@ -217,7 +362,7 @@ function buildPrompt(code: string, wallet: string): string {
     '',
     '=== First-job tools (use these) ===',
     'Reads: get_mandate, get_capacity, get_position, get_terms, get_withdrawal_status',
-    'Wallet once: register_agent_wallet — if needsSiws, show challenge.message and WAIT for me to paste siws.signature (base58). Never invent a signature.',
+    'Wallet once: register_agent_wallet — if needsSiws, tell me to open PAGA Earn and tap Sign with Phantom. Never invent a signature.',
     'Deposit: deposit_instructions (optional amountUsdc) → I pay solanaPayUrl from the agent wallet. Confirmed deposits auto-commit.',
     'Idle residual only: commit_to_cycle / supply',
     'Withdraw idle/offered: request_withdrawal (SIWS). Destination is the agent/deposit wallet only — no destination field.',
@@ -225,7 +370,7 @@ function buildPrompt(code: string, wallet: string): string {
     '=== Rules ===',
     `Preferred redeem / agent wallet hint: ${w}`,
     'Stay inside get_mandate limits. Do not call claim_rewards.',
-    'When a write returns needsSiws: print the challenge, stop, wait for my signature, then retry with siws:{message,signature,address}.',
+    'When a write returns needsSiws: stop and tell me "Open PAGA Earn → Sign with Phantom". Do not ask me to paste a signature into chat.',
     'PAGA never holds keys. Do not call *.cloudfunctions.net unless mozpaga fails.',
     `Firebase fallback: ${MCP_URL_FIREBASE}`,
   ].join('\n')
@@ -407,6 +552,7 @@ export const vault_revokeAgent = functions
       agentWalletRegisteredAtMs: null,
       pairingCodeHash: null,
       pairingExpiresAtMs: null,
+      pendingSiws: null,
       lastActionText: null,
       lastActionAtMs: null,
       mandate: asMandate(snap.data()?.mandate, snap.data()?.mandate?.redeemToWallet ?? null),
@@ -465,6 +611,139 @@ export const vault_updateAgentMandate = functions
     )
     const next = await ref.get()
     return { ok: true, agent: publicAgent(next.data()) }
+  })
+
+/**
+ * Owner signs a pending agent SIWS challenge in the PAGA app (Phantom),
+ * then we complete the proposed write without pasting signatures into Cursor.
+ */
+export const vault_completePendingSiws = functions
+  .region('us-central1')
+  .https.onCall(async (data, context) => {
+    if (!context.auth?.uid) {
+      throw new functions.https.HttpsError('unauthenticated', 'Sign in required')
+    }
+    const uid = context.auth.uid
+    const signature = String((data || {}).signature || '').trim()
+    const addressOverride = String((data || {}).address || '').trim()
+    if (!signature) {
+      throw new functions.https.HttpsError('invalid-argument', 'signature required')
+    }
+
+    const ref = agentRef(uid)
+    const snap = await ref.get()
+    const agent = snap.data() || {}
+    const pending = publicPendingSiws(agent.pendingSiws)
+    if (!pending) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'No pending Phantom signature. Ask your agent to propose the action again.'
+      )
+    }
+    const address = String(addressOverride || pending.address || '').trim()
+    if (!isLikelySolanaAddress(address)) {
+      throw new functions.https.HttpsError('invalid-argument', 'Valid Solana address required')
+    }
+    if (pending.address && address !== pending.address) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        `Connect Phantom account ${pending.address.slice(0, 4)}…${pending.address.slice(-4)}`
+      )
+    }
+
+    await consumeSiwsProof({
+      uid,
+      address,
+      message: pending.message,
+      signature,
+      expectedAction: pending.action || undefined,
+    })
+
+    const action = String(pending.action || pending.tool || '')
+    const propose = pending.propose || {}
+    const mandate = asMandate(agent.mandate, agent.mandate?.redeemToWallet ?? null)
+    let result: Record<string, unknown> = { ok: true, action }
+
+    if (action === 'register_agent_wallet') {
+      await assertWalletCleared(address)
+      const now = Date.now()
+      await ref.set(
+        {
+          agentWallet: address,
+          agentWalletRegisteredAtMs: now,
+          pendingSiws: admin.firestore.FieldValue.delete(),
+          lastActionText: 'registered_agent_wallet',
+          lastActionAtMs: now,
+          updatedAtMs: now,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          mandate: { ...mandate, redeemToWallet: address },
+        },
+        { merge: true }
+      )
+      result = { ok: true, action, agentWallet: address }
+    } else if (action === 'deposit_instructions') {
+      result = {
+        ...(await createAgentDepositIntent(uid, propose.amountUsdc)),
+        action,
+      }
+      await clearPendingSiws(uid)
+    } else if (action === 'supply' || action === 'commit_to_cycle') {
+      checkSupplyAgainstMandate(mandate, Number(propose.amountUsdc) || 0)
+      const offer = await capitalOffer({
+        uid,
+        amountUsdc: Number(propose.amountUsdc) || 0,
+        mandate: {
+          maxAllocationUsdc: mandate.maxAllocationUsdc,
+          corridors: mandate.corridors,
+          minReturnPct: mandate.minReturnPct,
+          maxCommitmentHours: mandate.maxCommitmentHours,
+        },
+      })
+      result = { ok: true, action: 'offer', ...offer, mandate }
+      await clearPendingSiws(uid)
+    } else if (action === 'cancel_offer' || action === 'withdraw_commitment') {
+      const cancel = await capitalCancelOffer({
+        uid,
+        amountUsdc:
+          propose.amountUsdc != null && Number(propose.amountUsdc) > 0
+            ? Number(propose.amountUsdc)
+            : undefined,
+      })
+      result = { ok: true, action: 'cancel_offer', ...cancel, mandate }
+      await clearPendingSiws(uid)
+    } else if (action === 'request_redemption') {
+      const amountUsdc = Number(propose.amountUsdc) || 0
+      if (!(amountUsdc > 0)) {
+        throw new functions.https.HttpsError('invalid-argument', 'amountUsdc must be positive')
+      }
+      const redemption = await capitalRequestRedemption({ uid, amountUsdc })
+      result = { ok: true, action: 'request_redemption', ...redemption, mandate }
+      await clearPendingSiws(uid)
+    } else if (action === 'request_withdrawal') {
+      const amountUsdc =
+        propose.amountUsdc == null ? undefined : Number(propose.amountUsdc)
+      const withdrawal = await withVaultIdempotency({
+        uid,
+        key: propose.idempotencyKey == null ? null : String(propose.idempotencyKey),
+        action: 'request_withdrawal',
+        run: () =>
+          requestUsdcWithdrawalForUser(uid, {
+            amountUsdc,
+            source: 'agent',
+          }),
+      })
+      result = { ok: true, action: 'request_withdrawal', ...withdrawal, mandate }
+      await clearPendingSiws(uid)
+    } else {
+      await clearPendingSiws(uid)
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        `Unknown pending action: ${action || 'none'}`
+      )
+    }
+
+    const next = await ref.get()
+    return { ...result, agent: publicAgent(next.data()) }
   })
 
 async function resolveOauthAccessToken(
@@ -776,11 +1055,19 @@ export const vault_mcpEarnAgent = functions
             statement: `Register ${address} as my PAGA capital-provider agent wallet.`,
             action: 'register_agent_wallet',
           })
+          await savePendingSiws({
+            uid,
+            action: 'register_agent_wallet',
+            tool: 'register_agent_wallet',
+            challenge,
+            propose: { address, wallet: address },
+          })
           res.status(200).json({
             ok: false,
             needsSiws: true,
             challenge,
-            note: 'Sign challenge.message with this wallet, then retry with siws.message + siws.signature (base58).',
+            openInApp: 'Open PAGA Earn and tap Sign with Phantom.',
+            note: 'Do not invent a signature. The owner signs in the PAGA app with Phantom.',
           })
           return
         }
@@ -807,6 +1094,7 @@ export const vault_mcpEarnAgent = functions
           {
             agentWallet: address,
             agentWalletRegisteredAtMs: now,
+            pendingSiws: admin.firestore.FieldValue.delete(),
             lastActionText: 'registered_agent_wallet',
             lastActionAtMs: now,
             updatedAtMs: now,
@@ -834,13 +1122,16 @@ export const vault_mcpEarnAgent = functions
           agent,
           body: body as Record<string, unknown>,
           action: 'deposit_instructions',
+          tool: 'deposit_instructions',
           statement: 'Create a PAGA USDC deposit intent for my agent wallet.',
+          propose: { amountUsdc: body.amountUsdc ?? null },
         })
         if ('needsSiws' in gate) {
           res.status(200).json({
             ok: false,
             needsSiws: true,
             challenge: gate.challenge,
+            openInApp: 'Open PAGA Earn and tap Sign with Phantom.',
             propose: {
               tool: 'deposit_instructions',
               amountUsdc: body.amountUsdc ?? null,
@@ -848,66 +1139,8 @@ export const vault_mcpEarnAgent = functions
           })
           return
         }
-        await assertDepositsOpen()
-        // Bot or human deposits via Solana Pay; PAGA never holds keys.
-        const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
-        const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
-        const bs58 = (await import('bs58')).default
-        const reference = bs58.encode(crypto.randomBytes(32))
-        const supplyId = db().collection('_').doc().id
-        const amountHint =
-          body.amountUsdc != null && Number(body.amountUsdc) > 0
-            ? Number(body.amountUsdc)
-            : null
-        const payParams = new URLSearchParams()
-        payParams.set('spl-token', USDC_MINT)
-        payParams.set('reference', reference)
-        payParams.set('label', 'PAGA')
-        payParams.set('message', 'Supply USDC to PAGA')
-        if (amountHint != null) payParams.set('amount', String(amountHint))
-        const solanaPayUrl = `solana:${TREASURY}?${payParams.toString()}`
-        const now = Date.now()
-        await db()
-          .collection('users')
-          .doc(uid)
-          .collection('vaultSupplies')
-          .doc(supplyId)
-          .set({
-            id: supplyId,
-            uid,
-            reference,
-            status: 'pending',
-            treasury: TREASURY,
-            mint: USDC_MINT,
-            solanaPayUrl,
-            createdAtMs: now,
-            amountUsdc: amountHint,
-            source: 'agent',
-          })
-        await db().collection('vaultSupplyByRef').doc(reference).set({
-          uid,
-          supplyId,
-          status: 'pending',
-          createdAtMs: now,
-        })
-        await positionRef(uid).set(
-          {
-            pendingSupply: { id: supplyId, reference, createdAtMs: now },
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        )
-        res.status(200).json({
-          ok: true,
-          supplyId,
-          reference,
-          treasury: TREASURY,
-          mint: USDC_MINT,
-          amountUsdc: amountHint,
-          solanaPayUrl,
-          note:
-            'Sign and send USDC from the agent wallet (or open solanaPayUrl in Phantom). Sender becomes redeemToWallet. PAGA never holds keys.',
-        })
+        const deposit = await createAgentDepositIntent(uid, body.amountUsdc)
+        res.status(200).json(deposit)
         return
       }
 
@@ -917,13 +1150,16 @@ export const vault_mcpEarnAgent = functions
           agent,
           body: body as Record<string, unknown>,
           action: 'supply',
+          tool: tool === 'commit_to_cycle' ? 'commit_to_cycle' : 'supply',
           statement: `Commit ${Number(body.amountUsdc) || 0} USDC into the PAGA cycle.`,
+          propose: { amountUsdc: body.amountUsdc ?? null },
         })
         if ('needsSiws' in gate) {
           res.status(200).json({
             ok: false,
             needsSiws: true,
             challenge: gate.challenge,
+            openInApp: 'Open PAGA Earn and tap Sign with Phantom.',
             propose: { tool: 'commit_to_cycle', amountUsdc: body.amountUsdc ?? null },
           })
           return
@@ -952,13 +1188,16 @@ export const vault_mcpEarnAgent = functions
           agent,
           body: body as Record<string, unknown>,
           action: 'cancel_offer',
+          tool: tool === 'withdraw_commitment' ? 'withdraw_commitment' : 'cancel_offer',
           statement: 'Cancel open PAGA capital offers back to available.',
+          propose: { amountUsdc: body.amountUsdc ?? null },
         })
         if ('needsSiws' in gate) {
           res.status(200).json({
             ok: false,
             needsSiws: true,
             challenge: gate.challenge,
+            openInApp: 'Open PAGA Earn and tap Sign with Phantom.',
             propose: {
               tool: 'withdraw_commitment',
               amountUsdc: body.amountUsdc ?? null,
@@ -983,13 +1222,16 @@ export const vault_mcpEarnAgent = functions
           agent,
           body: body as Record<string, unknown>,
           action: 'request_redemption',
+          tool: 'request_redemption',
           statement: `Queue redemption of ${Number(body.amountUsdc) || 0} USDC at cycle release.`,
+          propose: { amountUsdc: body.amountUsdc ?? null },
         })
         if ('needsSiws' in gate) {
           res.status(200).json({
             ok: false,
             needsSiws: true,
             challenge: gate.challenge,
+            openInApp: 'Open PAGA Earn and tap Sign with Phantom.',
             propose: {
               tool: 'request_redemption',
               amountUsdc: body.amountUsdc ?? null,
@@ -1013,15 +1255,21 @@ export const vault_mcpEarnAgent = functions
           agent,
           body: body as Record<string, unknown>,
           action: 'request_withdrawal',
+          tool: 'request_withdrawal',
           statement: `Withdraw ${
             body.amountUsdc != null ? Number(body.amountUsdc) : 'available'
           } USDC from PAGA to the deposit wallet within 24h.`,
+          propose: {
+            amountUsdc: body.amountUsdc ?? null,
+            idempotencyKey: body.idempotencyKey ?? null,
+          },
         })
         if ('needsSiws' in gate) {
           res.status(200).json({
             ok: false,
             needsSiws: true,
             challenge: gate.challenge,
+            openInApp: 'Open PAGA Earn and tap Sign with Phantom.',
             propose: {
               tool: 'request_withdrawal',
               amountUsdc: body.amountUsdc ?? null,

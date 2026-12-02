@@ -31,6 +31,8 @@ export const useEarnAgentStore = create<EarnAgentStore>((set, get) => ({
     const prev = get().agent
     const wasMode = isVaultAgentMode(prev)
     const nextMode = isVaultAgentMode(agent)
+    const prevSiws = prev.pendingSiws?.message || null
+    const nextSiws = agent.pendingSiws?.message || null
     set({ agent })
     if (!wasMode && nextMode) {
       // Lazy import avoids store ↔ toast cycles at module load.
@@ -42,6 +44,19 @@ export const useEarnAgentStore = create<EarnAgentStore>((set, get) => ({
           name: agent.name,
           clientKind: kindMod.inferAiClientKind(agent.name),
           wallet: agent.agentWallet || agent.mandate.redeemToWallet,
+        })
+      })
+    }
+    if (nextSiws && nextSiws !== prevSiws) {
+      void import('@/store/notifications').then(({ useNotificationStore }) => {
+        useNotificationStore.getState().pushNotification({
+          kind: 'mode-change',
+          title: 'Sign with Phantom',
+          body: 'Your vault agent needs approval — open Earn.',
+          skipActivityStore: true,
+          tone: 'dark',
+          autoDismissMs: 4000,
+          actor: { type: 'system', name: 'PAGA' },
         })
       })
     }

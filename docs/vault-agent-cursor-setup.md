@@ -52,9 +52,15 @@ curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: appli
   -d '{"tool":"get_withdrawal_status"}'
 ```
 
-## SIWS note
+## SIWS / Sign with Phantom
 
-Writes after `register_agent_wallet` need a wallet signature. The agent **must not** invent one: it shows `challenge.message`, you sign in Phantom / a Solana signer, paste `siws.signature`, then it retries.
+When the agent proposes a write, PAGA stores a **pending SIWS** challenge on your vault agent.
+
+1. Cursor says: open PAGA Earn → **Sign with Phantom**
+2. On Earn, the sheet opens → Phantom’s sign prompt appears in the browser
+3. After you approve, PAGA completes the action (register wallet, deposit intent, withdraw, …)
+
+No pasting signatures into Cursor. Use desktop Chrome/Brave with the Phantom extension, or Phantom’s in-app browser.
 
 Until a wallet is registered, Bearer-only writes are allowed (transition). Prefer registering first so withdraws stay tied to the agent wallet.
 

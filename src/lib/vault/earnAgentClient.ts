@@ -77,3 +77,18 @@ export async function updateAgentMandate(
     return null
   }
 }
+
+/** Complete a pending agent SIWS challenge after Phantom signMessage in-app. */
+export async function completePendingSiws(params: {
+  signature: string
+  address?: string
+}): Promise<{ ok: boolean; agent: EarnAgentState | null; result: Record<string, unknown> }> {
+  const fn = httpsCallable(functionsUsCentral(), 'vault_completePendingSiws')
+  const res = await fn(params)
+  const data = (res.data || {}) as { agent?: unknown; ok?: boolean } & Record<string, unknown>
+  return {
+    ok: data.ok !== false,
+    agent: data.agent ? parseEarnAgent(data.agent) : null,
+    result: data,
+  }
+}
