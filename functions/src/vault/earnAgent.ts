@@ -41,8 +41,10 @@ function db() {
 }
 
 const PAIRING_TTL_MS = 15 * 60 * 1000
-/** Live HTTP tool host (Firebase). mcp.mozpaga.xyz is not a ChatGPT plugin yet. */
-const MCP_URL =
+/** Prefer mozpaga proxy — Cursor/Claude often 403 *.cloudfunctions.net. */
+const MCP_URL_PUBLIC = 'https://www.mozpaga.xyz/api/vault/mcp'
+/** Firebase twin (fallback if allowlisted). */
+const MCP_URL_FIREBASE =
   'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent'
 
 const DEFAULT_MANDATE = {
@@ -203,25 +205,29 @@ async function requireAgentSiwsOrChallenge(params: {
 function buildPrompt(code: string, wallet: string): string {
   const w = wallet || '{WALLET}'
   return [
-    'Connect to PAGA Treasury as my capital-provider agent.',
+    'You are my PAGA vault capital agent.',
+    'Job: check capacity and my position; deposit/commit within my limits; withdraw only to the agent wallet.',
     '',
-    `HTTP tools endpoint (POST JSON): ${MCP_URL}`,
-    `Pairing code: ${code} (expires in 15 min)`,
+    `HTTP tools (POST JSON): ${MCP_URL_PUBLIC}`,
+    `Pairing code (15 min): ${code}`,
     '',
-    '1) Pair: POST {"tool":"pair","code":"' + code + '","name":"Cursor"}',
-    '   (or name "OpenClaw" / "Claude Code") → save api_key from the response.',
-    '2) Then call tools with header Authorization: Bearer <api_key>',
-    '   Reads: get_position, get_terms, get_capacity, get_withdrawal_status,',
-    '           get_cycle_history, get_risk_disclosure, get_opportunity, get_mandate',
-    '   Wallet: register_agent_wallet (SIWS), get_siws_challenge',
-    '   Writes (SIWS required once agent wallet is registered):',
-    '           supply / commit_to_cycle, deposit_instructions / create_deposit_intent,',
-    '           cancel_offer / withdraw_commitment, request_withdrawal, request_redemption',
+    '=== Connect ===',
+    `1) POST {"tool":"pair","code":"${code}","name":"Cursor"} (or "OpenClaw" / "Claude Code"). Save api_key.`,
+    '2) All later calls: Authorization: Bearer <api_key> and {"tool":"…"}.',
     '',
-    `You may: read vault terms/capacity/position; propose writes for wallet ${w}.`,
-    'Use Cursor, OpenClaw or Claude Code (HTTP/MCP). Mutating calls without SIWS return a challenge.',
-    `Never send funds anywhere except the registered agent / deposit wallet.`,
-    'PAGA never holds your keys.',
+    '=== First-job tools (use these) ===',
+    'Reads: get_mandate, get_capacity, get_position, get_terms, get_withdrawal_status',
+    'Wallet once: register_agent_wallet — if needsSiws, show challenge.message and WAIT for me to paste siws.signature (base58). Never invent a signature.',
+    'Deposit: deposit_instructions (optional amountUsdc) → I pay solanaPayUrl from the agent wallet. Confirmed deposits auto-commit.',
+    'Idle residual only: commit_to_cycle / supply',
+    'Withdraw idle/offered: request_withdrawal (SIWS). Destination is the agent/deposit wallet only — no destination field.',
+    '',
+    '=== Rules ===',
+    `Preferred redeem / agent wallet hint: ${w}`,
+    'Stay inside get_mandate limits. Do not call claim_rewards.',
+    'When a write returns needsSiws: print the challenge, stop, wait for my signature, then retry with siws:{message,signature,address}.',
+    'PAGA never holds keys. Do not call *.cloudfunctions.net unless mozpaga fails.',
+    `Firebase fallback: ${MCP_URL_FIREBASE}`,
   ].join('\n')
 }
 
@@ -664,10 +670,23 @@ export const vault_mcpEarnAgent = functions
       if (tool === 'get_mandate') {
         res.status(200).json({
           ok: true,
+          job: 'Check capacity and position; deposit/commit within limits; withdraw to the agent wallet only.',
           mandate,
           status: agent.status,
           name: agent.name,
+          agentWallet: agent.agentWallet == null ? null : String(agent.agentWallet),
           authMode,
+          firstJobTools: [
+            'get_mandate',
+            'get_capacity',
+            'get_position',
+            'get_terms',
+            'get_withdrawal_status',
+            'register_agent_wallet',
+            'deposit_instructions',
+            'commit_to_cycle',
+            'request_withdrawal',
+          ],
         })
         return
       }

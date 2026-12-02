@@ -158,7 +158,7 @@ export function AiConnectSheet() {
 
   const title = isVault ? 'Let an agent manage your vault.' : 'Ask your AI about your desk.'
   const body = isVault
-    ? 'Paste into Cursor, OpenClaw or Claude Code. It can check capacity, deposit and withdraw within your limits.'
+    ? 'Paste into Cursor, OpenClaw or Claude Code. It checks capacity and your position, deposits within your limits, and withdraws to its own wallet only.'
     : 'Paste into ChatGPT or Claude. It can see your rates and payments.'
 
   return (

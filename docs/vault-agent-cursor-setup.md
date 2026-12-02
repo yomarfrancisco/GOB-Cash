@@ -1,0 +1,71 @@
+# Connect a vault agent (Cursor / OpenClaw / Claude Code)
+
+**Job:** check capacity and your position; deposit/commit within your limits; withdraw only to the agent wallet.
+
+Always prefer **`https://www.mozpaga.xyz/api/vault/mcp`**. Do not call `*.cloudfunctions.net` first — many agent hosts return **403**.
+
+## In the app
+
+1. Open **Earn / vault** (ghost).
+2. Tap the FAB → **Copy prompt**.
+3. Paste into Cursor, OpenClaw, or Claude Code.
+
+## Cursor happy path (manual)
+
+Use a small USDC amount (e.g. **10–25**) under your mandate max.
+
+```bash
+BASE=https://www.mozpaga.xyz/api/vault/mcp
+CODE=ABCD-EFGH   # from Copy prompt
+NAME=Cursor
+
+# 1) Pair
+curl -sS -X POST "$BASE" -H 'content-type: application/json' \
+  -d "{\"tool\":\"pair\",\"code\":\"$CODE\",\"name\":\"$NAME\"}"
+# → save api_key
+
+KEY=paga_…
+
+# 2) Reads
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"get_mandate"}'
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"get_capacity"}'
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"get_position"}'
+
+# 3) Register agent wallet (SIWS)
+# First call returns needsSiws + challenge.message — sign with the Solana agent wallet, then:
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"register_agent_wallet","address":"<AGENT_PUBKEY>","message":"<challenge.message>","signature":"<base58>"}'
+
+# 4) Deposit intent → pay solanaPayUrl in Phantom from that wallet (auto-commits on confirm)
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"deposit_instructions","amountUsdc":10}'
+
+# 5) Confirm position, then withdraw idle (SIWS again if challenged)
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"get_position"}'
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"request_withdrawal","amountUsdc":10,"idempotencyKey":"demo-withdraw-1"}'
+curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"tool":"get_withdrawal_status"}'
+```
+
+## SIWS note
+
+Writes after `register_agent_wallet` need a wallet signature. The agent **must not** invent one: it shows `challenge.message`, you sign in Phantom / a Solana signer, paste `siws.signature`, then it retries.
+
+Until a wallet is registered, Bearer-only writes are allowed (transition). Prefer registering first so withdraws stay tied to the agent wallet.
+
+## What not to do
+
+- Do not call `claim_rewards` (gated).
+- Do not invent a payout destination — withdrawals go to the deposit / agent wallet only.
+- Desk ChatGPT/Claude connectors are **not** the vault agent path.
+
+## Firebase fallback
+
+Only if mozpaga fails and the host allowlists it:
+
+`https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent`
