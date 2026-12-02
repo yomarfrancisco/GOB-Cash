@@ -2023,12 +2023,14 @@ export function NotificationsList({
 
   const hasFirstPaidOut = paidOutItems.length > 0
   const hasVaultDeposit = vaultSupplied > 0
+  // Phantom: always (even before first desk cycle). Desk: first paid-out/deposit + bottom of scroll.
   const showAiFab =
     !yourAiOpen &&
     !manageAgentOpen &&
     routingAiState !== 'none' &&
-    (hasFirstPaidOut || hasVaultDeposit) &&
-    aiFabAtBottom
+    (deskChromeMode === 'earn'
+      ? true
+      : (hasFirstPaidOut || hasVaultDeposit) && aiFabAtBottom)
 
   return (
     <>
