@@ -3,7 +3,7 @@ import { useUserProfileStore } from '@/store/userProfile'
 import {
   MOZPAGA_ADMIN_AVATAR,
   resolveAdminAvatarUrl,
-  USER_PLACEHOLDER_AVATAR,
+  isUserPlaceholderAvatar,
 } from '@/lib/avatarAssets'
 
 export {
@@ -11,8 +11,8 @@ export {
   MOZPAGA_ADMIN_AVATAR,
   resolveAdminAvatarUrl,
   USER_PLACEHOLDER_AVATAR,
+  isUserPlaceholderAvatar,
 } from '@/lib/avatarAssets'
-export { isUserPlaceholderAvatar } from '@/lib/avatarAssets'
 
 const CO_OP_AVATAR = MOZPAGA_ADMIN_AVATAR
 /** Desk / routing agent faces stay on their assigned assets; this is only the generic ai_manager fallback. */
@@ -25,11 +25,15 @@ const AI_MANAGER_AVATAR = '/assets/avatar_agent1.png'
  */
 export function resolveAvatarForActor(actor?: ActorIdentity): string {
   if (!actor) {
-    return CO_OP_AVATAR
+    return MOZPAGA_ADMIN_AVATAR
   }
 
   // Remap baked-in mozpaga-admin.png; agent-assigned faces pass through unchanged.
-  if (actor.avatar) return resolveAdminAvatarUrl(actor.avatar)
+  if (actor.avatar) {
+    const resolved = resolveAdminAvatarUrl(actor.avatar)
+    // Empty / placeholder assets are not “clear” faces — fall through to defaults.
+    if (resolved && !isUserPlaceholderAvatar(resolved)) return resolved
+  }
 
   switch (actor.type) {
     case 'ai_manager':
@@ -45,10 +49,11 @@ export function resolveAvatarForActor(actor?: ActorIdentity): string {
     case 'user':
     default: {
       const userProfile = useUserProfileStore.getState().profile
-      if (actor.type === 'user' && userProfile.avatarUrl) {
+      if (actor.type === 'user' && userProfile.avatarUrl && !isUserPlaceholderAvatar(userProfile.avatarUrl)) {
         return userProfile.avatarUrl
       }
-      return USER_PLACEHOLDER_AVATAR
+      // No clear user face on a toast → Routing Manager Benjamin (not the “P” placeholder).
+      return MOZPAGA_ADMIN_AVATAR
     }
   }
 }

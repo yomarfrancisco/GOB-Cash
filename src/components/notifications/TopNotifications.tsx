@@ -7,6 +7,7 @@ import clsx from 'clsx'
 import { ExternalLink } from 'lucide-react'
 import { useNotificationStore, type NotificationItem, getNotificationDetail, migrateLegacyActor } from '@/store/notifications'
 import { resolveAvatarForActor, isAiManager, isUserPlaceholderAvatar } from '@/lib/notifications/identityResolver'
+import { MOZPAGA_ADMIN_AVATAR } from '@/lib/avatarAssets'
 import { handleMapFromNotification } from '@/lib/notifications/mapNotificationRouter'
 import { formatRelativeShort } from '@/lib/formatRelativeTime'
 import { useFinancialInboxStore } from '@/state/financialInbox'
@@ -15,6 +16,33 @@ import { useUserProfileStore } from '@/store/userProfile'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import Avatar from '@/components/Avatar'
 import '@/styles/notifications.css'
+
+/** Prefer a real face; otherwise Routing Manager Benjamin — never the generic “P” placeholder. */
+function toastAvatarUrl(
+  actor: ReturnType<typeof migrateLegacyActor>,
+  profileAvatarUrl: string | null | undefined
+): { url: string; useProfileAvatar: boolean } {
+  const resolved = resolveAvatarForActor(actor)
+  const hasClearResolved =
+    Boolean(resolved) && !isUserPlaceholderAvatar(resolved)
+
+  if (actor?.type === 'user') {
+    const profileUrl = profileAvatarUrl || null
+    if (profileUrl && !isUserPlaceholderAvatar(profileUrl)) {
+      return { url: profileUrl, useProfileAvatar: true }
+    }
+    if (hasClearResolved && actor.avatar && !isUserPlaceholderAvatar(actor.avatar)) {
+      return { url: resolved, useProfileAvatar: false }
+    }
+    return { url: MOZPAGA_ADMIN_AVATAR, useProfileAvatar: false }
+  }
+
+  if (hasClearResolved) {
+    return { url: resolved, useProfileAvatar: false }
+  }
+
+  return { url: MOZPAGA_ADMIN_AVATAR, useProfileAvatar: false }
+}
 
 const MAX_VISIBLE = 2
 const AUTO_DISMISS_MS = 5000
@@ -160,13 +188,11 @@ export default function TopNotifications() {
       {visibleNotifications.map((notification, index) => {
         // Migrate legacy actor and resolve avatar
         const actor = migrateLegacyActor(notification.actor)
-        const isCopied = `${notification.title} ${notification.body ?? ''}`.toLowerCase().includes('copied')
-        const avatarUrl = resolveAvatarForActor(actor)
-        const showUserPlaceholder = isCopied || isUserPlaceholderAvatar(avatarUrl)
+        const { url: avatarUrl, useProfileAvatar } = toastAvatarUrl(actor, profile.avatarUrl)
 
         // Get alt text based on identity
         const getAltText = () => {
-          if (!actor) return 'Notification'
+          if (!actor) return 'Routing Manager'
           switch (actor.type) {
             case 'ai_manager':
               return 'AI Manager'
@@ -175,10 +201,11 @@ export default function TopNotifications() {
             case 'co_op':
               return actor.name || 'Co-op'
             case 'system':
-              return 'System'
+              return actor.name || 'Routing Manager'
             case 'user':
+              return useProfileAvatar ? 'You' : 'Routing Manager'
             default:
-              return 'You'
+              return 'Routing Manager'
           }
         }
 
@@ -221,11 +248,11 @@ export default function TopNotifications() {
             }}
           >
             <div className={clsx('notification-avatar', {
-              'notification-avatar--ai': isAiManager(actor),
+              'notification-avatar--ai': isAiManager(actor) || avatarUrl === MOZPAGA_ADMIN_AVATAR,
             })}>
-              {showUserPlaceholder ? (
+              {useProfileAvatar ? (
                 <Avatar
-                  avatarUrl={isCopied || actor?.type === 'user' ? profile.avatarUrl : null}
+                  avatarUrl={profile.avatarUrl}
                   name={actor?.name || profile.fullName}
                   handle={profile.userHandle}
                   email={profile.email}
