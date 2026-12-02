@@ -129,6 +129,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+.footerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.cancelWaiting {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #8e8e93;
+  cursor: pointer;
+}
+
+.cancelWaiting:disabled {
+  opacity: 0.55;
+}
+
 .copyAgain {
   border: none;
   background: transparent;

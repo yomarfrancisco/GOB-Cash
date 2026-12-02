@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { useRoutingAiStore } from '@/store/routingAi'
-import { copyDeskAiPrompt, prefetchDeskAiPairing } from '@/lib/desk/copyDeskAiPrompt'
+import { cancelDeskAiWaiting, copyDeskAiPrompt } from '@/lib/desk/copyDeskAiPrompt'
 import { AgentLogoStack } from './AgentLogoStack'
 import styles from './AiConnectSheet.module.css'
 
@@ -35,12 +35,11 @@ export function AiConnectSheet() {
   const aiSheet = useRoutingAiStore((s) => s.aiSheet)
   const setAiSheet = useRoutingAiStore((s) => s.setAiSheet)
   const aiState = useRoutingAiStore((s) => s.aiState)
-  const setAiState = useRoutingAiStore((s) => s.setAiState)
   const pairingExpiresAtMs = useRoutingAiStore((s) => s.pairingExpiresAtMs)
-  const setPairingExpiresAtMs = useRoutingAiStore((s) => s.setPairingExpiresAtMs)
   const [offerPhase, setOfferPhase] = useState<CopyPhase>('idle')
   const [againPhase, setAgainPhase] = useState<CopyPhase>('idle')
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const [cancelling, setCancelling] = useState(false)
 
   useEffect(() => {
     if (aiState === 'connected' && aiSheet !== 'none') {
@@ -49,11 +48,7 @@ export function AiConnectSheet() {
   }, [aiState, aiSheet, setAiSheet])
 
   useEffect(() => {
-    if (aiSheet === 'offer') {
-      setOfferPhase('idle')
-      // Pair before the tap so Copy stays inside the user-gesture (iOS clipboard).
-      void prefetchDeskAiPairing()
-    }
+    if (aiSheet === 'offer') setOfferPhase('idle')
     if (aiSheet === 'waiting') setAgainPhase('idle')
   }, [aiSheet])
 
@@ -66,34 +61,42 @@ export function AiConnectSheet() {
   useEffect(() => {
     if (aiState !== 'waiting' || pairingExpiresAtMs == null) return
     if (nowMs < pairingExpiresAtMs) return
-    setAiState('offered')
-    setPairingExpiresAtMs(null)
-    setAiSheet('none')
-  }, [
-    aiState,
-    pairingExpiresAtMs,
-    nowMs,
-    setAiState,
-    setPairingExpiresAtMs,
-    setAiSheet,
-  ])
+    // Clear server waiting or subscribeDeskAgent will revive it.
+    void cancelDeskAiWaiting()
+  }, [aiState, pairingExpiresAtMs, nowMs])
 
   if (aiSheet === 'none') return null
 
+  const dismiss = () => {
+    if (offerPhase === 'preparing' || offerPhase === 'copied' || cancelling) return
+    if (aiSheet === 'waiting' || aiState === 'waiting') {
+      setCancelling(true)
+      void cancelDeskAiWaiting().finally(() => {
+        setCancelling(false)
+        setAiSheet('none')
+      })
+      return
+    }
+    setAiSheet('none')
+  }
+
   const onOfferCopy = async () => {
     if (offerPhase !== 'idle') return
-    const needsPrepare = !useRoutingAiStore.getState().lastPrompt
-    if (needsPrepare) setOfferPhase('preparing')
-    // Reuse prefetched pairing when possible — avoids await-before-clipboard on iOS.
-    const ok = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: false })
-    if (!ok) {
+    setOfferPhase('preparing')
+    const result = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: false })
+    if (!result.paired) {
       setOfferPhase('idle')
       return
     }
-    setOfferPhase('copied')
-    window.setTimeout(() => {
-      useRoutingAiStore.getState().setAiSheet('waiting')
-    }, 700)
+    if (result.copied) {
+      setOfferPhase('copied')
+      window.setTimeout(() => {
+        useRoutingAiStore.getState().setAiSheet('waiting')
+      }, 700)
+      return
+    }
+    // Paired but clipboard blocked — go to waiting so Copy again is gesture-only.
+    useRoutingAiStore.getState().setAiSheet('waiting')
   }
 
   const onCopyAgain = async () => {
@@ -104,8 +107,8 @@ export function AiConnectSheet() {
       store.pairingExpiresAtMs == null ||
       store.pairingExpiresAtMs - Date.now() < 30_000
     if (needsPrepare) setAgainPhase('preparing')
-    const ok = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: true })
-    if (!ok) {
+    const result = await copyDeskAiPrompt({ forceFresh: false, advanceSheet: true })
+    if (!result.copied) {
       setAgainPhase('idle')
       return
     }
@@ -114,14 +117,7 @@ export function AiConnectSheet() {
   }
 
   return (
-    <div
-      className={styles.scrim}
-      role="presentation"
-      onClick={() => {
-        if (offerPhase === 'preparing' || offerPhase === 'copied') return
-        setAiSheet('none')
-      }}
-    >
+    <div className={styles.scrim} role="presentation" onClick={dismiss}>
       <div
         className={styles.card}
         role="dialog"
@@ -176,19 +172,29 @@ export function AiConnectSheet() {
                   pairingExpiresAtMs != null ? pairingExpiresAtMs - nowMs : 0
                 )}
               </span>
-              <button
-                type="button"
-                className={styles.copyAgain}
-                disabled={againPhase !== 'idle'}
-                onClick={() => void onCopyAgain()}
-                aria-live="polite"
-              >
-                {againPhase === 'preparing'
-                  ? 'Preparing…'
-                  : againPhase === 'copied'
-                    ? 'Copied'
-                    : 'Copy again'}
-              </button>
+              <div className={styles.footerActions}>
+                <button
+                  type="button"
+                  className={styles.cancelWaiting}
+                  disabled={cancelling || againPhase === 'preparing'}
+                  onClick={() => void dismiss()}
+                >
+                  {cancelling ? 'Cancelling…' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  className={styles.copyAgain}
+                  disabled={againPhase !== 'idle' || cancelling}
+                  onClick={() => void onCopyAgain()}
+                  aria-live="polite"
+                >
+                  {againPhase === 'preparing'
+                    ? 'Preparing…'
+                    : againPhase === 'copied'
+                      ? 'Copied'
+                      : 'Copy again'}
+                </button>
+              </div>
             </div>
           </>
         )}

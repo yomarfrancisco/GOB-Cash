@@ -2,13 +2,13 @@
 
 import { useNotificationStore } from '@/store/notifications'
 import { useRoutingAiStore } from '@/store/routingAi'
-import { createDeskAgentPairing } from '@/lib/desk/routingAgentClient'
+import {
+  createDeskAgentPairing,
+  revokeDeskAgent,
+} from '@/lib/desk/routingAgentClient'
 import { DESK_ROUTING_AI_ENABLED } from '@/config/featureFlags'
 
 const FRESH_MS = 30_000
-
-/** Dedupe offer-sheet prefetch vs a fast Copy tap. */
-let prefetchInflight: Promise<void> | null = null
 
 function pairingStillFresh(expiresAtMs: number | null | undefined): boolean {
   return expiresAtMs != null && expiresAtMs - Date.now() >= FRESH_MS
@@ -52,46 +52,39 @@ function needsNewPairing(opts?: { forceFresh?: boolean }): boolean {
   return !pairingStillFresh(pairingExpiresAtMs)
 }
 
-/**
- * Warm a pairing code while the offer sheet is open so Copy can run
- * inside the tap gesture (iOS clipboard) without awaiting the network.
- */
-export async function prefetchDeskAiPairing(): Promise<void> {
-  if (!DESK_ROUTING_AI_ENABLED) return
-  if (!needsNewPairing()) return
-  if (prefetchInflight) return prefetchInflight
-  prefetchInflight = (async () => {
-    try {
-      const store = useRoutingAiStore.getState()
-      const res = await createDeskAgentPairing()
-      store.setLastPrompt(res.prompt)
-      store.setPairingExpiresAtMs(Number(res.expiresAtMs) || Date.now() + 15 * 60 * 1000)
-    } catch {
-      // Tap path will retry / surface the error.
-    } finally {
-      prefetchInflight = null
-    }
-  })()
-  return prefetchInflight
+export type CopyDeskAiResult = {
+  /** Pairing exists / UI should be waiting. */
+  paired: boolean
+  /** Clipboard write succeeded. */
+  copied: boolean
+}
+
+/** Clear a waiting pairing on the server and reset local AI offer state. */
+export async function cancelDeskAiWaiting(): Promise<void> {
+  try {
+    await revokeDeskAgent()
+  } catch {
+    // Still clear local UI if revoke fails (offline / already none).
+  }
+  useRoutingAiStore.getState().disconnect()
 }
 
 /**
  * Create/reuse desk pairing prompt and copy it.
  * Set `advanceSheet: false` to keep the offer sheet up so UI can show “Copied” first.
+ *
+ * Important: do not prefetch pairing on sheet open — that writes status=waiting to
+ * Firestore and subscribeDeskAgent will keep the UI stuck in waiting.
  */
 export async function copyDeskAiPrompt(opts?: {
   forceFresh?: boolean
   advanceSheet?: boolean
-}): Promise<boolean> {
+}): Promise<CopyDeskAiResult> {
   const store = useRoutingAiStore.getState()
   const advanceSheet = opts?.advanceSheet !== false
   let prompt = store.lastPrompt
 
   try {
-    // Finish any in-flight offer prefetch before deciding to mint again.
-    if (prefetchInflight) await prefetchInflight
-    prompt = useRoutingAiStore.getState().lastPrompt
-
     if (needsNewPairing(opts) && DESK_ROUTING_AI_ENABLED) {
       const res = await createDeskAgentPairing()
       prompt = res.prompt
@@ -109,31 +102,33 @@ export async function copyDeskAiPrompt(opts?: {
       store.setLastPrompt(prompt)
     }
 
-    const ok = await copyText(prompt || '')
-    if (!ok) {
-      // Pairing may already exist — keep prompt so the next tap is clipboard-only.
-      useNotificationStore.getState().pushNotification({
-        kind: 'payment_sent',
-        title: 'Couldn’t copy yet',
-        body: 'Tap Copy prompt again — the code is ready.',
-        skipActivityStore: true,
-        actor: { type: 'system', name: 'PAGA' },
-      })
-      return false
-    }
+    const copied = await copyText(prompt || '')
 
-    useNotificationStore.getState().pushNotification({
-      kind: 'payment_sent',
-      title: 'Prompt copied',
-      body: 'Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw.',
-      skipActivityStore: true,
-      actor: { type: 'system', name: 'PAGA' },
-    })
+    // Pairing is live on the server once created — mirror that in UI even if clipboard failed.
     store.setAiState('waiting')
     if (advanceSheet) {
       store.setAiSheet('waiting')
     }
-    return true
+
+    if (copied) {
+      useNotificationStore.getState().pushNotification({
+        kind: 'payment_sent',
+        title: 'Prompt copied',
+        body: 'Paste the prompt into Claude, Cursor, ChatGPT or OpenClaw.',
+        skipActivityStore: true,
+        actor: { type: 'system', name: 'PAGA' },
+      })
+    } else {
+      useNotificationStore.getState().pushNotification({
+        kind: 'payment_sent',
+        title: 'Couldn’t copy yet',
+        body: 'Tap Copy again — the code is ready.',
+        skipActivityStore: true,
+        actor: { type: 'system', name: 'PAGA' },
+      })
+    }
+
+    return { paired: true, copied }
   } catch (err: unknown) {
     useNotificationStore.getState().pushNotification({
       kind: 'payment_sent',
@@ -142,6 +137,6 @@ export async function copyDeskAiPrompt(opts?: {
       skipActivityStore: true,
       actor: { type: 'system', name: 'PAGA' },
     })
-    return false
+    return { paired: false, copied: false }
   }
 }

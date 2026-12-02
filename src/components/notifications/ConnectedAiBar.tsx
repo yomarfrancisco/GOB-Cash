@@ -1,10 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useNotificationStore } from '@/store/notifications'
 import { useRoutingAiStore } from '@/store/routingAi'
-import { createDeskAgentPairing } from '@/lib/desk/routingAgentClient'
-import { DESK_ROUTING_AI_ENABLED } from '@/config/featureFlags'
+import { cancelDeskAiWaiting, copyDeskAiPrompt } from '@/lib/desk/copyDeskAiPrompt'
 import { AgentLogoStack, ConnectedAiTile } from './AgentLogoStack'
 import styles from './ConnectedAiBar.module.css'
 
@@ -15,28 +13,15 @@ function formatCountdown(msLeft: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-async function copyText(value: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(value)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
  * Desk AI pin under header buttons.
  * States: not connected / waiting / connected. Show-hide rules live in NotificationsList.
  */
 export function ConnectedAiBar() {
   const aiState = useRoutingAiStore((s) => s.aiState)
-  const setAiState = useRoutingAiStore((s) => s.setAiState)
   const setYourAiOpen = useRoutingAiStore((s) => s.setYourAiOpen)
   const meta = useRoutingAiStore((s) => s.agentMeta)
   const pairingExpiresAtMs = useRoutingAiStore((s) => s.pairingExpiresAtMs)
-  const setPairingExpiresAtMs = useRoutingAiStore((s) => s.setPairingExpiresAtMs)
-  const lastPrompt = useRoutingAiStore((s) => s.lastPrompt)
-  const setLastPrompt = useRoutingAiStore((s) => s.setLastPrompt)
   const [busy, setBusy] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
 
@@ -49,47 +34,14 @@ export function ConnectedAiBar() {
   useEffect(() => {
     if (aiState !== 'waiting' || pairingExpiresAtMs == null) return
     if (nowMs < pairingExpiresAtMs) return
-    setAiState('offered')
-    setPairingExpiresAtMs(null)
-  }, [aiState, pairingExpiresAtMs, nowMs, setAiState, setPairingExpiresAtMs])
+    void cancelDeskAiWaiting()
+  }, [aiState, pairingExpiresAtMs, nowMs])
 
   const handleCopyPrompt = async () => {
     if (busy) return
     setBusy(true)
     try {
-      let prompt = lastPrompt
-      // Fresh code when not waiting, or when waiting but no prompt cached / nearly expired.
-      const needFresh =
-        DESK_ROUTING_AI_ENABLED &&
-        (aiState !== 'waiting' || !prompt || (pairingExpiresAtMs != null && pairingExpiresAtMs - Date.now() < 30_000))
-      if (needFresh) {
-        const res = await createDeskAgentPairing()
-        prompt = res.prompt
-        setLastPrompt(res.prompt)
-        setPairingExpiresAtMs(Number(res.expiresAtMs) || Date.now() + 15 * 60 * 1000)
-      } else if (!prompt) {
-        prompt =
-          'Desk routing AI is temporarily disabled. Set NEXT_PUBLIC_DESK_ROUTING_AI=1 to enable.'
-      }
-      const ok = await copyText(prompt || '')
-      if (ok) {
-        useNotificationStore.getState().pushNotification({
-          kind: 'payment_sent',
-          title: 'Prompt copied',
-          body: 'Use www.mozpaga.xyz only. Claude: Connectors → MCP /api/desk/mcp. ChatGPT web: Plugins +. Avoid cloudfunctions.net.',
-          skipActivityStore: true,
-          actor: { type: 'system', name: 'PAGA' },
-        })
-        setAiState('waiting')
-      }
-    } catch (err: unknown) {
-      useNotificationStore.getState().pushNotification({
-        kind: 'payment_sent',
-        title: 'Could not start pairing',
-        body: err instanceof Error ? err.message : 'Try again',
-        skipActivityStore: true,
-        actor: { type: 'system', name: 'PAGA' },
-      })
+      await copyDeskAiPrompt({ forceFresh: false, advanceSheet: true })
     } finally {
       setBusy(false)
     }
