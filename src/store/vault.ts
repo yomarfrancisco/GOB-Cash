@@ -80,6 +80,8 @@ export type VaultPosition = {
   pagAccrued?: number | null
   /** Earn Get-started checklist timestamps + history (backend). */
   earnOnboarding?: import('@/lib/vault/earnOnboarding').EarnOnboardingState | null
+  /** Stage 5/6 — bank routing circuit breaker pauses deposits. */
+  depositsPaused?: boolean
 }
 
 const EMPTY: VaultPosition = {
@@ -110,6 +112,7 @@ const EMPTY: VaultPosition = {
   pendingUsdcWithdrawal: null,
   pagAccrued: 0,
   earnOnboarding: null,
+  depositsPaused: false,
 }
 
 /** Part 19 funded mock — placeholders from the canvas. */

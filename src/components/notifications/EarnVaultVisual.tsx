@@ -11,7 +11,7 @@ import { pagAccrued } from '@/lib/vault/pagRewards'
 import { requestVaultUsdcWithdrawal } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
-import { useEarnAgentStore } from '@/store/earnAgent'
+import { isVaultAgentMode, useEarnAgentStore } from '@/store/earnAgent'
 import { ManageAgent } from './ManageAgent'
 import styles from './EarnVaultVisual.module.css'
 
@@ -125,8 +125,18 @@ export function EarnVaultVisual({
   const onboarding = position.earnOnboarding
   const manageOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageOpen = useEarnAgentStore((s) => s.setManageOpen)
-  const agentStatus = useEarnAgentStore((s) => s.agent.status)
-  const agentActiveTag = agentStatus === 'active' || agentStatus === 'paused'
+  const agent = useEarnAgentStore((s) => s.agent)
+  const agentModeToast = useEarnAgentStore((s) => s.agentModeToast)
+  const clearAgentModeToast = useEarnAgentStore((s) => s.clearAgentModeToast)
+  const agentMode = isVaultAgentMode(agent)
+  const agentActiveTag = agentMode
+  const depositsPaused = position.depositsPaused === true
+
+  useEffect(() => {
+    if (!agentModeToast) return
+    const id = window.setTimeout(() => clearAgentModeToast(), 3000)
+    return () => window.clearTimeout(id)
+  }, [agentModeToast, clearAgentModeToast])
 
   useEffect(() => {
     if (!position.pendingSupply?.id) return
@@ -178,7 +188,17 @@ export function EarnVaultVisual({
       pendingWithdraw.status === 'scheduled' ||
       (pendingWithdraw.status === 'paid' &&
         Date.now() - (pendingWithdraw.paidAtMs || pendingWithdraw.createdAtMs) < 48 * 3600_000))
-  const linkedWallet = position.linkedSolanaWallet ? shortenSolanaAddress(position.linkedSolanaWallet) : null
+  const humanWalletShort = position.linkedSolanaWallet
+    ? shortenSolanaAddress(position.linkedSolanaWallet)
+    : null
+  const agentWalletRaw = agent.agentWallet || agent.mandate.redeemToWallet
+  const agentWalletShort = agentWalletRaw ? shortenSolanaAddress(agentWalletRaw) : null
+  const cardWalletShort = agentMode ? agentWalletShort : humanWalletShort
+  const subLineWalletLabel = agentMode
+    ? `${formatMinorUsdLike(supplied, 'USDC')} · agent wallet`
+    : cardWalletShort
+      ? `${formatMinorUsdLike(supplied, 'USDC')} · your wallet`
+      : formatMinorUsdLike(supplied, 'USDC')
 
   const pagTotal = pagAccrued(position)
   const hasPag = pagTotal > 0.5
@@ -214,10 +234,14 @@ export function EarnVaultVisual({
     void recordEarnOnboardingEvent({ event: 'checklist_hidden' })
   }, [progressDone, onboarding?.checklistHiddenAtMs])
 
-  const showStarter = !starterHiddenLocal && !onboarding?.checklistHiddenAtMs
+  // Part 27: hide Get started in agent mode.
+  const showStarter = !agentMode && !starterHiddenLocal && !onboarding?.checklistHiddenAtMs
+
+  const depositDisabled = agentMode || depositsPaused || supplyBusy
+  const withdrawDisabled = agentMode || !hasWithdrawable || withdrawBusy
 
   const handleSupply = async () => {
-    if (supplyBusy) return
+    if (depositDisabled) return
     setSupplyBusy(true)
     try {
       await onSupply()
@@ -227,7 +251,7 @@ export function EarnVaultVisual({
   }
 
   const handleWithdraw = () => {
-    if (!hasWithdrawable || withdrawBusy) return
+    if (withdrawDisabled) return
     if (onWithdraw) {
       onWithdraw()
       return
@@ -236,12 +260,33 @@ export function EarnVaultVisual({
     void requestVaultUsdcWithdrawal().finally(() => setWithdrawBusy(false))
   }
 
-  const withdrawStatusLine = (() => {
-    if (!showPendingWithdraw || !pendingWithdraw) return null
-    const amt = formatVaultMajor(pendingWithdraw.amountUsdc)
-    if (pendingWithdraw.status === 'paid') return `${amt} paid to deposit wallet`
-    if (pendingWithdraw.status === 'processing') return `${amt} withdrawing…`
-    return `${amt} arrives by ${formatArrivesBy(pendingWithdraw.expectedByMs)}`
+  /** One status under the rewards mini card (Part 27 §4). */
+  const expandStatusLine = (() => {
+    if (depositsPaused) return 'Deposits paused while banks catch up.'
+    if (agentMode) {
+      const short = agentWalletShort || 'agent'
+      return `Your agent manages this wallet · ${short}`
+    }
+    if (showPendingWithdraw && pendingWithdraw) {
+      const amt = formatVaultMajor(pendingWithdraw.amountUsdc)
+      if (pendingWithdraw.status === 'paid') return `Withdrawal of ${amt} paid.`
+      if (pendingWithdraw.status === 'processing') {
+        return `Withdrawal of ${amt} processing…`
+      }
+      return `Withdrawal of ${amt} arrives by ${formatArrivesBy(pendingWithdraw.expectedByMs)}.`
+    }
+    return `PAG earned on ${formatVaultMajor(rewardFootingUsd)} used this week.`
+  })()
+
+  const cardStatusLine = (() => {
+    if (depositsPaused) return 'Deposits paused while banks catch up.'
+    if (showPendingWithdraw && pendingWithdraw && !agentMode) {
+      const amt = formatVaultMajor(pendingWithdraw.amountUsdc)
+      if (pendingWithdraw.status === 'paid') return `Withdrawal of ${amt} paid.`
+      if (pendingWithdraw.status === 'processing') return `Withdrawal of ${amt} processing…`
+      return `Withdrawal of ${amt} arrives by ${formatArrivesBy(pendingWithdraw.expectedByMs)}.`
+    }
+    return null
   })()
 
   const earnPagBody = hasPag
@@ -257,15 +302,31 @@ export function EarnVaultVisual({
 
   return (
     <section className={styles.root} aria-label="Earn vault">
+      {agentModeToast ? (
+        <div className={styles.agentModeToast} role="status" aria-live="polite" key={agentModeToast.id}>
+          {agentModeToast.message}
+        </div>
+      ) : null}
+
       <div className={styles.vaultShell}>
         <div className={styles.vaultCard}>
           <div className={styles.vaultBackdrop} aria-hidden />
           <div className={styles.vaultInner}>
             <div className={styles.amount}>{formatVaultMajor(supplied)}</div>
-            <div className={styles.subLine}>{formatMinorUsdLike(supplied, 'USDC')}</div>
-            {agentActiveTag ? <div className={styles.agentActiveTag}>Agent active</div> : null}
+            <div className={styles.subLine}>{subLineWalletLabel}</div>
+            {agentActiveTag ? (
+              <div className={styles.agentActiveTag}>
+                {agent.status === 'paused' ? 'Agent paused' : 'Agent active'}
+              </div>
+            ) : null}
             <div className={styles.actionRow}>
-              <button type="button" className={styles.cardPill} onClick={() => void handleSupply()} disabled={supplyBusy}>
+              <button
+                type="button"
+                className={styles.cardPill}
+                onClick={() => void handleSupply()}
+                disabled={depositDisabled}
+                aria-disabled={depositDisabled}
+              >
                 <span className={styles.iconBubble}><ArrowDownIcon /></span>
                 Deposit
               </button>
@@ -273,15 +334,16 @@ export function EarnVaultVisual({
                 type="button"
                 className={styles.cardPill}
                 onClick={handleWithdraw}
-                disabled={!hasWithdrawable || withdrawBusy}
+                disabled={withdrawDisabled}
+                aria-disabled={withdrawDisabled}
               >
                 <span className={styles.iconBubble}><ArrowUpRightIcon /></span>
                 {withdrawBusy ? 'Withdrawing…' : 'Withdraw'}
               </button>
             </div>
-            {withdrawStatusLine ? (
+            {cardStatusLine ? (
               <div className={styles.withdrawStatus} role="status">
-                {withdrawStatusLine}
+                {cardStatusLine}
               </div>
             ) : null}
             {open ? (
@@ -303,9 +365,7 @@ export function EarnVaultVisual({
                     />
                   </div>
                 </div>
-                <div className={styles.expandCopy}>
-                  PAG earned on {formatVaultMajor(rewardFootingUsd)} used this week.
-                </div>
+                <div className={styles.expandCopy}>{expandStatusLine}</div>
               </div>
             ) : null}
           </div>
@@ -336,7 +396,7 @@ export function EarnVaultVisual({
               <div className={styles.checkCopy}>
                 <div className={`${styles.checkTitle} ${phantomReady ? styles.checkTitleDone : ''}`}>Connect Phantom</div>
                 <div className={styles.checkBody}>
-                  {linkedWallet ||
+                  {humanWalletShort ||
                     (phantomReady
                       ? position.pendingSupply
                         ? 'Phantom opened — finish deposit when ready'
@@ -355,7 +415,7 @@ export function EarnVaultVisual({
               <div className={styles.checkCopy}>
                 <div className={`${styles.checkTitle} ${hasSupply ? styles.checkTitleDone : ''}`}>Deposit USDC</div>
                 <div className={styles.checkBody}>
-                  {hasSupply ? `${formatVaultMajor(supplied)} supplied` : "Funds tomorrow's deliveries"}
+                  {hasSupply ? `${formatVaultMajor(supplied)} supplied` : 'Funds deliveries'}
                 </div>
               </div>
               {phantomReady && !hasSupply ? (

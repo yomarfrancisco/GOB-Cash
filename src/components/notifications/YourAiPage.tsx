@@ -6,6 +6,7 @@ import { useRoutingAiStore } from '@/store/routingAi'
 import { useVaultStore } from '@/store/vault'
 import { useEarnAgentStore } from '@/store/earnAgent'
 import { revokeDeskAgent, setDeskAgentStatus } from '@/lib/desk/routingAgentClient'
+import { revokeAgent, setAgentStatus } from '@/lib/vault/earnAgentClient'
 import { displayAiClientName } from '@/lib/desk/aiClientKind'
 import { ConnectedAiTile } from './AgentLogoStack'
 import { ManageAgent } from './ManageAgent'
@@ -63,22 +64,30 @@ export function YourAiPage({
   const showAiToast = useRoutingAiStore((s) => s.showAiToast)
   const meta = useRoutingAiStore((s) => s.agentMeta)
   const position = useVaultStore((s) => s.position)
-  const redeemToWallet = useEarnAgentStore((s) => s.agent.mandate.redeemToWallet)
+  const earnAgent = useEarnAgentStore((s) => s.agent)
+  const setEarnAgent = useEarnAgentStore((s) => s.setAgent)
+  const redeemToWallet = earnAgent.mandate.redeemToWallet
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [limitsOpen, setLimitsOpen] = useState(false)
 
-  const paused = meta.status === 'paused'
+  const paused = meta.status === 'paused' || earnAgent.status === 'paused'
   const name = displayAiClientName(meta.clientKind, meta.name)
   const wallet =
-    shortenWallet(position.linkedSolanaWallet) || shortenWallet(redeemToWallet)
+    shortenWallet(earnAgent.agentWallet) ||
+    shortenWallet(position.linkedSolanaWallet) ||
+    shortenWallet(redeemToWallet)
 
   const vaultLines = useMemo(() => {
     const lines: string[] = [...VAULT_LINES_BASE]
+    if (earnAgent.agentWallet) {
+      lines.push(`Agent wallet ${shortenWallet(earnAgent.agentWallet)}`)
+    }
     lines.push(wallet ? `Redeem to ${wallet} only` : 'Redeem to your linked wallet only')
+    lines.push('Pause and Disconnect control vault agent mode')
     return lines
-  }, [wallet])
+  }, [wallet, earnAgent.agentWallet])
 
   const closeConfirm = () => {
     if (busy) return
@@ -93,7 +102,9 @@ export function YourAiPage({
 
     if (confirm === 'disconnect') {
       try {
-        await revokeDeskAgent()
+        await revokeDeskAgent().catch(() => undefined)
+        const vaultNext = await revokeAgent()
+        if (vaultNext) setEarnAgent(vaultNext)
         const label = name
         disconnectLocal()
         showAiToast(`✓ ${label} disconnected`)
@@ -107,8 +118,12 @@ export function YourAiPage({
 
     const next = confirm === 'resume' ? 'active' : 'paused'
     try {
-      await setDeskAgentStatus(next)
+      await setDeskAgentStatus(next).catch(() => undefined)
       setAgentMeta({ status: next })
+      if (earnAgent.status === 'active' || earnAgent.status === 'paused') {
+        const vaultNext = await setAgentStatus(next)
+        if (vaultNext) setEarnAgent(vaultNext)
+      }
       showAiToast(next === 'paused' ? `✓ ${name} paused` : `✓ ${name} resumed`)
       setConfirm(null)
       setBusy(false)

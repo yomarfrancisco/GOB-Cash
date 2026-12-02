@@ -120,6 +120,7 @@ function mapPosition(data: Record<string, unknown> | undefined): VaultPosition {
     pendingUsdcWithdrawal: asPendingUsdcWithdrawal(data?.pendingUsdcWithdrawal),
     pagAccrued: data?.pagAccrued == null ? 0 : Math.max(0, Number(data.pagAccrued) || 0),
     earnOnboarding: parseEarnOnboarding(data?.earnOnboarding),
+    depositsPaused: data?.depositsPaused === true,
   }
 }
 
