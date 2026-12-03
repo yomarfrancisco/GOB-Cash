@@ -480,14 +480,14 @@ export default function AuthEntrySheet() {
         {authMode === 'signup' ? (
           <div className={styles.landingTearFooter}>
             <p className={clsx(styles.landingTerms, styles.landingTearFooterCopy)}>
-              Licensed in Mozambique (câmbio) and South Africa (FSP 52815).{' '}
+              Licensed Financial Services Provider (FSP 52815).{' '}
               <a
                 href={DOCS_URL}
                 className={styles.landingTearFooterDocs}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <span className={styles.landingTearFooterDocsText}>Docs</span>
+                <span className={styles.landingTearFooterDocsText}>Read the whitepaper</span>
                 {'\u00A0'}
                 <span className={styles.landingTearFooterDocsArrow} aria-hidden>
                   ↗
