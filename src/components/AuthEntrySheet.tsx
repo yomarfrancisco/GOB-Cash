@@ -270,7 +270,6 @@ export default function AuthEntrySheet() {
 
   if (!authEntryOpen) return null
 
-  const TERMS_URL = '/terms'
   const headlineId = 'auth-entry-headline'
   const restCountries = LANDING_PHONE_ORDER.filter(
     (iso2) => !LANDING_PHONE_CORRIDOR.includes(iso2)
@@ -468,10 +467,7 @@ export default function AuthEntrySheet() {
                   Dollars that find a way through
                 </strong>
                 . PAGA agents get your payments through where banks and stablecoins stall, and
-                delivers within 18 hours.{' '}
-                <a href={TERMS_URL} className={styles.landingTermsLink}>
-                  Terms apply.
-                </a>
+                delivers within 18 hours.
               </p>
             </div>
           )}
