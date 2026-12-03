@@ -368,8 +368,16 @@ export function EarnVaultRatePanel() {
       <section className={styles.details} aria-label="Vault details">
         <h2 className={styles.detailsTitle}>Details</h2>
         <div className={styles.row}>
-          <span className={styles.rowLabel}>Daily return</span>
-          <span className={styles.rowValue}>{formatRatePct(model.dailyReturnPct)}</span>
+          <span className={styles.rowLabel}>
+            {tab === 'today' ? 'Daily return' : '30-day return'}
+          </span>
+          <span className={styles.rowValue}>
+            {tab === 'today'
+              ? formatRatePct(model.dailyReturnPct)
+              : model.total30dPct != null
+                ? formatRatePct(model.total30dPct)
+                : '—'}
+          </span>
         </div>
         <div className={styles.row}>
           <span className={styles.rowLabel}>Matures</span>
@@ -390,20 +398,16 @@ export function EarnVaultRatePanel() {
             </span>
           </span>
         </div>
-        <div className={styles.row}>
-          <span className={styles.rowLabel}>{baseLabel} · 24 h</span>
-          <span className={styles.rowValue}>{formatApproxUsd(earn24)}</span>
-        </div>
-        {earn30 != null ? (
+        {tab === 'today' || earn30 != null ? (
           <div className={styles.row}>
-            <span className={styles.rowLabel}>{baseLabel} · 30 days</span>
-            <span className={styles.rowValue}>{formatApproxUsd(earn30)}</span>
+            <span className={styles.rowLabel}>
+              {tab === 'today' ? `${baseLabel} · 24 h` : `${baseLabel} · 30 days`}
+            </span>
+            <span className={styles.rowValue}>
+              {tab === 'today' ? formatApproxUsd(earn24) : formatApproxUsd(earn30!)}
+            </span>
           </div>
         ) : null}
-        <div className={styles.row}>
-          <span className={styles.rowLabel}>Fees</span>
-          <span className={styles.rowValue}>None</span>
-        </div>
         <div className={styles.row}>
           <span className={styles.rowLabel}>APY equivalent</span>
           <span className={styles.rowValue}>≈ {formatNotePct(apy)}</span>
