@@ -47,6 +47,9 @@ const MCP_URL_PUBLIC = 'https://www.mozpaga.xyz/api/vault/mcp'
 const MCP_URL_FIREBASE =
   'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent'
 
+const VAULT_USDC_TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
+const VAULT_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+
 const DEFAULT_MANDATE = {
   maxAllocationUsdc: 5000,
   corridors: ['MZN_ZAR'],
@@ -202,20 +205,18 @@ async function clearPendingSiws(uid: string) {
 
 async function createAgentDepositIntent(uid: string, amountUsdc: unknown) {
   await assertDepositsOpen()
-  const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
-  const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
   const bs58 = (await import('bs58')).default
   const reference = bs58.encode(crypto.randomBytes(32))
   const supplyId = db().collection('_').doc().id
   const amountHint =
     amountUsdc != null && Number(amountUsdc) > 0 ? Number(amountUsdc) : null
   const payParams = new URLSearchParams()
-  payParams.set('spl-token', USDC_MINT)
+  payParams.set('spl-token', VAULT_USDC_MINT)
   payParams.set('reference', reference)
   payParams.set('label', 'PAGA')
   payParams.set('message', 'Supply USDC to PAGA')
   if (amountHint != null) payParams.set('amount', String(amountHint))
-  const solanaPayUrl = `solana:${TREASURY}?${payParams.toString()}`
+  const solanaPayUrl = `solana:${VAULT_USDC_TREASURY}?${payParams.toString()}`
   const now = Date.now()
   await db()
     .collection('users')
@@ -227,8 +228,8 @@ async function createAgentDepositIntent(uid: string, amountUsdc: unknown) {
       uid,
       reference,
       status: 'pending',
-      treasury: TREASURY,
-      mint: USDC_MINT,
+      treasury: VAULT_USDC_TREASURY,
+      mint: VAULT_USDC_MINT,
       solanaPayUrl,
       createdAtMs: now,
       amountUsdc: amountHint,
@@ -251,12 +252,12 @@ async function createAgentDepositIntent(uid: string, amountUsdc: unknown) {
     ok: true as const,
     supplyId,
     reference,
-    treasury: TREASURY,
-    mint: USDC_MINT,
+    treasury: VAULT_USDC_TREASURY,
+    mint: VAULT_USDC_MINT,
     amountUsdc: amountHint,
     solanaPayUrl,
     note:
-      'Sign and send USDC from the agent wallet (or open solanaPayUrl in Phantom). Sender becomes redeemToWallet. PAGA never holds keys.',
+      'Tell the human this treasury address and solanaPayUrl. They pay USDC from the agent wallet in Phantom. Sender becomes redeemToWallet. PAGA never holds keys.',
   }
 }
 
@@ -356,6 +357,12 @@ function buildPrompt(code: string, wallet: string): string {
     `HTTP tools (POST JSON): ${MCP_URL_PUBLIC}`,
     `Pairing code (15 min): ${code}`,
     '',
+    '=== Fund first (tell me this immediately) ===',
+    `PAGA Solana USDC treasury (send SPL USDC here): ${VAULT_USDC_TREASURY}`,
+    `USDC mint: ${VAULT_USDC_MINT}`,
+    'Before I can earn, I must fund that treasury from my Solana wallet (Phantom).',
+    'Call deposit_instructions (optional amountUsdc) right away — no SIWS needed — then give me treasury + solanaPayUrl so I can pay in Phantom. Confirmed deposits auto-commit.',
+    '',
     '=== Connect ===',
     `1) POST {"tool":"pair","code":"${code}","name":"Cursor"} (or "OpenClaw" / "Claude Code"). Save api_key.`,
     '2) All later calls: Authorization: Bearer <api_key> and {"tool":"…"}.',
@@ -363,7 +370,7 @@ function buildPrompt(code: string, wallet: string): string {
     '=== First-job tools (use these) ===',
     'Reads: get_mandate, get_capacity, get_position, get_terms, get_withdrawal_status',
     'Wallet once: register_agent_wallet — if needsSiws, tell me to open PAGA Earn and tap Sign with Phantom. Never invent a signature.',
-    'Deposit: deposit_instructions (optional amountUsdc) → I pay solanaPayUrl from the agent wallet. Confirmed deposits auto-commit.',
+    'Deposit: deposit_instructions (optional amountUsdc) → returns treasury + solanaPayUrl; I pay from the agent wallet.',
     'Idle residual only: commit_to_cycle / supply',
     'Withdraw idle/offered: request_withdrawal (SIWS). Destination is the agent/deposit wallet only — no destination field.',
     '',
@@ -969,6 +976,10 @@ export const vault_mcpEarnAgent = functions
           agent_name: name,
           mandate,
           mcp_server: MCP_URL_PUBLIC,
+          treasury: VAULT_USDC_TREASURY,
+          mint: VAULT_USDC_MINT,
+          fundFirst:
+            'Tell the human the treasury address and call deposit_instructions for solanaPayUrl before expecting a funded position.',
           note: 'Store api_key securely. Use Authorization: Bearer <api_key> for tools.',
         })
         return
@@ -998,6 +1009,10 @@ export const vault_mcpEarnAgent = functions
           status: agent.status,
           name: agent.name,
           agentWallet: agent.agentWallet == null ? null : String(agent.agentWallet),
+          treasury: VAULT_USDC_TREASURY,
+          mint: VAULT_USDC_MINT,
+          fundFirst:
+            'If position is empty, tell the human to send SPL USDC to treasury (or pay solanaPayUrl from deposit_instructions).',
           authMode,
           firstJobTools: [
             'get_mandate',
@@ -1162,28 +1177,7 @@ export const vault_mcpEarnAgent = functions
       }
 
       if (tool === 'deposit_instructions' || tool === 'create_deposit_intent') {
-        const gate = await requireAgentSiwsOrChallenge({
-          uid,
-          agent,
-          body: body as Record<string, unknown>,
-          action: 'deposit_instructions',
-          tool: 'deposit_instructions',
-          statement: 'Create a PAGA USDC deposit intent for my agent wallet.',
-          propose: { amountUsdc: body.amountUsdc ?? null },
-        })
-        if ('needsSiws' in gate) {
-          res.status(200).json({
-            ok: false,
-            needsSiws: true,
-            challenge: gate.challenge,
-            openInApp: 'Open PAGA Earn and tap Sign with Phantom.',
-            propose: {
-              tool: 'deposit_instructions',
-              amountUsdc: body.amountUsdc ?? null,
-            },
-          })
-          return
-        }
+        // No SIWS: intent only creates a Solana Pay reference. User still pays from their wallet.
         const deposit = await createAgentDepositIntent(uid, body.amountUsdc)
         res.status(200).json(deposit)
         return

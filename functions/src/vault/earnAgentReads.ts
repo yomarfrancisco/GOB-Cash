@@ -111,10 +111,13 @@ export async function vaultTermsPayload() {
     deposit: {
       asset: 'USDC',
       chain: 'Solana',
+      treasury: '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh',
+      mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
       autoCommit: true,
       depositsPaused: safety.depositsPaused,
       pauseReason: safety.pauseReason,
-      note: 'Confirmed Phantom/agent deposits auto-commit into the FIFO offer book (idle → committed/offered).',
+      note:
+        'Send SPL USDC to treasury (or pay solanaPayUrl from deposit_instructions). Confirmed deposits auto-commit into the FIFO offer book (idle → committed/offered).',
     },
     caps: {
       maxUsdcPerWallet: safety.maxUsdcPerWallet,

@@ -42,10 +42,10 @@ done
 
 echo
 echo "== deposit_instructions amountUsdc=$AMOUNT =="
-echo "(May return needsSiws if agent wallet already registered.)"
+echo "(No SIWS — returns treasury + solanaPayUrl. Tell the human to fund that address / open the URL in Phantom.)"
 curl -sS -X POST "$BASE" "${auth[@]}" \
   -d "{\"tool\":\"deposit_instructions\",\"amountUsdc\":$AMOUNT}" | head -c 1200
 echo
 echo
-echo "Next: register_agent_wallet with SIWS if needed, pay solanaPayUrl, then get_position / request_withdrawal."
+echo "Next: pay solanaPayUrl from the agent wallet, register_agent_wallet with SIWS if needed, then get_position / request_withdrawal."
 echo "See docs/vault-agent-cursor-setup.md"

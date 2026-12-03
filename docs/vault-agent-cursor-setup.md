@@ -39,7 +39,8 @@ curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: appli
 curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"tool":"register_agent_wallet","address":"<AGENT_PUBKEY>","message":"<challenge.message>","signature":"<base58>"}'
 
-# 4) Deposit intent → pay solanaPayUrl in Phantom from that wallet (auto-commits on confirm)
+# 4) Deposit intent (no SIWS) → tell human treasury + pay solanaPayUrl in Phantom (auto-commits on confirm)
+# Treasury is also in the Copy prompt, GET /, pair, get_mandate, and get_terms.
 curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"tool":"deposit_instructions","amountUsdc":10}'
 

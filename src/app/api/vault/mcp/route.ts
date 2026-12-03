@@ -30,6 +30,10 @@ export async function GET() {
         'POST JSON { "tool": "pair"|"get_capacity"|"get_position"|… }. After pair, send Authorization: Bearer <api_key>.',
       preferredHost: 'https://www.mozpaga.xyz/api/vault/mcp',
       job: 'Check capacity and position; deposit/commit within limits; withdraw to the agent wallet only.',
+      treasury: '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh',
+      mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      fundFirst:
+        'Tell the human this Solana USDC treasury address, then call deposit_instructions for solanaPayUrl (no SIWS).',
     },
     { headers: CORS }
   )

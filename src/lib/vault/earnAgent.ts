@@ -133,6 +133,10 @@ const EARN_AGENT_HTTP_PUBLIC = 'https://www.mozpaga.xyz/api/vault/mcp'
 const EARN_AGENT_HTTP_FIREBASE =
   'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent'
 
+/** Same recipient as Solana Pay supply / agent deposit intents. */
+export const VAULT_USDC_TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
+export const VAULT_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+
 export function buildAgentPrompt(params: { code: string; wallet: string }): string {
   const wallet = params.wallet || '{WALLET}'
   const code = params.code
@@ -143,6 +147,12 @@ export function buildAgentPrompt(params: { code: string; wallet: string }): stri
     `HTTP tools (POST JSON): ${EARN_AGENT_HTTP_PUBLIC}`,
     `Pairing code (15 min): ${code}`,
     '',
+    '=== Fund first (tell me this immediately) ===',
+    `PAGA Solana USDC treasury (send SPL USDC here): ${VAULT_USDC_TREASURY}`,
+    `USDC mint: ${VAULT_USDC_MINT}`,
+    'Before I can earn, I must fund that treasury from my Solana wallet (Phantom).',
+    'Call deposit_instructions (optional amountUsdc) right away — no SIWS needed — then give me treasury + solanaPayUrl so I can pay in Phantom. Confirmed deposits auto-commit.',
+    '',
     '=== Connect ===',
     `1) POST {"tool":"pair","code":"${code}","name":"Cursor"} (or "OpenClaw" / "Claude Code"). Save api_key.`,
     '2) All later calls: Authorization: Bearer <api_key> and {"tool":"…"}.',
@@ -150,7 +160,7 @@ export function buildAgentPrompt(params: { code: string; wallet: string }): stri
     '=== First-job tools (use these) ===',
     'Reads: get_mandate, get_capacity, get_position, get_terms, get_withdrawal_status',
     'Wallet once: register_agent_wallet — if needsSiws, tell me to open PAGA Earn and tap Sign with Phantom. Never invent a signature.',
-    'Deposit: deposit_instructions (optional amountUsdc) → I pay solanaPayUrl from the agent wallet. Confirmed deposits auto-commit.',
+    'Deposit: deposit_instructions (optional amountUsdc) → returns treasury + solanaPayUrl; I pay from the agent wallet.',
     'Idle residual only: commit_to_cycle / supply',
     'Withdraw idle/offered: request_withdrawal (SIWS). Destination is the agent/deposit wallet only — no destination field.',
     '',
