@@ -15,7 +15,7 @@ export function agentAvatarForKind(kind: AiClientKind): string {
   return '/assets/benjamin_grey_square.png'
 }
 
-/** Part 27 — same top-toast format as others; dark + connected AI avatar. */
+/** Part 27 — same top-toast chrome as others; connected AI avatar tile. */
 export function showVaultAgentModeToast(params: {
   clientKind?: AiClientKind
   name?: string | null

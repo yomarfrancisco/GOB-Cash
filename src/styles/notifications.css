@@ -81,28 +81,24 @@
   opacity: 0.8;
 }
 
-/* Part 27 agent-mode switch — same toast chrome, dark fill + AI tile. */
+/* Agent-mode toasts — same light chrome as every other toast; AI tile only. */
 .notification-item--dark {
-  background: #18181b;
-  color: #fff;
-  box-shadow: 0 10px 28px rgba(24, 24, 27, 0.28);
-}
-
-.notification-item--dark::before {
-  display: none;
+  background: rgba(236, 236, 236, 0.88);
+  color: #000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 
 .notification-item--dark .notification-title {
-  color: #fff;
+  color: #000;
 }
 
 .notification-item--dark .notif__detail,
 .notification-item--dark .notification-body {
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(0, 0, 0, 0.62);
 }
 
 .notification-item--dark .notification-timestamp {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(0, 0, 0, 0.45);
 }
 
 /* Avatar - clean, no halos or borders */

@@ -6,7 +6,7 @@ import styles from './AiDeskToast.module.css'
 
 const TOAST_MS = 2500
 
-/** Dark toast above the AI FAB (disconnect / pause / resume). */
+/** Toast above the AI FAB (disconnect / pause / resume) — standard light chrome. */
 export function AiDeskToast() {
   const toast = useRoutingAiStore((s) => s.aiToast)
   const clearAiToast = useRoutingAiStore((s) => s.clearAiToast)
