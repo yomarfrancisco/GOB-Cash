@@ -401,7 +401,7 @@ export async function capitalCommitCycle(params: {
 }> {
   const now = params.nowMs ?? Date.now()
   const cycleDay = params.cycleDay || sastCycleDayKey(now)
-  const cycleReturnPct = params.cycleReturnPct ?? 6
+  const cycleReturnPct = params.cycleReturnPct ?? 1
   const lockHours = params.lockHours ?? 24
 
   const openSnap = await offersCol().where('status', '==', 'open').get()

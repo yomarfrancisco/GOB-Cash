@@ -1,7 +1,6 @@
 /**
  * Part 35 — rate panel + details figures for the Earn vault.
- * Rates / steps mirror deliveryNote + MCP liveCycleReturnPct.
- * Only ≈ $ estimates are derived on the client.
+ * Intraday / seasonality from liquidityRateCurve; ≈ $ estimates only on the client.
  */
 import {
   DELIVERY_NOTE,
@@ -10,21 +9,25 @@ import {
   formatNoteRate,
   liveNoteRatePct,
   nextStepAtMs,
-  noteCycleWindow,
 } from '@/lib/vault/deliveryNote'
+import {
+  LIQUIDITY_LATE_BUMP_PCT,
+  LIQUIDITY_MIN_USDC,
+  buildIntradayRatePoints,
+  chartProgress01,
+  chartWindowStartMs,
+  displayLiquidityRatePct,
+  liveLiquidityRatePct,
+  rateAtOpenTodayPct,
+  theoreticalHistoryDays,
+} from '@/lib/vault/liquidityRateCurve'
 import type { VaultPosition } from '@/store/vault'
 
-/** Display baseline when the vault is empty (Part 35). */
-export const RATE_PANEL_MIN_USDC = 5_000
-
-/**
- * Extra daily return when deliveries are delayed.
- * Pill + higher rate always move together.
- */
-export const RATE_PANEL_LATE_BUMP_PCT = 0.55
+export const RATE_PANEL_MIN_USDC = LIQUIDITY_MIN_USDC
+export const RATE_PANEL_LATE_BUMP_PCT = LIQUIDITY_LATE_BUMP_PCT
 
 export type RatePanelDayPoint = {
-  /** Progress through the 24h cycle [0, 1], 09:00 → next 09:00. */
+  /** Progress through the 24h chart window [0, 1], 09:00 → next 09:00. */
   t: number
   ratePct: number
 }
@@ -61,47 +64,15 @@ export type RatePanelModel = {
   maturesDelayed: boolean
 }
 
-function clamp01(n: number): number {
-  return Math.max(0, Math.min(1, n))
-}
-
-/** Hourly step ladder for the joined 09:00→09:00 cycle (past + expected). */
-export function buildTodayStepPoints(nowMs: number): RatePanelDayPoint[] {
-  const { openAtMs, returnAtMs } = noteCycleWindow(nowMs)
-  const span = Math.max(1, returnAtMs - openAtMs)
-  const points: RatePanelDayPoint[] = []
-  // Sample on the hour from open through return (inclusive).
-  for (let tMs = openAtMs; tMs <= returnAtMs + 1; tMs += 60 * 60_000) {
-    const at = Math.min(tMs, returnAtMs)
-    points.push({
-      t: clamp01((at - openAtMs) / span),
-      ratePct: liveNoteRatePct(Math.min(at, returnAtMs - 1)),
-    })
-  }
-  // Ensure last point is return morning.
-  const last = points[points.length - 1]
-  if (!last || last.t < 1) {
-    points.push({ t: 1, ratePct: DELIVERY_NOTE.preorderRatePct })
-  }
-  return points
-}
-
-export function cycleProgress01(nowMs: number): number {
-  const { openAtMs, returnAtMs } = noteCycleWindow(nowMs)
-  return clamp01((nowMs - openAtMs) / Math.max(1, returnAtMs - openAtMs))
-}
-
 function parseCycleDayKey(cycleDay: string): { y: number; m: number; d: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(cycleDay || '').trim())
   if (!m) return null
   return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) }
 }
 
-/** Expected return instant for a vault cycle day key (next calendar day 09:00 SAST). */
 export function expectedReturnMsForCycleDay(cycleDay: string): number | null {
   const p = parseCycleDayKey(cycleDay)
   if (!p) return null
-  // SAST = UTC+2 → 09:00 SAST = 07:00 UTC
   return Date.UTC(p.y, p.m - 1, p.d + 1, 7, 0, 0)
 }
 
@@ -139,6 +110,22 @@ export function deskDelayedFromCycles(
   return { delayed: false, hoursLate: null }
 }
 
+/**
+ * Prefer live snapshots when they look like the new yield band (< 3% daily).
+ * Otherwise use the theoretical seasonality series so 30d isn't a flat 6%.
+ */
+export function resolveHistoryForPanel(
+  nowMs: number,
+  liveHistory: RatePanelHistoryDay[]
+): RatePanelHistoryDay[] {
+  const plausible = liveHistory.filter((h) => {
+    const r = Number(h.cycleReturnPct)
+    return Number.isFinite(r) && r > 0 && r < 3
+  })
+  if (plausible.length >= 7) return plausible.slice(0, 30)
+  return theoreticalHistoryDays(nowMs, 30)
+}
+
 export function buildRatePanelModel(params: {
   position: VaultPosition
   nowMs?: number
@@ -154,24 +141,20 @@ export function buildRatePanelModel(params: {
     ? Math.max(0, Math.round(((nowMs - note.returnAtMs) / 3_600_000) * 10) / 10)
     : desk.hoursLate
 
-  const onTimeRatePct = liveNoteRatePct(nowMs)
-  const dailyReturnPct = delayed
-    ? Math.round((onTimeRatePct + RATE_PANEL_LATE_BUMP_PCT) * 100) / 100
-    : onTimeRatePct
+  const onTimeRatePct = liveLiquidityRatePct(nowMs)
+  const dailyReturnPct = displayLiquidityRatePct(nowMs, delayed)
 
   const nextAt = nextStepAtMs(nowMs)
   const nextRate = nextAt != null ? liveNoteRatePct(nextAt) : null
-  // When delayed, countdown is to the next status refresh (top of next minute / next step / return).
-  const nextUpdateAtMs = delayed
-    ? nextAt ?? note.returnAtMs + 60_000
-    : nextAt
+  const nextUpdateAtMs = delayed ? nextAt ?? nowMs + 60_000 : nextAt
 
-  const history = (params.history || []).slice(0, 30)
+  const history = resolveHistoryForPanel(nowMs, params.history || [])
   const { total30dPct, bestDayPct, lowestDayPct } = summarizeHistory(history)
 
   const balanceUsdc = Math.max(0, Number(params.position.suppliedUsdc) || 0)
-  const usingMinBaseline = !(balanceUsdc > 0.005)
-  const estimateBaseUsdc = usingMinBaseline ? RATE_PANEL_MIN_USDC : balanceUsdc
+  const usingMinBaseline = !(balanceUsdc > RATE_PANEL_MIN_USDC - 0.005)
+  // Never show estimates on a base below the $5k minimum.
+  const estimateBaseUsdc = Math.max(RATE_PANEL_MIN_USDC, balanceUsdc)
 
   const hasSupply = balanceUsdc > 0.005
   let maturesLabel = `Daily · ${String(DELIVERY_NOTE.returnTime.hour).padStart(2, '0')}:${String(DELIVERY_NOTE.returnTime.minute).padStart(2, '0')}`
@@ -187,48 +170,54 @@ export function buildRatePanelModel(params: {
   } else if (hasSupply) {
     const p = new Date(note.returnAtMs + 2 * 3600_000)
     const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][p.getUTCDay()]
-    // "Tomorrow 09:00" when return is the next SAST morning relative to now.
     const nowP = new Date(nowMs + 2 * 3600_000)
+    const hh = String(DELIVERY_NOTE.returnTime.hour).padStart(2, '0')
+    const mm = String(DELIVERY_NOTE.returnTime.minute).padStart(2, '0')
+    const tomorrow = new Date(
+      Date.UTC(nowP.getUTCFullYear(), nowP.getUTCMonth(), nowP.getUTCDate() + 1)
+    )
+    const isTomorrow =
+      p.getUTCFullYear() === tomorrow.getUTCFullYear() &&
+      p.getUTCMonth() === tomorrow.getUTCMonth() &&
+      p.getUTCDate() === tomorrow.getUTCDate()
     const sameDay =
       p.getUTCFullYear() === nowP.getUTCFullYear() &&
       p.getUTCMonth() === nowP.getUTCMonth() &&
       p.getUTCDate() === nowP.getUTCDate()
-    const hh = String(DELIVERY_NOTE.returnTime.hour).padStart(2, '0')
-    const mm = String(DELIVERY_NOTE.returnTime.minute).padStart(2, '0')
-    maturesLabel = sameDay ? `Today ${hh}:${mm}` : `Tomorrow ${hh}:${mm}`
-    if (!sameDay && wd) {
-      // Prefer Tomorrow when return is next calendar morning.
-      const tomorrow = new Date(Date.UTC(nowP.getUTCFullYear(), nowP.getUTCMonth(), nowP.getUTCDate() + 1))
-      const isTomorrow =
-        p.getUTCFullYear() === tomorrow.getUTCFullYear() &&
-        p.getUTCMonth() === tomorrow.getUTCMonth() &&
-        p.getUTCDate() === tomorrow.getUTCDate()
-      maturesLabel = isTomorrow ? `Tomorrow ${hh}:${mm}` : `${wd} ${hh}:${mm}`
-    }
+    maturesLabel = sameDay
+      ? `Today ${hh}:${mm}`
+      : isTomorrow
+        ? `Tomorrow ${hh}:${mm}`
+        : `${wd} ${hh}:${mm}`
     maturesBarPct = note.barPct
   }
+
+  const stepPoints = buildIntradayRatePoints(nowMs, delayed).map((p) => ({
+    t: p.t,
+    ratePct: p.ratePct,
+  }))
 
   return {
     delayed,
     hoursLate,
     onTimeRatePct,
     dailyReturnPct,
-    openedRatePct: DELIVERY_NOTE.openRatePct,
+    openedRatePct: rateAtOpenTodayPct(nowMs),
     nextStepRatePct: nextRate,
     nextStepAtMs: nextAt,
     nextUpdateAtMs,
-    openAtMs: note.openAtMs,
+    openAtMs: chartWindowStartMs(nowMs),
     returnAtMs: note.returnAtMs,
     cutoffAtMs: note.cutoffAtMs,
-    nowProgress: cycleProgress01(nowMs),
-    stepPoints: buildTodayStepPoints(nowMs),
+    nowProgress: chartProgress01(nowMs),
+    stepPoints,
     history,
     total30dPct,
     bestDayPct,
     lowestDayPct,
     balanceUsdc,
     estimateBaseUsdc,
-    usingMinBaseline,
+    usingMinBaseline: usingMinBaseline || balanceUsdc < RATE_PANEL_MIN_USDC,
     maturesBarPct,
     maturesLabel,
     maturesDelayed,
@@ -251,9 +240,11 @@ export function formatApproxUsd(amount: number): string {
 }
 
 export function formatEstimateBaseLabel(usdc: number, usingMin: boolean): string {
-  const rounded = Math.round(usdc)
+  const rounded = Math.round(Math.max(RATE_PANEL_MIN_USDC, usdc))
   const spaced = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  return usingMin ? `On $${spaced} (min)` : `On $${spaced}`
+  return usingMin || rounded <= RATE_PANEL_MIN_USDC
+    ? `On $${spaced} (min)`
+    : `On $${spaced}`
 }
 
 /** Simple APY equivalent (daily × 365), matching Part 35 canvas. */

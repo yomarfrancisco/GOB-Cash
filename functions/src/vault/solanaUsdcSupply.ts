@@ -10,6 +10,7 @@ import * as admin from 'firebase-admin'
 import * as crypto from 'crypto'
 import bs58 from 'bs58'
 import { applyEarnOnboardingEvent } from './earnOnboarding'
+import { liveLiquidityRatePct } from './liquidityRateCurve'
 
 const TREASURY = '2pVRNVuUekuTgpY7nCj7aUD1mZ7LApBNspxVCiuTYHyh'
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -109,33 +110,9 @@ type ParsedTx = {
 /** Observed treasury USDC ATA (owner = TREASURY). */
 const TREASURY_USDC_ATA = '3BWBdkrcQ2o51927WAniP1hSjhcaECF9px3EZcABPA74'
 
-/** Part 19 note schedule (SAST). Keep in sync with src/lib/vault/deliveryNote.ts. */
-const NOTE = {
-  openHour: 9,
-  cutoffHour: 15,
-  returnHour: 9,
-  openRatePct: 6.5,
-  stepDownPct: 0.25,
-  stepEveryMinutes: 60,
-  preorderRatePct: 6.0,
-  sastOffsetMs: 2 * 60 * 60 * 1000,
-} as const
-
+/** Locked deposit rate — same curve as Earn rate panel / MCP. */
 function liveNoteRatePctAt(atMs: number): number {
-  const shifted = new Date(atMs + NOTE.sastOffsetMs)
-  const y = shifted.getUTCFullYear()
-  const m = shifted.getUTCMonth() + 1
-  const d = shifted.getUTCDate()
-  const openMs =
-    Date.UTC(y, m - 1, d, NOTE.openHour, 0, 0) - NOTE.sastOffsetMs
-  const cutoffMs =
-    Date.UTC(y, m - 1, d, NOTE.cutoffHour, 0, 0) - NOTE.sastOffsetMs
-  if (atMs >= openMs && atMs < cutoffMs) {
-    const steps = Math.floor((atMs - openMs) / (NOTE.stepEveryMinutes * 60_000))
-    const rate = NOTE.openRatePct - steps * NOTE.stepDownPct
-    return Math.round(rate * 100) / 100
-  }
-  return NOTE.preorderRatePct
+  return liveLiquidityRatePct(atMs)
 }
 
 function blendLockedRate(

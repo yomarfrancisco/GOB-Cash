@@ -14,13 +14,17 @@ describe('capitalOpportunity', () => {
     assert.equal(utilizationPct(120, 100), 100)
   })
 
-  it('uses step-down return in the open window', () => {
-    // 2026-12-01 10:30 SAST = 08:30 UTC
-    assert.equal(liveCycleReturnPct(Date.parse('2026-12-01T08:30:00.000Z')), 6.25)
-    // before open 08:00 SAST = 06:00 UTC
-    assert.equal(liveCycleReturnPct(Date.parse('2026-12-01T06:00:00.000Z')), 6)
-    // after cutoff 16:00 SAST = 14:00 UTC
-    assert.equal(liveCycleReturnPct(Date.parse('2026-12-01T14:00:00.000Z')), 6)
+  it('follows the liquidity curve (morning > post-cutoff; ~1% band)', () => {
+    // 2026-12-01 10:30 SAST = 08:30 UTC (month-edge seasonality)
+    const morning = liveCycleReturnPct(Date.parse('2026-12-01T08:30:00.000Z'))
+    // 16:00 SAST = 14:00 UTC — soft after bank cutoff
+    const afternoon = liveCycleReturnPct(Date.parse('2026-12-01T14:00:00.000Z'))
+    // 04:00 SAST = 02:00 UTC — peak value window
+    const preDawn = liveCycleReturnPct(Date.parse('2026-12-01T02:00:00.000Z'))
+    assert.ok(morning > afternoon, `morning ${morning} should exceed afternoon ${afternoon}`)
+    assert.ok(preDawn > afternoon, `pre-dawn ${preDawn} should exceed afternoon ${afternoon}`)
+    assert.ok(morning >= 0.5 && morning <= 1.5)
+    assert.ok(afternoon >= 0.4 && afternoon <= 1.2)
   })
 
   it('builds a snapshot and feed payload', () => {

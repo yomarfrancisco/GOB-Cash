@@ -111,11 +111,9 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
     pastPath &&
     `${pastPath} L ${nowX} ${padY + innerH} L ${xAt(0)} ${padY + innerH} Z`
 
+  // Chart window is prior/current 09:00 → next 09:00 (SAST).
   const openLabel = '09:00'
-  const midLabel = (() => {
-    // Mid label ~15:00 on the axis (cut-off region).
-    return '15:00'
-  })()
+  const midLabel = '21:00'
   const endLabel = '09:00'
 
   const strokeNow = delayed ? '#9A5B0C' : '#AB9FF2'

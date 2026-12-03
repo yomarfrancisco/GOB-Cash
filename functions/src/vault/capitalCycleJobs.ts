@@ -83,7 +83,7 @@ export async function runCapitalCommitFromDesk(params?: {
     plan.bookings.map((b) => ({ wantZar: b.wantZar, bookedZar: b.bookedZar })),
     usdZar
   )
-  const cycleReturnPct = params?.cycleReturnPct ?? 6
+  const cycleReturnPct = params?.cycleReturnPct ?? 1
   const lockHours = params?.lockHours ?? 18
 
   const result = await capitalCommitCycle({
@@ -157,7 +157,7 @@ export async function runCapitalSettleFromCycle(params?: {
   }
 
   const filledUsdc = Number(cycle.filledUsdc) || 0
-  const cycleReturnPct = Number(cycle.cycleReturnPct) || 6
+  const cycleReturnPct = Number(cycle.cycleReturnPct) || 1
 
   // Phase D: book corridor spread into the cycle, then prefer it over the floor.
   let booked: Awaited<ReturnType<typeof bookCorridorMarginForCycle>> | null = null

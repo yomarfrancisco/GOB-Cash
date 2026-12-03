@@ -4,6 +4,10 @@
  */
 import { sellMznPerUsd } from '@/lib/mznZar'
 import { sastParts, sastToUtcMs } from '@/lib/routing/routingTime'
+import {
+  liveLiquidityRatePct,
+  nextHourBoundaryMs,
+} from '@/lib/vault/liquidityRateCurve'
 import type { VaultPosition } from '@/store/vault'
 
 export const DELIVERY_NOTE = {
@@ -12,11 +16,12 @@ export const DELIVERY_NOTE = {
   returnTime: { hour: 9, minute: 0 },
   /** After this SAST clock, funding joins the next cycle at preorderRate. */
   cutoffTime: { hour: 15, minute: 0 },
-  openRatePct: 6.5,
-  stepDownPct: 0.25,
+  /** Peak-ish open print for copy; live rates come from liquidityRateCurve. */
+  openRatePct: 1.0,
+  stepDownPct: 0,
   stepEveryMinutes: 60,
-  /** Flat rate from cut-off until the next cycle opens. */
-  preorderRatePct: 6.0,
+  /** Soft afternoon band (curve trough); kept for legacy copy paths. */
+  preorderRatePct: 0.55,
   /**
    * ISO dates `YYYY-MM-DD` (SAST calendar) that behave like Sunday.
    * Empty until a holiday feed is wired — see unmatched notes.
@@ -208,33 +213,12 @@ export function noteCutoffAtMs(nowMs: number): number {
 
 /** Live supplier rate at `atMs` (locked when deposit lands). */
 export function liveNoteRatePct(atMs: number): number {
-  const p = sastParts(atMs)
-  const day = ymdFromParts(p)
-  const open = openMsOn(day)
-  const cutoff = cutoffMsOn(day)
-  if (atMs >= open && atMs < cutoff) {
-    const steps = Math.floor((atMs - open) / (DELIVERY_NOTE.stepEveryMinutes * 60_000))
-    const rate = DELIVERY_NOTE.openRatePct - steps * DELIVERY_NOTE.stepDownPct
-    return Math.round(rate * 100) / 100
-  }
-  return DELIVERY_NOTE.preorderRatePct
+  return liveLiquidityRatePct(atMs)
 }
 
+/** Next hour boundary — rate eases continuously; countdown steps hourly. */
 export function nextStepAtMs(nowMs: number): number | null {
-  const p = sastParts(nowMs)
-  const day = ymdFromParts(p)
-  const open = openMsOn(day)
-  const cutoff = cutoffMsOn(day)
-  if (nowMs >= open && nowMs < cutoff) {
-    const stepMs = DELIVERY_NOTE.stepEveryMinutes * 60_000
-    const next = open + (Math.floor((nowMs - open) / stepMs) + 1) * stepMs
-    if (next >= cutoff) return null
-    return next
-  }
-  // Pre-order / after cut-off: next event is the cycle open we are joining.
-  const { openAtMs } = noteCycleWindow(nowMs)
-  if (nowMs < openAtMs) return openAtMs
-  return null
+  return nextHourBoundaryMs(nowMs)
 }
 
 function formatWhenShort(ms: number): string {
@@ -517,7 +501,7 @@ export function deriveDeliveryNoteView(
       rateLabel: `${formatNoteRate(live)}% if used`,
       cardSub: `${formatNoteRate(live)}% if used · ${backBy}`,
       title: "Fund today's deliveries.",
-      sentence: `Fund before ${pad2(DELIVERY_NOTE.cutoffTime.hour)}:${pad2(DELIVERY_NOTE.cutoffTime.minute)} to join today's cycle. Back by ${formatWhenShort(returnAt)}. The rate steps down every hour, so earlier earns more.`,
+      sentence: `Fund before ${pad2(DELIVERY_NOTE.cutoffTime.hour)}:${pad2(DELIVERY_NOTE.cutoffTime.minute)} to join today's cycle. Back by ${formatWhenShort(returnAt)}. Morning liquidity earns more; the rate eases into the bank cutoff.`,
       panelLabel: "TODAY'S RATE",
       pill: 'Open',
       pillTone: 'open',
@@ -560,7 +544,7 @@ export function deriveDeliveryNoteView(
       ? `Fund ${nextName}'s deliveries.`
       : "Fund tomorrow's deliveries.",
     sentence: cycleAlreadyOpen
-      ? `Today's step-down window closed at ${pad2(DELIVERY_NOTE.cutoffTime.hour)}:${pad2(DELIVERY_NOTE.cutoffTime.minute)}. Fund now for the ${nextName} cycle. Back ${formatWhenShort(returnAt)}.`
+      ? `Today's funding window closed at ${pad2(DELIVERY_NOTE.cutoffTime.hour)}:${pad2(DELIVERY_NOTE.cutoffTime.minute)}. Fund now for the ${nextName} cycle. Back ${formatWhenShort(returnAt)}.`
       : `Today's cycle closed at ${pad2(DELIVERY_NOTE.cutoffTime.hour)}:${pad2(DELIVERY_NOTE.cutoffTime.minute)}. Fund now to join ${nextName}'s cycle at ${pad2(DELIVERY_NOTE.openTime.hour)}:${pad2(DELIVERY_NOTE.openTime.minute)}. Back ${formatWhenShort(returnAt)}.`,
     panelLabel: cycleAlreadyOpen ? `${nextName.toUpperCase()}'S RATE` : "TOMORROW'S RATE",
     pill: 'Pre-order',
@@ -575,8 +559,8 @@ export function deriveDeliveryNoteView(
         )
       : 0,
     metaLeft: cycleAlreadyOpen
-      ? `Flat ${formatNoteRate(DELIVERY_NOTE.preorderRatePct)}% until return`
-      : `Flat until ${pad2(DELIVERY_NOTE.openTime.hour)}:${pad2(DELIVERY_NOTE.openTime.minute)}`,
+      ? `Live ${formatNoteRate(live)}% · climbing for next open`
+      : `Live ${formatNoteRate(live)}% until ${pad2(DELIVERY_NOTE.openTime.hour)}:${pad2(DELIVERY_NOTE.openTime.minute)}`,
     metaRight,
     nextStepRatePct: nextRate,
     nextStepAtMs: nextAt,

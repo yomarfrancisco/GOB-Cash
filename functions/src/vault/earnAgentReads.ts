@@ -102,8 +102,8 @@ export function buildPart27Position(
   }
 }
 
-/** Part 35 — late bump applied when deliveries run past return (UI + MCP stay aligned). */
-export const RATE_PANEL_LATE_BUMP_PCT = 0.55
+/** Part 35 — late bump when deliveries run past return (UI + MCP stay aligned). */
+export const RATE_PANEL_LATE_BUMP_PCT = 0.25
 
 export async function vaultTermsPayload() {
   const now = Date.now()
@@ -126,19 +126,20 @@ export async function vaultTermsPayload() {
     caps: {
       maxUsdcPerWallet: safety.maxUsdcPerWallet,
       maxUsdcPerCycle: safety.maxUsdcPerCycle,
+      minMeaningfulUsdc: 5_000,
     },
     cycle: {
       cutoff: '15:00 SAST',
       returnAt: '09:00 SAST next day',
       typicalLockHours: 18,
       liveReturnPct,
-      openRatePct: 6.5,
-      stepDownPct: 0.25,
-      preorderRatePct: 6,
+      openRatePct: 1.0,
+      afternoonTroughPct: 0.55,
       lateBumpPct: RATE_PANEL_LATE_BUMP_PCT,
+      corridorMarginBandPct: [10, 12],
       fillRule: 'Mandate-eligible offers, then FIFO by offer time',
       note:
-        'Rates step down 09:00–15:00 SAST. When deliveries are delayed, daily return rises by lateBumpPct. Variable — not a fixed APY.',
+        'Supplier daily yield follows the liquidity curve (~0.55–1.2% with weekend / month-edge / holiday seasonality), targeting ~20–30% monthly. Delayed deliveries raise the rate by lateBumpPct. Variable — not a fixed APY.',
     },
     rewards: {
       unit: 'PAG',

@@ -2,6 +2,8 @@
  * Phase C — opportunity / rate snapshots for agents (read path).
  */
 
+import { liveLiquidityRatePct } from './liquidityRateCurve'
+
 export const OPPORTUNITY_CORRIDOR = 'MZN_ZAR' as const
 
 export type OpportunitySnapshot = {
@@ -33,17 +35,11 @@ export function utilizationPct(filledUsdc: number, demandUsdc: number): number {
 }
 
 /**
- * Live step-down style return for the open window (mirrors delivery note band).
- * Before 09:00 / after 15:00 SAST → preorder 6%. 09–15 → 6.5 stepping −0.25/h.
+ * Live supplier daily return — liquidity curve (≈0.55–1.2% band with seasonality).
+ * Mirrors src/lib/vault/liquidityRateCurve.ts / deliveryNote.liveNoteRatePct.
  */
 export function liveCycleReturnPct(atMs: number = Date.now()): number {
-  const sast = new Date(atMs + 2 * 3600_000)
-  const hour = sast.getUTCHours()
-  // Outside 09:00–15:00 SAST → flat preorder band.
-  if (hour < 9 || hour >= 15) return 6
-  const steps = hour - 9
-  const rate = 6.5 - steps * 0.25
-  return Math.round(Math.max(6, rate) * 100) / 100
+  return liveLiquidityRatePct(atMs)
 }
 
 export function defaultLockHours(): number {

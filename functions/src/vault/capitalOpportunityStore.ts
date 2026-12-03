@@ -199,7 +199,7 @@ export async function loadOpportunityHistory(limit = 14): Promise<OpportunitySna
       demandUsdc: Number(x.demandUsdc) || 0,
       filledUsdc: Number(x.filledUsdc) || 0,
       openOfferUsdc: Number(x.openOfferUsdc) || 0,
-      cycleReturnPct: Number(x.cycleReturnPct) || 6,
+      cycleReturnPct: Number(x.cycleReturnPct) || 1,
       lockHours: Number(x.lockHours) || 18,
       status: (String(x.status || 'preopen') as OpportunitySnapshot['status']) || 'preopen',
       expectedMarginUsdc: x.expectedMarginUsdc == null ? null : Number(x.expectedMarginUsdc),
