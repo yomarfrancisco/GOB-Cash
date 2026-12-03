@@ -3,7 +3,8 @@
   display: flex;
   flex-direction: column;
   gap: 34px;
-  margin: 0 0 24px;
+  /* Trail under Details so the last rows clear the AI FAB. */
+  margin: 0 0 8px;
   max-width: 600px;
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
   color: var(--desk-ink, #18181b);
