@@ -316,14 +316,14 @@
 /* Part 26 board 4 — research link below the paper tear, near sheet bottom. */
 .landingResearchLink {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 32px;
+  right: 40px;
   bottom: 64px;
   z-index: 2;
   margin: 0;
-  padding: 0 20px;
+  padding: 0;
   box-sizing: border-box;
-  text-align: center;
+  text-align: left;
   pointer-events: auto;
   font-family: var(--font-dm-sans);
   font-size: 13.5px;
