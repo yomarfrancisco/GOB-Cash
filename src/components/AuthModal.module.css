@@ -345,9 +345,17 @@
 .landingTearFooterDocs {
   color: #18181b;
   font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.landingTearFooterDocsText {
   text-decoration: underline;
   text-underline-offset: 2px;
-  white-space: nowrap;
+}
+
+.landingTearFooterDocsArrow {
+  text-decoration: none;
 }
 
 .landingTearFooterIcons {

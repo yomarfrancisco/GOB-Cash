@@ -325,7 +325,7 @@ export default function AuthEntrySheet() {
             fill
             quality={92}
             sizes="100vw"
-            style={{ objectFit: 'cover', objectPosition: 'center 15%' }}
+            style={{ objectFit: 'cover', objectPosition: 'center 42%' }}
           />
         </div>
         <div
@@ -488,7 +488,11 @@ export default function AuthEntrySheet() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Docs{'\u00A0'}↗
+                <span className={styles.landingTearFooterDocsText}>Docs</span>
+                {'\u00A0'}
+                <span className={styles.landingTearFooterDocsArrow} aria-hidden>
+                  ↗
+                </span>
               </a>
             </p>
             <div className={styles.landingTearFooterIcons}>
