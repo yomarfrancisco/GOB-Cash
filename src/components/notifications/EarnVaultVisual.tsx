@@ -16,6 +16,7 @@ import {
   vaultCardAgentWallet,
 } from '@/lib/vault/vaultCardAgentMode'
 import { ManageAgent } from './ManageAgent'
+import { EarnVaultRatePanel } from './EarnVaultRatePanel'
 import styles from './EarnVaultVisual.module.css'
 
 const STARTER_DONE_KEY = 'earnGetStartedComplete'
@@ -355,6 +356,8 @@ export function EarnVaultVisual({
           <ChevronIcon open={open} />
         </button>
       </div>
+
+      <EarnVaultRatePanel />
 
       {showStarter ? (
         <div className={styles.starterCard}>

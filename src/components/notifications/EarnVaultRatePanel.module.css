@@ -1,0 +1,217 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+}
+
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 14px 16px;
+  border-radius: 22px;
+  background: #f3f1ec;
+}
+
+.panelTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.06);
+}
+
+.tab {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: #8a8a92;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabActive {
+  background: #fff;
+  color: #18181b;
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.08);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.pillOk {
+  background: #ddf3e8;
+  color: #2f7a55;
+}
+
+.pillLate {
+  background: #fbebd3;
+  color: #9a5b0c;
+}
+
+.pillDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+.statBlock {
+  margin-top: 18px;
+}
+
+.statLabel {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #8a8a92;
+  letter-spacing: -0.01em;
+}
+
+.statValue {
+  margin: 4px 0 0;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #18181b;
+  font-variant-numeric: tabular-nums;
+}
+
+.lateLine {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #9a5b0c;
+  letter-spacing: -0.01em;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: 88px;
+  margin-top: 18px;
+  overflow: visible;
+}
+
+.chartFoot {
+  margin-top: 12px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8a8a92;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.chartFootStrong {
+  color: #18181b;
+  font-weight: 700;
+}
+
+.axisRow {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 500;
+  color: #a1a1aa;
+  font-variant-numeric: tabular-nums;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+}
+
+.detailsTitle {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #18181b;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.08);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.rowLabel {
+  color: #5e5e66;
+  font-weight: 500;
+}
+
+.rowValue {
+  color: #18181b;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.maturesValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.maturesBar {
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.1);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.maturesBarFill {
+  height: 100%;
+  border-radius: inherit;
+  background: #c4c4c8;
+}
+
+.maturesBarFillLate {
+  background: #d4a05a;
+}

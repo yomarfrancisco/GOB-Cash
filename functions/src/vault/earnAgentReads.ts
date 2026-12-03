@@ -102,9 +102,13 @@ export function buildPart27Position(
   }
 }
 
+/** Part 35 — late bump applied when deliveries run past return (UI + MCP stay aligned). */
+export const RATE_PANEL_LATE_BUMP_PCT = 0.55
+
 export async function vaultTermsPayload() {
   const now = Date.now()
   const safety = await loadVaultSafety()
+  const liveReturnPct = liveCycleReturnPct(now)
   return {
     ok: true as const,
     corridor: 'MZN_ZAR',
@@ -127,9 +131,14 @@ export async function vaultTermsPayload() {
       cutoff: '15:00 SAST',
       returnAt: '09:00 SAST next day',
       typicalLockHours: 18,
-      liveReturnPct: liveCycleReturnPct(now),
+      liveReturnPct,
+      openRatePct: 6.5,
+      stepDownPct: 0.25,
+      preorderRatePct: 6,
+      lateBumpPct: RATE_PANEL_LATE_BUMP_PCT,
       fillRule: 'Mandate-eligible offers, then FIFO by offer time',
-      note: 'Rates are variable for the open window — not a fixed APY.',
+      note:
+        'Rates step down 09:00–15:00 SAST. When deliveries are delayed, daily return rises by lateBumpPct. Variable — not a fixed APY.',
     },
     rewards: {
       unit: 'PAG',
