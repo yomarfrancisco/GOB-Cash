@@ -487,7 +487,7 @@ export default function AuthEntrySheet() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <span className={styles.landingTearFooterDocsText}>Read the whitepaper</span>
+                <span className={styles.landingTearFooterDocsText}>Read the paper</span>
                 {'\u00A0'}
                 <span className={styles.landingTearFooterDocsArrow} aria-hidden>
                   ↗
