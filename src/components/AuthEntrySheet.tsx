@@ -325,7 +325,7 @@ export default function AuthEntrySheet() {
             fill
             quality={92}
             sizes="100vw"
-            style={{ objectFit: 'cover', objectPosition: 'center 42%' }}
+            style={{ objectFit: 'cover', objectPosition: 'center 50%' }}
           />
         </div>
         <div
@@ -480,7 +480,7 @@ export default function AuthEntrySheet() {
 
         {authMode === 'signup' ? (
           <div className={styles.landingTearFooter}>
-            <p className={styles.landingTearFooterCopy}>
+            <p className={clsx(styles.landingTerms, styles.landingTearFooterCopy)}>
               Licensed in Mozambique (câmbio) and South Africa (FSP 52815).{' '}
               <a
                 href={DOCS_URL}
