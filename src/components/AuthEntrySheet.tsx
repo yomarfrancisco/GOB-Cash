@@ -10,7 +10,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import clsx from 'clsx'
-import { ArrowUp, Check, ChevronDown } from 'lucide-react'
+import { ArrowUp, Check, ChevronDown, Github, Mail } from 'lucide-react'
 import { useAuthStore } from '@/store/auth'
 import { useFirebaseAuth } from '@/hooks/useFirebaseAuth'
 import { useNotificationStore } from '@/store/notifications'
@@ -32,7 +32,69 @@ import styles from './AuthModal.module.css'
 
 type AuthMode = 'loginEntry' | 'signup'
 
-const RESEARCH_PAPER_URL = 'https://zenodo.org/records/24773733'
+const DOCS_URL =
+  'https://drive.google.com/file/d/18zL0QQRH28mkOqSAOPd6KBPcmBO78nQr/view?usp=drive_link'
+
+const TEAR_FOOTER_LINKS = [
+  {
+    href: 'https://wa.me/27823306256',
+    label: 'WhatsApp PAGA',
+    icon: 'whatsapp' as const,
+  },
+  {
+    href: 'https://t.me/ygorOF',
+    label: 'Telegram PAGA',
+    icon: 'telegram' as const,
+  },
+  {
+    href: 'https://github.com/yomarfrancisco/GOB-Cash',
+    label: 'PAGA on GitHub',
+    icon: 'github' as const,
+  },
+  {
+    href: 'mailto:info@mozpaga.xyz',
+    label: 'Email PAGA',
+    icon: 'email' as const,
+  },
+] as const
+
+function WhatsAppLineIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M12 3.2c-4.8 0-8.7 3.9-8.7 8.7 0 1.5.4 3 1.1 4.3L3 21l4.9-1.3c1.3.7 2.7 1.1 4.1 1.1 4.8 0 8.7-3.9 8.7-8.7S16.8 3.2 12 3.2Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.2 8.8c.2-.4.4-.4.7-.4h.6c.2 0 .4 0 .5.4l.7 1.7c.1.2 0 .5-.2.6l-.5.5c-.1.1-.1.3 0 .5.4.7 1.1 1.4 1.9 1.9.2.1.4.1.5 0l.5-.5c.2-.2.4-.3.6-.2l1.7.7c.3.1.4.3.4.5v.6c0 .3 0 .5-.4.7-.4.2-1.1.4-1.8.2-1.8-.4-3.5-1.5-4.8-2.9-1.3-1.3-2.3-3-2.6-4.8-.1-.7.1-1.4.3-1.8Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function TelegramLineIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M20.5 4.4 3.9 10.8c-1.1.4-1.1 1.1-.2 1.4l4.2 1.3 1.6 5c.2.6.1.8.8.8.5 0 .7-.2 1-.5l2.4-2.3 4.5 3.3c.8.5 1.4.2 1.6-.8L21.8 5.7c.3-1.2-.5-1.7-1.3-1.3Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m9.9 13.4 7.6-6.8"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
 
 export default function AuthEntrySheet() {
   const {
@@ -417,21 +479,41 @@ export default function AuthEntrySheet() {
         </div>
 
         {authMode === 'signup' ? (
-          <p className={styles.landingResearchLink}>
-            <span className={styles.landingResearchPrefix}>How PAGA routes payments · </span>
-            <a
-              href={RESEARCH_PAPER_URL}
-              className={styles.landingResearchAnchor}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Read the paper
-            </a>
-            <span className={styles.landingResearchArrow} aria-hidden>
-              {' '}
-              ↗
-            </span>
-          </p>
+          <div className={styles.landingTearFooter}>
+            <p className={styles.landingTearFooterCopy}>
+              Licensed in Mozambique (câmbio) and South Africa (FSP 52815).{' '}
+              <a
+                href={DOCS_URL}
+                className={styles.landingTearFooterDocs}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Docs{'\u00A0'}↗
+              </a>
+            </p>
+            <div className={styles.landingTearFooterIcons}>
+              {TEAR_FOOTER_LINKS.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className={styles.landingTearFooterIcon}
+                  target={item.icon === 'email' ? undefined : '_blank'}
+                  rel={item.icon === 'email' ? undefined : 'noopener noreferrer'}
+                  aria-label={item.label}
+                >
+                  {item.icon === 'whatsapp' ? (
+                    <WhatsAppLineIcon />
+                  ) : item.icon === 'telegram' ? (
+                    <TelegramLineIcon />
+                  ) : item.icon === 'github' ? (
+                    <Github size={20} strokeWidth={1.7} aria-hidden />
+                  ) : (
+                    <Mail size={20} strokeWidth={1.7} aria-hidden />
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
         ) : null}
 
         {countrySheetOpen ? (
