@@ -472,9 +472,9 @@
   transform: scale(0.96);
 }
 
-/* Selected chrome — dark fill matching Part 17 desk / earn header. */
+/* Selected chrome — Phantom purple, same as Earn selected (Part 29). */
 .deskAskCalcSelected {
-  background: #18181b;
+  background: #ab9ff2;
   color: #ffffff;
 }
 
