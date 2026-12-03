@@ -32,8 +32,7 @@ import styles from './AuthModal.module.css'
 
 type AuthMode = 'loginEntry' | 'signup'
 
-const DOCS_URL =
-  'https://drive.google.com/file/d/18zL0QQRH28mkOqSAOPd6KBPcmBO78nQr/view?usp=drive_link'
+const DOCS_URL = 'https://zenodo.org/records/24773733'
 
 const TEAR_FOOTER_LINKS = [
   {
