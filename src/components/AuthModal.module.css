@@ -307,6 +307,58 @@
   padding-right: 0;
 }
 
+/* Leave room under Terms so the fixed research line never overlaps the form. */
+.authEntryContentSignup {
+  padding-bottom: 96px;
+  max-height: calc(100% - 88px);
+}
+
+/* Part 26 board 4 — research link below the paper tear, near sheet bottom. */
+.landingResearchLink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 64px;
+  z-index: 2;
+  margin: 0;
+  padding: 0 20px;
+  box-sizing: border-box;
+  text-align: center;
+  pointer-events: auto;
+  font-family: var(--font-dm-sans);
+  font-size: 13.5px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+.landingResearchPrefix {
+  color: #5e5e66;
+  font-weight: 500;
+}
+
+.landingResearchAnchor {
+  color: #18181b;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.landingResearchArrow {
+  color: #5e5e66;
+  font-weight: 500;
+}
+
+/* Short sheets: pin to the very bottom — never climb into the form / tear area. */
+@media (max-height: 720px) {
+  .landingResearchLink {
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .authEntryContentSignup {
+    padding-bottom: 72px;
+  }
+}
+
 /* Landing · sign in — left edge 32px / right margin 40px, not centred. */
 .landingSignIn {
   box-sizing: border-box;

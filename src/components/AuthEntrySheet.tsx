@@ -32,6 +32,9 @@ import styles from './AuthModal.module.css'
 
 type AuthMode = 'loginEntry' | 'signup'
 
+const RESEARCH_PAPER_URL =
+  'https://drive.google.com/file/d/18zL0QQRH28mkOqSAOPd6KBPcmBO78nQr/view?usp=drive_link'
+
 export default function AuthEntrySheet() {
   const {
     authEntryOpen,
@@ -264,7 +267,13 @@ export default function AuthEntrySheet() {
             style={{ objectFit: 'cover', objectPosition: 'center 15%' }}
           />
         </div>
-        <div className={clsx(styles.content, styles.authEntryContent)}>
+        <div
+          className={clsx(
+            styles.content,
+            styles.authEntryContent,
+            authMode === 'signup' && styles.authEntryContentSignup
+          )}
+        >
           {authMode === 'loginEntry' ? (
             <form className={clsx(styles.form, styles.authEntryForm)} onSubmit={handleSubmit}>
               <button
@@ -407,6 +416,24 @@ export default function AuthEntrySheet() {
             </div>
           )}
         </div>
+
+        {authMode === 'signup' ? (
+          <p className={styles.landingResearchLink}>
+            <span className={styles.landingResearchPrefix}>How PAGA routes payments · </span>
+            <a
+              href={RESEARCH_PAPER_URL}
+              className={styles.landingResearchAnchor}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Read the paper
+            </a>
+            <span className={styles.landingResearchArrow} aria-hidden>
+              {' '}
+              ↗
+            </span>
+          </p>
+        ) : null}
 
         {countrySheetOpen ? (
           <div
