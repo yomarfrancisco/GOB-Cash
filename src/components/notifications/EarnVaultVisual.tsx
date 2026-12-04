@@ -262,14 +262,7 @@ export function EarnVaultVisual(_props?: {
       <div className={styles.vaultShell}>
         <div className={styles.vaultCard}>
           <div className={styles.vaultBackdrop} aria-hidden />
-          <div
-            className={[
-              styles.vaultInner,
-              !cardOpen ? styles.vaultInnerCollapsed : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
+          <div className={styles.vaultInner}>
             <div className={styles.amount}>{vaultMajorLabel}</div>
             <div className={styles.subLine}>{subLineWalletLabel}</div>
             {cardOpen ? (
