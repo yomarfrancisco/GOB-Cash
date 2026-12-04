@@ -7,6 +7,8 @@ import { shortenSolanaAddress } from '@/lib/vault/solanaPayUrl'
 import { useVaultStore, type VaultPosition, vaultHasSupply } from '@/store/vault'
 import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
 import { pagAccrued } from '@/lib/vault/pagRewards'
+import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
+import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
 import { requestVaultUsdcWithdrawal } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
@@ -43,6 +45,12 @@ function formatPagFigure(amount: number): string {
   const n = Math.max(0, Number(amount) || 0)
   if (n < 0.5) return '0'
   return Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
+}
+
+/** Same $ major as the home Rewards card. */
+function formatHomeRewardsUsd(amount: number): string {
+  const { major, cents } = formatEarnCardMajorUsd(amount)
+  return cents != null ? `$${major}.${cents}` : `$${major}`
 }
 
 /** SAST-ish label matching functions/vault expectedBy display. */
@@ -200,6 +208,7 @@ export function EarnVaultVisual({
   const pagTotal = pagAccrued(position)
   const hasPag = pagTotal > 0.5
   const rewardFootingUsd = inUse > 0.005 ? inUse : 0
+  const homeRewardsUsd = homeEarnExpectedUsdRaw(position)
 
   const phantomLinked = Boolean(position.linkedSolanaWallet) || Boolean(onboarding?.phantomLinkedAtMs)
   const phantomOpened =
@@ -337,8 +346,10 @@ export function EarnVaultVisual({
                 <div className={styles.stack}>
                   <div className={styles.rewardsMini}>
                     <span className={styles.rewardsCorner} aria-hidden />
-                    <div className={styles.rewardsMiniValue}>{formatPagFigure(pagTotal)}</div>
-                    <div className={styles.rewardsMiniLabel}>PAG rewards</div>
+                    <div className={styles.rewardsMiniValue}>
+                      {formatHomeRewardsUsd(homeRewardsUsd)}
+                    </div>
+                    <div className={styles.rewardsMiniLabel}>PAGA rewards</div>
                   </div>
                 </div>
                 <div className={styles.expandCopy}>{expandStatusLine}</div>

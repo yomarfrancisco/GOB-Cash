@@ -136,6 +136,21 @@ export function usdToZar(amountUsd: number, quotedUsdPerZar: number): number {
 }
 
 /**
+ * ZAR per 1 USDC for home pills (`__R/USDC`).
+ * Quotes from `/api/fx/latest` are currency-per-ZAR; prefer USDC, else USD mid.
+ */
+export function zarPerUsdc(
+  quotedUsdcPerZar: number | null | undefined,
+  quotedUsdPerZar: number | null | undefined
+): number {
+  const usdc = Number(quotedUsdcPerZar)
+  if (Number.isFinite(usdc) && usdc > 0) return 1 / usdc
+  const usd = usdPerZar(Number(quotedUsdPerZar) || 0)
+  if (usd > 0) return 1 / usd
+  return ZAR_PER_USDT
+}
+
+/**
  * SELL MZN per 1 USD — same corridor as ZAR sell (API mid × 1.05 × 1.10),
  * expressed per dollar via live USD/ZAR.
  * `sellMznPerZarQuote` is the `/api/fx/latest` MZN sell quote.

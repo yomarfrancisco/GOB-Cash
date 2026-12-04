@@ -10,9 +10,9 @@ import {
   zarToMzn,
   zarToUsd,
   usdToZar,
+  zarPerUsdc,
   costMznPerZar,
   sellMznPerZar,
-  sellMznPerUsd,
 } from '@/lib/mznZar'
 import { useWalletAlloc } from '@/state/walletAlloc'
 import { useWalletStore } from '@/store/wallets'
@@ -485,7 +485,11 @@ export default function CardStackCard({
   const showVaultAmounts = isVaultCard && isTop
   // Phantom desk (earn chrome): home Rewards + Vault show live ZAR-out minor.
   const showPhantomZarOutMinor = deskChromeMode === 'earn' && (showEarnAmounts || showVaultAmounts)
-  const mtPerUsd = sellMznPerUsd(liveMzn, liveUsdPerZar)
+  const liveUsdcPerZar =
+    typeof fxRates?.rates?.USDC === 'number' && fxRates.rates.USDC > 0
+      ? fxRates.rates.USDC
+      : null
+  const zarUsdcPill = zarPerUsdc(liveUsdcPerZar, liveUsdPerZar)
 
   // Get card definition for annual yield (fallback)
   // Map yieldSurprise/earn/vault to yield for card definition
@@ -499,17 +503,10 @@ export default function CardStackCard({
 
   // Determine what to display in the pill
   const getPillContent = (): { strong: string; label: string } => {
-    if (card.type === 'earn') {
-      // PAG/$ mirrors the SELL Mt/$ corridor rate.
+    if (card.type === 'earn' || card.type === 'vault') {
+      // Prefer live USDC/ZAR; fall back to USD/ZAR (USDC ≈ USD).
       return {
-        strong: `${mtPerUsd.toFixed(2)}PAG/$`,
-        label: '',
-      }
-    }
-
-    if (card.type === 'vault') {
-      return {
-        strong: '1.00USDC/$',
+        strong: `${zarUsdcPill.toFixed(2)}R/USDC`,
         label: '',
       }
     }
@@ -568,12 +565,13 @@ export default function CardStackCard({
 
   const pillContent = getPillContent()
 
-  // COST@ / SELL@ / ROUTE@ / Earn pills are display-only — never open the keypad.
+  // COST@ / SELL@ / ROUTE@ / Earn / Vault pills are display-only — never open the keypad.
   const isRateDisplayPill =
     card.type === 'savings' ||
     card.type === 'mzn' ||
     card.type === 'yieldSurprise' ||
-    card.type === 'earn'
+    card.type === 'earn' ||
+    card.type === 'vault'
   const pillInteractive = Boolean(onApyPillClick) && !isRateDisplayPill
 
   const handlePillClick = (e: React.MouseEvent | React.TouchEvent) => {

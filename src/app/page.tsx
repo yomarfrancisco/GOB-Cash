@@ -79,8 +79,8 @@ function HomeContent() {
   const [helperWalletKey, setHelperWalletKey] = useState<CardType | null>(null)
   const [isMapHelperOpen, setIsMapHelperOpen] = useState(false)
   
-  // Fetch exchange rates once for all cards (USD and MZN)
-  const { rates: fxRates } = useFxRates(['USD', 'MZN'])
+  // Fetch exchange rates once for all cards (USDC preferred for R/USDC pills)
+  const { rates: fxRates } = useFxRates(['USD', 'MZN', 'USDC'])
   const vaultPositionForEarn = useVaultStore((s) => s.position)
   const applyVaultDemoSupply = useVaultStore((s) => s.applyDemoSupply)
   const cardStackRef = useRef<CardStackHandle>(null)
