@@ -52,6 +52,11 @@
   padding: 26px 20px 30px;
 }
 
+/* Match the old Deposit/Withdraw row height when the card is collapsed. */
+.vaultInnerCollapsed {
+  padding-bottom: calc(30px + 22px + 52px);
+}
+
 .amount {
   position: relative;
   margin: 52px 0 0;
