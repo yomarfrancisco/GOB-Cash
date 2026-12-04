@@ -61,8 +61,10 @@ export type RatePanelModel = {
   cutoffAtMs: number
   nowProgress: number
   stepPoints: RatePanelDayPoint[]
-  /** 09:00 / 15:00 SAST markers, labeled in the viewer’s local clock. */
+  /** 09:00 / 15:00 SAST discontinuity lines (not x-axis labels). */
   axisMarkers: RatePanelAxisMarker[]
+  /** Fixed x-axis slots: window start · live hour · window end (local clock). */
+  axisLabels: { start: string; mid: string; end: string }
   history: RatePanelHistoryDay[]
   total30dPct: number | null
   bestDayPct: number | null
@@ -213,6 +215,11 @@ export function buildRatePanelModel(params: {
     label: m.label,
     kind: m.kind,
   }))
+  const axisLabels = {
+    start: formatLocalHm(window.startMs),
+    mid: formatLocalHm(window.centerMs),
+    end: formatLocalHm(window.endMs),
+  }
 
   return {
     delayed,
@@ -229,6 +236,7 @@ export function buildRatePanelModel(params: {
     nowProgress: chartProgress01(nowMs),
     stepPoints,
     axisMarkers,
+    axisLabels,
     history,
     total30dPct,
     bestDayPct,

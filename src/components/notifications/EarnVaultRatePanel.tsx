@@ -80,7 +80,8 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const spanR = Math.max(0.2, maxR - minR)
   const xAt = (t: number) => padX + t * innerW
   const yAt = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
-  const nowT = model.nowProgress
+  // Live marker sits on the middle axis slot (current hour); series rolls under it hourly.
+  const nowT = 0.5
   const pts = model.stepPoints
   const pathFor = (fromT: number, toT: number) => {
     const seg = pts.filter((p) => p.t >= fromT - 1e-6 && p.t <= toT + 1e-6)
@@ -168,16 +169,10 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
         ) : null}
         <circle cx={nowX} cy={nowY} r="5" fill={strokeNow} />
       </svg>
-      <div className={styles.axisTrack} aria-hidden>
-        {markers.map((m) => (
-          <span
-            key={`label-${m.kind}-${m.label}`}
-            className={styles.axisMark}
-            style={{ left: `${(padX + m.t * innerW) / w * 100}%` }}
-          >
-            {m.label}
-          </span>
-        ))}
+      <div className={styles.axisRow} aria-hidden>
+        <span>{model.axisLabels.start}</span>
+        <span>{model.axisLabels.mid}</span>
+        <span>{model.axisLabels.end}</span>
       </div>
     </>
   )
