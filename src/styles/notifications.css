@@ -121,26 +121,11 @@
   background: #111;
 }
 
-/* Connected AI logos (ChatGPT / Claude / Cursor) — square tile like the FAB. */
-.notification-avatar--tile {
-  border-radius: 10px;
-  background: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .notification-avatar-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-}
-
-.notification-avatar-img--contain {
-  object-fit: contain;
-  padding: 5px;
-  box-sizing: border-box;
 }
 
 /* No zoom for notification avatars - keep original size */

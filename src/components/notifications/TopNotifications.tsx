@@ -248,11 +248,12 @@ export default function TopNotifications() {
               }
             }}
           >
-            <div className={clsx('notification-avatar', {
-              'notification-avatar--ai': isAiManager(actor) || avatarUrl === MOZPAGA_ADMIN_AVATAR,
-              'notification-avatar--tile':
-                notification.tone === 'dark' && isAiManager(actor),
-            })}>
+            <div
+              className={clsx('notification-avatar', {
+                'notification-avatar--ai':
+                  isAiManager(actor) || avatarUrl === MOZPAGA_ADMIN_AVATAR,
+              })}
+            >
               {useProfileAvatar ? (
                 <Avatar
                   avatarUrl={profile.avatarUrl}
@@ -268,12 +269,7 @@ export default function TopNotifications() {
                   alt={getAltText()}
                   width={38}
                   height={38}
-                  className={clsx(
-                    'notification-avatar-img',
-                    notification.tone === 'dark' &&
-                      isAiManager(actor) &&
-                      'notification-avatar-img--contain'
-                  )}
+                  className="notification-avatar-img"
                   sizes="38px"
                   quality={92}
                 />
@@ -282,13 +278,11 @@ export default function TopNotifications() {
             <div className="notification-content">
               <div className="notification-head">
                 <div className="notification-title">{notification.title}</div>
-                {notification.tone === 'dark' ? null : (
-                  <div className="notification-meta">
-                    <div className="notification-timestamp">
-                      {formatRelativeShort(notification.timestamp)}
-                    </div>
+                <div className="notification-meta">
+                  <div className="notification-timestamp">
+                    {formatRelativeShort(notification.timestamp)}
                   </div>
-                )}
+                </div>
               </div>
               {(() => {
                 const detail = getNotificationDetail(notification)

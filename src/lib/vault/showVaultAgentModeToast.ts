@@ -15,7 +15,7 @@ export function agentAvatarForKind(kind: AiClientKind): string {
   return '/assets/benjamin_grey_square.png'
 }
 
-/** Part 27 — same top-toast chrome as others; connected AI avatar tile. */
+/** Part 27 — same top-toast chrome + circular avatar as every other toast. */
 export function showVaultAgentModeToast(params: {
   clientKind?: AiClientKind
   name?: string | null
@@ -29,7 +29,6 @@ export function showVaultAgentModeToast(params: {
     title: "Now showing your agent's wallet",
     body: `${label} · ${short}`,
     skipActivityStore: true,
-    tone: 'dark',
     autoDismissMs: 3000,
     actor: {
       type: 'ai_manager',

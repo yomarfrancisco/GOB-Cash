@@ -54,7 +54,6 @@ export const useEarnAgentStore = create<EarnAgentStore>((set, get) => ({
           title: 'Sign with Phantom',
           body: 'Your vault agent needs approval — open Earn.',
           skipActivityStore: true,
-          tone: 'dark',
           autoDismissMs: 4000,
           actor: { type: 'system', name: 'PAGA' },
         })
