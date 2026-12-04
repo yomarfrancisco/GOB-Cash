@@ -337,6 +337,33 @@
   color: #2f7a57;
 }
 
+.whenIconRouting {
+  color: #8e8e93;
+  animation: routingSpin 10s linear infinite;
+  transform-origin: center;
+}
+
+.whenIconRoutingHard {
+  color: #5e5e66;
+  animation: routingSpin 3.2s linear infinite;
+}
+
+@keyframes routingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whenIconRouting,
+  .whenIconRoutingHard {
+    animation: none;
+  }
+}
+
 .whenBody {
   min-width: 0;
 }
@@ -366,6 +393,14 @@
   font-size: 12px;
   font-weight: 500;
   color: #8e8e93;
+}
+
+.whenSubRouting {
+  transition: opacity 280ms ease;
+}
+
+.whenSubRoutingHard {
+  color: #5e5e66;
 }
 
 .whenTotal {

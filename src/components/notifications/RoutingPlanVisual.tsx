@@ -84,14 +84,51 @@ function formatCountdown(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
-function legStatus(confidence: string, channel?: string): string {
-  if (confidence === 'now' || channel === 'instant') return 'Ready'
-  if (confidence === 'reserved') return 'Booked'
-  return 'Estimated'
+/** Desk-voice lines while SAC is still placing an estimated slice. */
+const ROUTING_THINK_NEXT = [
+  'Placing this slice in the day…',
+  'Weighing Moza till depth…',
+  'Reading corridor history…',
+  'Updating route odds…',
+  'Checking bank friction…',
+  'May land earlier than shown…',
+] as const
+
+/** Quieter lines for later days — still in the horizon, not the active focus. */
+const ROUTING_THINK_HORIZON = [
+  'Holding room for later days…',
+  'Balancing against tomorrow…',
+  'Keeping later slots light…',
+] as const
+
+type LegDisplayKind = 'ready' | 'booked' | 'early' | 'routing'
+
+function legDisplayKind(params: {
+  confidence: string
+  channel?: string
+  landsAtMs?: number | null
+  nowMs: number
+  /** Cumulative ZAR through this leg (inclusive) already covered by liquid. */
+  coveredThroughLeg: boolean
+}): LegDisplayKind {
+  if (params.confidence === 'now' || params.channel === 'instant') return 'ready'
+  if (params.confidence === 'reserved') return 'booked'
+  const lands =
+    typeof params.landsAtMs === 'number' && params.landsAtMs > 0 ? params.landsAtMs : null
+  // Controller can settle a slice before the UI schedule — treat as early land.
+  if (params.coveredThroughLeg && (lands == null || lands > params.nowMs)) return 'early'
+  if (lands != null && lands <= params.nowMs && params.coveredThroughLeg) return 'ready'
+  return 'routing'
 }
 
-function LegIcon({ confidence, channel }: { confidence: string; channel?: string }) {
-  if (confidence === 'now' || channel === 'instant') {
+function LegIcon({
+  kind,
+  workingHardest,
+}: {
+  kind: LegDisplayKind
+  workingHardest?: boolean
+}) {
+  if (kind === 'ready' || kind === 'early') {
     return (
       <Check
         className={`${styles.whenIcon} ${styles.whenIconNow}`}
@@ -101,8 +138,48 @@ function LegIcon({ confidence, channel }: { confidence: string; channel?: string
       />
     )
   }
+  if (kind === 'booked') {
+    return (
+      <CircleDashed className={styles.whenIcon} size={16} strokeWidth={2.2} aria-hidden />
+    )
+  }
   return (
-    <CircleDashed className={styles.whenIcon} size={16} strokeWidth={2.2} aria-hidden />
+    <CircleDashed
+      className={[
+        styles.whenIcon,
+        styles.whenIconRouting,
+        workingHardest ? styles.whenIconRoutingHard : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      size={16}
+      strokeWidth={2.2}
+      aria-hidden
+    />
+  )
+}
+
+function RoutingThinkSub({
+  workingHardest,
+  tick,
+}: {
+  workingHardest: boolean
+  tick: number
+}) {
+  const lines = workingHardest ? ROUTING_THINK_NEXT : ROUTING_THINK_HORIZON
+  const line = lines[tick % lines.length] || lines[0]
+  return (
+    <div
+      className={[
+        styles.whenSub,
+        styles.whenSubRouting,
+        workingHardest ? styles.whenSubRoutingHard : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {line}
+    </div>
   )
 }
 
@@ -294,6 +371,100 @@ export function routingPlanDisplayTitle(
     return `Last ${formatDeskMajorZar(remainingZar > 0.005 ? remainingZar : zarTotal)} lands soon.`
   }
   return `${formatDeskMajorZar(zarTotal)} by ${formatWhenShort(arriveAtMs)}.`
+}
+
+function RoutingPartsList({
+  legs,
+  zarLiquid,
+  nowMs,
+  zarTotal,
+  partsToggleLabel,
+}: {
+  legs: NonNullable<ActivityItem['routingPlan']>['legs']
+  zarLiquid: number
+  nowMs: number
+  zarTotal: number
+  partsToggleLabel: string
+}) {
+  const [thinkTick, setThinkTick] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(() => setThinkTick((t) => t + 1), 4500)
+    return () => window.clearInterval(id)
+  }, [])
+
+  // First still-routing leg works hardest; later horizon legs stay quieter.
+  let nextRoutingIdx = -1
+  let runningCovered = 0
+  const kinds: LegDisplayKind[] = legs.map((leg) => {
+    runningCovered += Math.max(0, Number(leg.amountZar) || 0)
+    const coveredThroughLeg = zarLiquid + 0.02 >= runningCovered
+    return legDisplayKind({
+      confidence: String(leg.confidence || ''),
+      channel: leg.channel,
+      landsAtMs: leg.landsAtMs,
+      nowMs,
+      coveredThroughLeg,
+    })
+  })
+  for (let i = 0; i < kinds.length; i++) {
+    if (kinds[i] === 'routing') {
+      nextRoutingIdx = i
+      break
+    }
+  }
+
+  return (
+    <>
+      <section className={styles.when} aria-label={partsToggleLabel}>
+        <ul className={styles.whenList}>
+          {legs.map((leg, i) => {
+            const kind = kinds[i] || 'routing'
+            const workingHardest = kind === 'routing' && i === nextRoutingIdx
+            const status =
+              kind === 'ready'
+                ? 'Ready'
+                : kind === 'early'
+                  ? 'Landed early'
+                  : kind === 'booked'
+                    ? 'Booked'
+                    : null
+            return (
+              <li
+                key={`${leg.whenLabel}-${leg.amountZar}-${i}`}
+                className={styles.whenRow}
+              >
+                <LegIcon kind={kind} workingHardest={workingHardest} />
+                <div className={styles.whenBody}>
+                  <div className={styles.whenTop}>
+                    <span className={styles.whenWhen}>{leg.whenLabel}</span>
+                    <span className={styles.whenAmt}>
+                      {formatDeskMinorZar(leg.amountZar)}
+                    </span>
+                  </div>
+                  {status ? (
+                    <div className={styles.whenSub}>{status}</div>
+                  ) : (
+                    <RoutingThinkSub
+                      workingHardest={workingHardest}
+                      tick={thinkTick + (workingHardest ? 0 : i)}
+                    />
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+        <div className={styles.whenTotal}>
+          <span>Total</span>
+          <span>{formatDeskMinorZar(zarTotal)}</span>
+        </div>
+      </section>
+      <p className={styles.note}>
+        Each part pays out as it lands. Times can move earlier as the desk clears
+        capacity — we&apos;ll update this live.
+      </p>
+    </>
+  )
 }
 
 /**
@@ -503,40 +674,13 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
             />
           </button>
           {partsOpen ? (
-            <>
-              <section className={styles.when} aria-label={partsToggleLabel}>
-                <ul className={styles.whenList}>
-                  {legs.map((leg, i) => {
-                    const status = legStatus(leg.confidence, leg.channel)
-                    return (
-                      <li
-                        key={`${leg.whenLabel}-${leg.amountZar}-${i}`}
-                        className={styles.whenRow}
-                      >
-                        <LegIcon confidence={leg.confidence} channel={leg.channel} />
-                        <div className={styles.whenBody}>
-                          <div className={styles.whenTop}>
-                            <span className={styles.whenWhen}>{leg.whenLabel}</span>
-                            <span className={styles.whenAmt}>
-                              {formatDeskMinorZar(leg.amountZar)}
-                            </span>
-                          </div>
-                          <div className={styles.whenSub}>{status}</div>
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <div className={styles.whenTotal}>
-                  <span>Total</span>
-                  <span>{formatDeskMinorZar(zarTotal)}</span>
-                </div>
-              </section>
-              <p className={styles.note}>
-                Each part pays out to your bank as it lands. If a time moves, we&apos;ll tell
-                you.
-              </p>
-            </>
+            <RoutingPartsList
+              legs={legs}
+              zarLiquid={zarLiquid}
+              nowMs={nowMs}
+              zarTotal={zarTotal}
+              partsToggleLabel={partsToggleLabel}
+            />
           ) : null}
         </div>
       ) : null}
