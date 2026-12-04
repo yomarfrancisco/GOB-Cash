@@ -15,10 +15,21 @@ import {
   type RatePanelHistoryDay,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
+import {
+  CYCLE_TARGET_HOURS,
+  formatCycleDuration,
+  formatHoursShort,
+  type CycleRiskModel,
+} from '@/lib/vault/cycleRisk'
+import { useCycleRisk } from '@/hooks/useCycleRisk'
 import { useVaultStore } from '@/store/vault'
+import {
+  DeliveryRiskMiniBar,
+  DeliveryRiskSheet,
+} from './DeliveryRiskSheet'
 import styles from './EarnVaultRatePanel.module.css'
 
-type Tab = 'today' | '30d'
+type Tab = 'today' | '30d' | 'cycle'
 
 type MetricsCycle = {
   cycleDay?: string
@@ -51,7 +62,6 @@ function mapHistory(raw: unknown): {
       cycleReturnPct: pct,
     })
   }
-  // Prefer newest-first unique cycle days, max 30.
   const seen = new Set<string>()
   const deduped: RatePanelHistoryDay[] = []
   for (const h of history.sort((a, b) => b.atMs - a.atMs)) {
@@ -80,7 +90,6 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const spanR = Math.max(0.2, maxR - minR)
   const xAt = (t: number) => padX + t * innerW
   const yAt = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
-  // Live marker sits on the middle axis slot (current hour); series rolls under it hourly.
   const nowT = 0.5
   const pts = model.stepPoints
   const pathFor = (fromT: number, toT: number) => {
@@ -247,12 +256,128 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   )
 }
 
+function CycleChart({ cycle }: { cycle: CycleRiskModel }) {
+  const completed = cycle.cycles
+  const n = completed.length
+  const w = 320
+  const h = 96
+  const padL = 6
+  const padR = 28
+  const padY = 10
+  const innerW = w - padL - padR
+  const innerH = h - padY * 2
+  const maxH = Math.max(
+    CYCLE_TARGET_HOURS * 1.15,
+    ...completed.map((c) => c.hours),
+    cycle.live.elapsedHours
+  )
+  const barCount = n + 1
+  const gap = 2
+  const barW = Math.max(2.5, (innerW - gap * (barCount - 1)) / barCount)
+  const yAt = (hours: number) => padY + innerH - (hours / maxH) * innerH
+  const targetY = yAt(CYCLE_TARGET_HOURS)
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const labelFor = (date: string, atMs: number) => {
+    if (atMs > 0) {
+      const sast = new Date(atMs + 2 * 3600_000)
+      return `${sast.getUTCDate()} ${months[sast.getUTCMonth()]}`
+    }
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+    if (!m) return date
+    return `${Number(m[3])} ${months[Number(m[2]) - 1]}`
+  }
+  const first = completed[0]
+  const mid = completed[Math.floor(Math.max(0, n - 1) / 2)]
+  const liveX = padL + n * (barW + gap)
+  const liveFillH = (cycle.live.elapsedHours / maxH) * innerH
+  const liveTrackH = (CYCLE_TARGET_HOURS / maxH) * innerH
+
+  return (
+    <>
+      <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
+        <line
+          x1={padL}
+          x2={padL + innerW}
+          y1={targetY}
+          y2={targetY}
+          stroke="#C4C4C8"
+          strokeWidth="1.25"
+          strokeDasharray="4 4"
+        />
+        <text
+          x={w - 4}
+          y={targetY + 3}
+          textAnchor="end"
+          fill="#A1A1AA"
+          fontSize="9"
+          fontWeight="500"
+        >
+          24 h
+        </text>
+        {completed.map((c, i) => {
+          const x = padL + i * (barW + gap)
+          const bh = Math.max(1, (c.hours / maxH) * innerH)
+          const y = padY + innerH - bh
+          const isLast = i === n - 1
+          const fill = !c.onTime ? '#D98A1F' : isLast ? '#18181B' : '#CFCAD9'
+          return (
+            <rect
+              key={c.date}
+              x={x}
+              y={y}
+              width={barW}
+              height={bh}
+              rx={1.5}
+              fill={fill}
+            />
+          )
+        })}
+        {/* Live track up to 24 h */}
+        <rect
+          x={liveX}
+          y={padY + innerH - liveTrackH}
+          width={barW}
+          height={Math.max(1, liveTrackH)}
+          rx={1.5}
+          fill="rgba(171, 159, 242, 0.25)"
+        />
+        <rect
+          x={liveX}
+          y={padY + innerH - liveFillH}
+          width={barW}
+          height={Math.max(cycle.live.elapsedHours > 0 ? 2 : 0, liveFillH)}
+          rx={1.5}
+          fill="#AB9FF2"
+        />
+      </svg>
+      <div className={styles.cycleAxis} aria-hidden>
+        {first ? (
+          <span className={`${styles.cycleAxisLabel} ${styles.cycleAxisLabelStart}`}>
+            {labelFor(first.date, first.atMs)}
+          </span>
+        ) : null}
+        {mid ? (
+          <span
+            className={styles.cycleAxisLabel}
+            style={{ left: `${((Math.floor((n - 1) / 2) + 0.5) / barCount) * 100}%` }}
+          >
+            {labelFor(mid.date, mid.atMs)}
+          </span>
+        ) : null}
+        <span className={`${styles.cycleAxisLabel} ${styles.cycleAxisLabelEnd}`}>Now</span>
+      </div>
+    </>
+  )
+}
+
 export function EarnVaultRatePanel() {
   const position = useVaultStore((s) => s.position)
   const [tab, setTab] = useState<Tab>('today')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [history, setHistory] = useState<RatePanelHistoryDay[]>([])
   const [deskCycles, setDeskCycles] = useState<MetricsCycle[]>([])
+  const [riskOpen, setRiskOpen] = useState(false)
+  const cycle = useCycleRisk(nowMs)
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000)
@@ -294,6 +419,8 @@ export function EarnVaultRatePanel() {
       ? earnOnBase(model.estimateBaseUsdc, model.total30dPct)
       : null
   const apy = apyEquivalentPct(model.dailyReturnPct)
+  const lastCycleLabel =
+    cycle.lastCycleHours != null ? formatCycleDuration(cycle.lastCycleHours) : '—'
 
   return (
     <div className={styles.wrap}>
@@ -318,14 +445,25 @@ export function EarnVaultRatePanel() {
             >
               30 days
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'cycle'}
+              className={[styles.tab, tab === 'cycle' ? styles.tabActive : ''].filter(Boolean).join(' ')}
+              onClick={() => setTab('cycle')}
+            >
+              Cycle
+            </button>
           </div>
-          <div
+          <button
+            type="button"
             className={[styles.pill, model.delayed ? styles.pillLate : styles.pillOk].join(' ')}
-            role="status"
+            onClick={() => setTab('cycle')}
+            aria-label={model.delayed ? 'Delayed — view Cycle' : 'On time — view Cycle'}
           >
             <span className={styles.pillDot} aria-hidden />
             {model.delayed ? 'Delayed' : 'On time'}
-          </div>
+          </button>
         </div>
 
         {tab === 'today' ? (
@@ -352,7 +490,9 @@ export function EarnVaultRatePanel() {
               )}
             </div>
           </>
-        ) : (
+        ) : null}
+
+        {tab === '30d' ? (
           <>
             <div className={styles.statBlock}>
               <p className={styles.statLabel}>Last 30 days</p>
@@ -370,57 +510,141 @@ export function EarnVaultRatePanel() {
               </span>
             </div>
           </>
-        )}
+        ) : null}
+
+        {tab === 'cycle' ? (
+          <>
+            <div className={styles.statBlock}>
+              <p className={styles.statLabel}>Last cycle</p>
+              <p className={styles.statValue}>{lastCycleLabel}</p>
+              <p className={styles.statSub}>{cycle.subtitle}</p>
+            </div>
+            <CycleChart cycle={cycle} />
+            <div className={styles.chartFoot}>
+              <span>
+                {cycle.averageHours != null
+                  ? `30-day average ${formatHoursShort(cycle.averageHours)}`
+                  : ''}
+              </span>
+              <span>
+                On time {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
+              </span>
+            </div>
+          </>
+        ) : null}
       </section>
 
       <section className={styles.details} aria-label="Vault details">
         <h2 className={styles.detailsTitle}>Details</h2>
-        <div className={styles.row}>
-          <span className={styles.rowLabel}>
-            {tab === 'today' ? 'Daily return' : '30-day return'}
-          </span>
-          <span className={styles.rowValue}>
-            {tab === 'today'
-              ? formatRatePct(model.dailyReturnPct)
-              : model.total30dPct != null
-                ? formatRatePct(model.total30dPct)
-                : '—'}
-          </span>
-        </div>
-        <div className={styles.row}>
-          <span className={styles.rowLabel}>Matures</span>
-          <span className={styles.rowValue}>
-            <span className={styles.maturesValue}>
-              <span className={styles.maturesBar} aria-hidden>
-                <span
-                  className={[
-                    styles.maturesBarFill,
-                    model.maturesDelayed ? styles.maturesBarFillLate : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  style={{ width: `${Math.max(0, Math.min(100, model.maturesBarPct))}%` }}
-                />
+
+        {tab === 'cycle' ? (
+          <>
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>Last cycle</span>
+              <span className={styles.rowValue}>{lastCycleLabel}</span>
+            </div>
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>Matures</span>
+              <span className={styles.rowValue}>
+                <span className={styles.maturesValue}>
+                  <span className={styles.maturesBar} aria-hidden>
+                    <span
+                      className={[
+                        styles.maturesBarFill,
+                        model.delayed ? styles.maturesBarFillLate : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{
+                        width: `${Math.max(0, Math.min(100, cycle.maturesBarPct))}%`,
+                      }}
+                    />
+                  </span>
+                  {cycle.maturesLabel}
+                </span>
               </span>
-              {model.maturesLabel}
-            </span>
-          </span>
-        </div>
-        {tab === 'today' || earn30 != null ? (
-          <div className={styles.row}>
-            <span className={styles.rowLabel}>
-              {tab === 'today' ? `${baseLabel} · 24 h` : `${baseLabel} · 30 days`}
-            </span>
-            <span className={styles.rowValue}>
-              {tab === 'today' ? formatApproxUsd(earn24) : formatApproxUsd(earn30!)}
-            </span>
-          </div>
-        ) : null}
-        <div className={styles.row}>
-          <span className={styles.rowLabel}>APY equivalent</span>
-          <span className={styles.rowValue}>≈ {formatNotePct(apy)}</span>
-        </div>
+            </div>
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>On time (30 days)</span>
+              <span className={styles.rowValue}>
+                {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={styles.riskRowBtn}
+              onClick={() => setRiskOpen(true)}
+            >
+              <span className={styles.riskLabel}>
+                Delivery risk
+                <span className={styles.infoGlyph} aria-hidden>
+                  i
+                </span>
+              </span>
+              <span className={styles.riskValue}>
+                <DeliveryRiskMiniBar risk={cycle.risk} />
+                {cycle.levelLabel}
+              </span>
+            </button>
+          </>
+        ) : (
+          <>
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>
+                {tab === 'today' ? 'Daily return' : '30-day return'}
+              </span>
+              <span className={styles.rowValue}>
+                {tab === 'today'
+                  ? formatRatePct(model.dailyReturnPct)
+                  : model.total30dPct != null
+                    ? formatRatePct(model.total30dPct)
+                    : '—'}
+              </span>
+            </div>
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>Matures</span>
+              <span className={styles.rowValue}>
+                <span className={styles.maturesValue}>
+                  <span className={styles.maturesBar} aria-hidden>
+                    <span
+                      className={[
+                        styles.maturesBarFill,
+                        model.delayed ? styles.maturesBarFillLate : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{
+                        width: `${Math.max(0, Math.min(100, cycle.maturesBarPct))}%`,
+                      }}
+                    />
+                  </span>
+                  {cycle.maturesLabel}
+                </span>
+              </span>
+            </div>
+            {tab === 'today' || earn30 != null ? (
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>
+                  {tab === 'today' ? `${baseLabel} · 24 h` : `${baseLabel} · 30 days`}
+                </span>
+                <span className={styles.rowValue}>
+                  {tab === 'today' ? formatApproxUsd(earn24) : formatApproxUsd(earn30!)}
+                </span>
+              </div>
+            ) : null}
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>APY equivalent</span>
+              <span className={styles.rowValue}>≈ {formatNotePct(apy)}</span>
+            </div>
+          </>
+        )}
       </section>
+
+      <DeliveryRiskSheet
+        model={cycle}
+        open={riskOpen}
+        onClose={() => setRiskOpen(false)}
+      />
     </div>
   )
 }

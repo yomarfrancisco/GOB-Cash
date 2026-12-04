@@ -10,6 +10,7 @@ import {
 } from './capitalOpportunityStore'
 import { liveCycleReturnPct } from './capitalOpportunity'
 import { loadVaultSafety } from './vaultSafety'
+import { buildCycleRiskWire } from './cycleRisk'
 
 function db() {
   return admin.firestore()
@@ -271,5 +272,39 @@ export async function cycleHistoryPayload(limit = 14) {
       lockHours: h.lockHours,
       atMs: h.atMs,
     })),
+  }
+}
+
+/** Parts 38–39 — same cycle + delivery-risk object the Earn UI uses. */
+export async function cycleRiskPayload() {
+  const history = await loadOpportunityHistory(30)
+  const cyclesSnap = await db()
+    .collection('vaultCycles')
+    .orderBy('committedAtMs', 'desc')
+    .limit(30)
+    .get()
+    .catch(() => null)
+  const hints = [
+    ...history.map((h) => ({
+      cycleDay: h.cycleDay,
+      status: h.status,
+      atMs: h.atMs,
+      lockHours: h.lockHours,
+    })),
+    ...((cyclesSnap?.docs || []).map((d) => {
+      const x = d.data()
+      return {
+        cycleDay: String(x.cycleDay || d.id),
+        status: String(x.status || ''),
+        atMs: Number(x.settledAtMs) || Number(x.committedAtMs) || 0,
+        committedAtMs: Number(x.committedAtMs) || 0,
+        settledAtMs: Number(x.settledAtMs) || 0,
+        lockHours: Number(x.lockHours) || 0,
+      }
+    }) || []),
+  ]
+  return {
+    ok: true as const,
+    ...buildCycleRiskWire({ cycleHints: hints }),
   }
 }

@@ -1,0 +1,212 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(24, 24, 27, 0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(92vh, 760px);
+  overflow: auto;
+  background: #fff;
+  border-radius: 22px 22px 0 0;
+  padding: 10px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 40px rgba(24, 24, 27, 0.18);
+  font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
+  color: #18181b;
+  -webkit-overflow-scrolling: touch;
+}
+
+.handle {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.14);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.level {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #18181b;
+}
+
+.chance {
+  margin: 14px 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #5e5e66;
+  letter-spacing: -0.01em;
+}
+
+.riskBar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(24, 24, 27, 0.06);
+}
+
+.riskBarTall {
+  height: 10px;
+}
+
+.riskSeg {
+  min-width: 2px;
+  height: 100%;
+}
+
+.outcomes {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.outcomeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.outcomeLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.outcomeDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.outcomeLabel {
+  color: #18181b;
+  font-weight: 500;
+}
+
+.outcomePct {
+  color: #18181b;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.driversTitle {
+  margin: 22px 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.drivers {
+  display: flex;
+  flex-direction: column;
+}
+
+.driverRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.08);
+}
+
+.driverRow:last-child {
+  border-bottom: 0;
+}
+
+.driverText {
+  min-width: 0;
+}
+
+.driverName {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #18181b;
+}
+
+.driverDesc {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8a8a92;
+  letter-spacing: -0.01em;
+}
+
+.chip {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.chipOk {
+  background: #ddf3e8;
+  color: #2f7a55;
+}
+
+.chipWarn {
+  background: #fbebd3;
+  color: #9a5b0c;
+}
+
+.foot {
+  margin: 18px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #a1a1aa;
+  letter-spacing: -0.01em;
+}
+
+.miniBar {
+  display: inline-flex;
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(24, 24, 27, 0.1);
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+
+.miniSeg {
+  min-width: 1px;
+  height: 100%;
+}

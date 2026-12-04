@@ -14,6 +14,7 @@ import {
   buildPart27Position,
   capacityPayload,
   cycleHistoryPayload,
+  cycleRiskPayload,
   riskDisclosurePayload,
   vaultTermsPayload,
   withdrawalStatusPayload,
@@ -871,6 +872,8 @@ const OAUTH_READ_TOOLS = new Set([
   'get_withdrawals',
   'get_cycle_history',
   'get_cycles',
+  'get_cycle_risk',
+  'get_delivery_risk',
   'get_opportunity',
   'get_siws_challenge',
   'siws_challenge',
@@ -1065,6 +1068,11 @@ export const vault_mcpEarnAgent = functions
         const limit =
           body.limit != null && Number(body.limit) > 0 ? Number(body.limit) : 14
         res.status(200).json(await cycleHistoryPayload(limit))
+        return
+      }
+
+      if (tool === 'get_cycle_risk' || tool === 'get_delivery_risk') {
+        res.status(200).json(await cycleRiskPayload())
         return
       }
 
@@ -1353,6 +1361,7 @@ export const vault_mcpEarnAgent = functions
           'get_capacity',
           'get_withdrawal_status',
           'get_cycle_history',
+          'get_cycle_risk',
           'get_risk_disclosure',
           'get_opportunity',
           'get_siws_challenge',
