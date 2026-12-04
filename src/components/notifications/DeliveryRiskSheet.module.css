@@ -1,36 +1,33 @@
-.scrim {
-  position: fixed;
-  inset: 0;
-  /* Above ActionSheet / desk vault (~10000–10020) and toast stack (10040). */
-  z-index: 10050;
-  background: rgba(24, 24, 27, 0.45);
+.page {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 0 env(safe-area-inset-bottom, 0px);
-  box-sizing: border-box;
-}
-
-.sheet {
-  width: 100%;
-  max-width: 560px;
-  max-height: min(92vh, 820px);
-  overflow: auto;
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-  padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 -8px 40px rgba(24, 24, 27, 0.18);
+  flex-direction: column;
+  gap: 0;
+  margin: 0 0 28px;
+  max-width: 600px;
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
   color: #18181b;
-  -webkit-overflow-scrolling: touch;
 }
 
-.handle {
-  width: 36px;
-  height: 4px;
-  margin: 0 auto 14px;
-  border-radius: 999px;
-  background: rgba(24, 24, 27, 0.14);
+.back {
+  width: 56px;
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid #e2ded3;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #18181b;
+  cursor: pointer;
+  margin-bottom: 18px;
+}
+
+.card {
+  border: 1px solid #e2ded3;
+  border-radius: 22px;
+  background: #fff;
+  padding: 18px 18px 20px;
+  box-shadow: 0 1px 0 rgba(24, 24, 27, 0.04);
 }
 
 .head {

@@ -12,13 +12,13 @@ import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { usdToZar } from '@/lib/mznZar'
 import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
 import { useEarnAgentStore } from '@/store/earnAgent'
-import { useDeskChromeStore } from '@/store/deskChrome'
 import {
   isVaultCardAgentMode,
   vaultCardAgentWallet,
 } from '@/lib/vault/vaultCardAgentMode'
 import { ManageAgent } from './ManageAgent'
 import { EarnVaultRatePanel } from './EarnVaultRatePanel'
+import { DeliveryRiskPage } from './DeliveryRiskSheet'
 import styles from './EarnVaultVisual.module.css'
 
 const REWARDS_FLASH_BASELINE_KEY = 'earnRewardsFlashBaseline'
@@ -60,6 +60,24 @@ function formatArrivesBy(ms: number): string {
   return `${day} ${hh}:${mm}`
 }
 
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {open ? <path d="m4 11 5-5 5 5" /> : <path d="m4 7 5 5 5-5" />}
+    </svg>
+  )
+}
+
 export function earnVaultTitle(position: VaultPosition): string {
   const supplied = Math.max(0, Number(position.suppliedUsdc) || 0)
   return supplied > 0 ? `${formatVaultMajor(supplied)} in your vault.` : '$0.00 in your vault.'
@@ -83,12 +101,16 @@ export function EarnVaultVisual(_props?: {
   const position = useVaultStore((s) => s.position)
   const setPendingSupply = useVaultStore((s) => s.setPendingSupply)
   const closeSupplySheet = useSupplyUsdcSheet((s) => s.close)
-  const deskMode = useDeskChromeStore((s) => s.mode)
-  const [rewardsFlash, setRewardsFlash] = useState<'up' | null>(null)
+  const [cardOpen, setCardOpen] = useState(false)
+  const [riskOpen, setRiskOpen] = useState(false)
+  const [riskMeta, setRiskMeta] = useState<{
+    delayed?: boolean
+    hoursLate?: number | null
+  }>({})
+  const [rewardsFlash, setRewardsFlash] = useState<'up' | 'down' | null>(null)
   const [rewardsFlashNonce, setRewardsFlashNonce] = useState(0)
   const rewardsMetricRef = useRef(0)
-  const flashVisitRef = useRef(false)
-  const onboarding = position.earnOnboarding
+  const expandFlashRef = useRef(false)
   const { rates: fxRates } = useFxRates(['USD'], { refreshMs: 60_000 })
   const phantomSaLocale = usePhantomSaLocale()
   const manageOpen = useEarnAgentStore((s) => s.manageOpen)
@@ -154,15 +176,15 @@ export function EarnVaultVisual(_props?: {
     phantomSaLocale
   )
 
-  // Flash green when opening Phantom/Earn — only if rewards grew since last visit.
+  // Flash on expand: green if flat/up, red if down vs last expand baseline.
   useEffect(() => {
-    if (deskMode !== 'earn') {
-      flashVisitRef.current = false
+    if (!cardOpen) {
       setRewardsFlash(null)
+      expandFlashRef.current = false
       return
     }
-    if (flashVisitRef.current) return
-    flashVisitRef.current = true
+    if (expandFlashRef.current) return
+    expandFlashRef.current = true
 
     const current = rewardsMetricRef.current
     let prev: number | null = null
@@ -176,11 +198,19 @@ export function EarnVaultVisual(_props?: {
       /* ignore */
     }
 
+    let direction: 'up' | 'down' | null = null
+    if (prev != null && current < prev - 0.01) {
+      direction = 'down'
+    } else if (current >= 0 || prev == null) {
+      // Flat or up (and first expand) → green.
+      direction = 'up'
+    }
+
     let raf2 = 0
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
-        if (prev != null && current > prev + 0.01) {
-          setRewardsFlash('up')
+        if (direction) {
+          setRewardsFlash(direction)
           setRewardsFlashNonce((n) => n + 1)
         }
         try {
@@ -194,7 +224,7 @@ export function EarnVaultVisual(_props?: {
       window.cancelAnimationFrame(raf1)
       window.cancelAnimationFrame(raf2)
     }
-  }, [deskMode])
+  }, [cardOpen])
 
   const cardStatusLine = (() => {
     if (depositsPaused) return 'Deposits paused while banks catch up.'
@@ -210,12 +240,21 @@ export function EarnVaultVisual(_props?: {
       }
       return `Withdrawal of ${amt} arrives by ${formatArrivesBy(pendingWithdraw.expectedByMs)}.`
     }
-    // Empty / no agent — no prompt on the card; AI FAB is the CTA.
     return null
   })()
 
   if (manageOpen) {
     return <ManageAgent onBack={() => setManageOpen(false)} />
+  }
+
+  if (riskOpen) {
+    return (
+      <DeliveryRiskPage
+        onBack={() => setRiskOpen(false)}
+        delayed={riskMeta.delayed}
+        hoursLate={riskMeta.hoursLate}
+      />
+    )
   }
 
   return (
@@ -226,34 +265,51 @@ export function EarnVaultVisual(_props?: {
           <div className={styles.vaultInner}>
             <div className={styles.amount}>{vaultMajorLabel}</div>
             <div className={styles.subLine}>{subLineWalletLabel}</div>
-            <div className={styles.expanded}>
-              <div className={styles.stack}>
-                <div className={styles.rewardsMini}>
-                  <span className={styles.rewardsCorner} aria-hidden />
-                  <div
-                    key={`rewards-flash-${rewardsFlashNonce}-${rewardsFlash || 'idle'}`}
-                    className={[
-                      styles.rewardsMiniValue,
-                      rewardsFlash === 'up' ? styles.rewardsMiniValueFlashUp : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onAnimationEnd={() => setRewardsFlash(null)}
-                  >
-                    {rewardsMajorLabel}
+            {cardOpen ? (
+              <div className={styles.expanded}>
+                <div className={styles.stack}>
+                  <div className={styles.rewardsMini}>
+                    <span className={styles.rewardsCorner} aria-hidden />
+                    <div
+                      key={`rewards-flash-${rewardsFlashNonce}-${rewardsFlash || 'idle'}`}
+                      className={[
+                        styles.rewardsMiniValue,
+                        rewardsFlash === 'up' ? styles.rewardsMiniValueFlashUp : '',
+                        rewardsFlash === 'down' ? styles.rewardsMiniValueFlashDown : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      onAnimationEnd={() => setRewardsFlash(null)}
+                    >
+                      {rewardsMajorLabel}
+                    </div>
+                    <div className={styles.rewardsMiniLabel}>Rewards earned</div>
                   </div>
-                  <div className={styles.rewardsMiniLabel}>Rewards earned</div>
                 </div>
+                {cardStatusLine ? (
+                  <div className={styles.expandCopy}>{cardStatusLine}</div>
+                ) : null}
               </div>
-              {cardStatusLine ? (
-                <div className={styles.expandCopy}>{cardStatusLine}</div>
-              ) : null}
-            </div>
+            ) : null}
           </div>
         </div>
+        <button
+          type="button"
+          className={styles.expandTab}
+          onClick={() => setCardOpen((v) => !v)}
+          aria-expanded={cardOpen}
+          aria-label={cardOpen ? 'Collapse vault details' : 'Expand vault details'}
+        >
+          <ChevronIcon open={cardOpen} />
+        </button>
       </div>
 
-      <EarnVaultRatePanel />
+      <EarnVaultRatePanel
+        onOpenDeliveryRisk={(meta) => {
+          setRiskMeta(meta || {})
+          setRiskOpen(true)
+        }}
+      />
     </section>
   )
 }

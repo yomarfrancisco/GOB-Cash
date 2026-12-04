@@ -28,10 +28,7 @@ import {
 } from '@/lib/vault/cycleRisk'
 import { useCycleRisk } from '@/hooks/useCycleRisk'
 import { useVaultStore } from '@/store/vault'
-import {
-  DeliveryRiskMiniBar,
-  DeliveryRiskSheet,
-} from './DeliveryRiskSheet'
+import { DeliveryRiskMiniBar } from './DeliveryRiskSheet'
 import styles from './EarnVaultRatePanel.module.css'
 
 type Tab = 'today' | '30d' | 'cycle'
@@ -375,13 +372,19 @@ function CycleChart({ cycle }: { cycle: CycleRiskModel }) {
   )
 }
 
-export function EarnVaultRatePanel() {
+export function EarnVaultRatePanel({
+  onOpenDeliveryRisk,
+}: {
+  onOpenDeliveryRisk?: (meta?: {
+    delayed?: boolean
+    hoursLate?: number | null
+  }) => void
+} = {}) {
   const position = useVaultStore((s) => s.position)
   const [tab, setTab] = useState<Tab>('today')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [history, setHistory] = useState<RatePanelHistoryDay[]>([])
   const [deskCycles, setDeskCycles] = useState<MetricsCycle[]>([])
-  const [riskOpen, setRiskOpen] = useState(false)
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000)
@@ -594,7 +597,12 @@ export function EarnVaultRatePanel() {
                   type="button"
                   className={styles.infoBtn}
                   aria-label="Delivery risk details"
-                  onClick={() => setRiskOpen(true)}
+                  onClick={() =>
+                    onOpenDeliveryRisk?.({
+                      delayed: model.delayed,
+                      hoursLate: model.hoursLate,
+                    })
+                  }
                 >
                   <span className={styles.infoGlyph} aria-hidden>
                     i
@@ -604,7 +612,12 @@ export function EarnVaultRatePanel() {
               <button
                 type="button"
                 className={styles.riskValueBtn}
-                onClick={() => setRiskOpen(true)}
+                onClick={() =>
+                  onOpenDeliveryRisk?.({
+                    delayed: model.delayed,
+                    hoursLate: model.hoursLate,
+                  })
+                }
                 aria-label={`Delivery risk ${cycle.levelLabel}`}
               >
                 <DeliveryRiskMiniBar risk={cycle.risk} />
@@ -656,12 +669,6 @@ export function EarnVaultRatePanel() {
           </>
         )}
       </section>
-
-      <DeliveryRiskSheet
-        model={cycle}
-        open={riskOpen}
-        onClose={() => setRiskOpen(false)}
-      />
     </div>
   )
 }

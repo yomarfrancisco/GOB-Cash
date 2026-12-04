@@ -1,7 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useState } from 'react'
 import {
   displayRiskOutcomes,
   formatRiskPct,
@@ -9,6 +8,7 @@ import {
   type CycleRiskModel,
   type DeliveryRiskSplit,
 } from '@/lib/vault/cycleRisk'
+import { useCycleRisk } from '@/hooks/useCycleRisk'
 import styles from './DeliveryRiskSheet.module.css'
 
 function RiskBar({ risk }: { risk: DeliveryRiskSplit }) {
@@ -63,88 +63,111 @@ function ShieldIcon() {
   )
 }
 
+function ChevronLeft() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M15 6 9 12l6 6"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 function formatBufferAmount(amount: number): string {
   const n = Math.max(0, Math.round(Number(amount) || 0))
   return `$${n.toLocaleString('en-US').replace(/,/g, ' ')}`
 }
 
-export function DeliveryRiskSheet({
-  model,
-  open,
-  onClose,
-}: {
-  model: CycleRiskModel
-  open: boolean
-  onClose: () => void
-}) {
+function DeliveryRiskBody({ model }: { model: CycleRiskModel }) {
   const outcomes = useMemo(() => displayRiskOutcomes(model.risk), [model.risk])
 
-  if (!open || typeof document === 'undefined') return null
+  return (
+    <div className={styles.card} aria-label="Delivery risk">
+      <div className={styles.head}>
+        <h2 className={styles.title}>Delivery risk</h2>
+        <span className={styles.level}>{model.levelLabel}</span>
+      </div>
 
-  return createPortal(
-    <div className={styles.scrim} role="presentation" onClick={onClose}>
-      <div
-        className={styles.sheet}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Delivery risk"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={styles.handle} aria-hidden />
+      <p className={styles.chance}>Chance that today&apos;s USDC comes back:</p>
+      <RiskBar risk={model.risk} />
 
-        <div className={styles.head}>
-          <h2 className={styles.title}>Delivery risk</h2>
-          <span className={styles.level}>{model.levelLabel}</span>
-        </div>
-
-        <p className={styles.chance}>Chance that today&apos;s USDC comes back:</p>
-        <RiskBar risk={model.risk} />
-
-        <ul className={styles.outcomes}>
-          {outcomes.map((o) => (
-            <li key={o.key} className={styles.outcomeRow}>
-              <span className={styles.outcomeLeft}>
-                <span
-                  className={styles.outcomeDot}
-                  style={{ background: o.color }}
-                  aria-hidden
-                />
-                <span className={styles.outcomeCopy}>
-                  <span className={styles.outcomeLabel}>{o.label}</span>
-                  <span className={styles.outcomeWindow}>{o.window}</span>
-                </span>
+      <ul className={styles.outcomes}>
+        {outcomes.map((o) => (
+          <li key={o.key} className={styles.outcomeRow}>
+            <span className={styles.outcomeLeft}>
+              <span
+                className={styles.outcomeDot}
+                style={{ background: o.color }}
+                aria-hidden
+              />
+              <span className={styles.outcomeCopy}>
+                <span className={styles.outcomeLabel}>{o.label}</span>
+                <span className={styles.outcomeWindow}>{o.window}</span>
               </span>
-              <span className={styles.outcomePct}>{formatRiskPct(o.pct)}</span>
-            </li>
-          ))}
-        </ul>
+            </span>
+            <span className={styles.outcomePct}>{formatRiskPct(o.pct)}</span>
+          </li>
+        ))}
+      </ul>
 
-        <div className={styles.bufferBox} role="note">
-          <span className={styles.bufferIcon}>
-            <ShieldIcon />
-          </span>
-          <p className={styles.bufferText}>
-            First-loss buffer covers the first{' '}
-            <span className={styles.bufferStrong}>
-              {formatBufferAmount(model.buffer.amount)}
-            </span>{' '}
-            of any loss.
-          </p>
-        </div>
-
-        <h3 className={styles.driversTitle}>What drives it</h3>
-        <div className={styles.drivers}>
-          {model.drivers.map((d) => (
-            <DriverRow key={d.key} driver={d} />
-          ))}
-        </div>
-
-        <p className={styles.foot}>
-          Higher risk raises the daily return. Your agent sees the full detail.
+      <div className={styles.bufferBox} role="note">
+        <span className={styles.bufferIcon}>
+          <ShieldIcon />
+        </span>
+        <p className={styles.bufferText}>
+          First-loss buffer covers the first{' '}
+          <span className={styles.bufferStrong}>
+            {formatBufferAmount(model.buffer.amount)}
+          </span>{' '}
+          of any loss.
         </p>
       </div>
-    </div>,
-    document.body
+
+      <h3 className={styles.driversTitle}>What drives it</h3>
+      <div className={styles.drivers}>
+        {model.drivers.map((d) => (
+          <DriverRow key={d.key} driver={d} />
+        ))}
+      </div>
+
+      <p className={styles.foot}>
+        Higher risk raises the daily return. Your agent sees the full detail.
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Full-panel Delivery risk (Manage Agent pattern): back button on top,
+ * content in its own card below — easy to dismiss without fighting a tall sheet.
+ */
+export function DeliveryRiskPage({
+  onBack,
+  delayed,
+  hoursLate,
+}: {
+  onBack: () => void
+  delayed?: boolean
+  hoursLate?: number | null
+}) {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  const model = useCycleRisk(nowMs, { delayed, hoursLate })
+
+  return (
+    <section className={styles.page} aria-label="Delivery risk">
+      <button type="button" className={styles.back} onClick={onBack} aria-label="Back">
+        <ChevronLeft />
+      </button>
+      <DeliveryRiskBody model={model} />
+    </section>
   )
 }
 
