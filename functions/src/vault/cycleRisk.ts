@@ -144,7 +144,7 @@ function resolveCompletedCycles(
   mapped.sort((a, b) => a.atMs - b.atMs || a.date.localeCompare(b.date))
   const dedup = new Map<string, CompletedCycle & { atMs: number }>()
   for (const c of mapped) dedup.set(c.date, c)
-  const real = [...dedup.values()]
+  const real = Array.from(dedup.values())
   if (real.length >= 7) {
     return real.slice(-30).map(({ date, hours, onTime }) => ({ date, hours, onTime }))
   }
