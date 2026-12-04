@@ -84,8 +84,8 @@ function formatCountdown(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
-/** Desk-voice lines while SAC is still placing an estimated slice. */
-const ROUTING_THINK_NEXT = [
+/** Desk-voice lines while the next slice is being reassessed (short burst only). */
+const ROUTING_THINK_LINES = [
   'Placing this slice in the day…',
   'Weighing Moza till depth…',
   'Reading corridor history…',
@@ -94,14 +94,11 @@ const ROUTING_THINK_NEXT = [
   'May land earlier than shown…',
 ] as const
 
-/** Quieter lines for later days — still in the horizon, not the active focus. */
-const ROUTING_THINK_HORIZON = [
-  'Holding room for later days…',
-  'Balancing against tomorrow…',
-  'Keeping later slots light…',
-] as const
+const THINK_LINE_MS = 4000
+/** One pass through the lines, then rest on Estimated until the next wake. */
+const THINK_BURST_MS = ROUTING_THINK_LINES.length * THINK_LINE_MS
 
-type LegDisplayKind = 'ready' | 'booked' | 'early' | 'routing'
+type LegDisplayKind = 'ready' | 'booked' | 'early' | 'estimated'
 
 function legDisplayKind(params: {
   confidence: string
@@ -118,16 +115,10 @@ function legDisplayKind(params: {
   // Controller can settle a slice before the UI schedule — treat as early land.
   if (params.coveredThroughLeg && (lands == null || lands > params.nowMs)) return 'early'
   if (lands != null && lands <= params.nowMs && params.coveredThroughLeg) return 'ready'
-  return 'routing'
+  return 'estimated'
 }
 
-function LegIcon({
-  kind,
-  workingHardest,
-}: {
-  kind: LegDisplayKind
-  workingHardest?: boolean
-}) {
+function LegIcon({ kind, working }: { kind: LegDisplayKind; working?: boolean }) {
   if (kind === 'ready' || kind === 'early') {
     return (
       <Check
@@ -138,18 +129,9 @@ function LegIcon({
       />
     )
   }
-  if (kind === 'booked') {
-    return (
-      <CircleDashed className={styles.whenIcon} size={16} strokeWidth={2.2} aria-hidden />
-    )
-  }
   return (
     <CircleDashed
-      className={[
-        styles.whenIcon,
-        styles.whenIconRouting,
-        workingHardest ? styles.whenIconRoutingHard : '',
-      ]
+      className={[styles.whenIcon, working ? styles.whenIconRoutingHard : '']
         .filter(Boolean)
         .join(' ')}
       size={16}
@@ -159,27 +141,10 @@ function LegIcon({
   )
 }
 
-function RoutingThinkSub({
-  workingHardest,
-  tick,
-}: {
-  workingHardest: boolean
-  tick: number
-}) {
-  const lines = workingHardest ? ROUTING_THINK_NEXT : ROUTING_THINK_HORIZON
-  const line = lines[tick % lines.length] || lines[0]
+function RoutingThinkSub({ tick }: { tick: number }) {
+  const line = ROUTING_THINK_LINES[tick % ROUTING_THINK_LINES.length] || ROUTING_THINK_LINES[0]
   return (
-    <div
-      className={[
-        styles.whenSub,
-        styles.whenSubRouting,
-        workingHardest ? styles.whenSubRoutingHard : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      {line}
-    </div>
+    <div className={`${styles.whenSub} ${styles.whenSubRoutingHard}`}>{line}</div>
   )
 }
 
@@ -386,14 +351,6 @@ function RoutingPartsList({
   zarTotal: number
   partsToggleLabel: string
 }) {
-  const [thinkTick, setThinkTick] = useState(0)
-  useEffect(() => {
-    const id = window.setInterval(() => setThinkTick((t) => t + 1), 4500)
-    return () => window.clearInterval(id)
-  }, [])
-
-  // First still-routing leg works hardest; later horizon legs stay quieter.
-  let nextRoutingIdx = -1
   let runningCovered = 0
   const kinds: LegDisplayKind[] = legs.map((leg) => {
     runningCovered += Math.max(0, Number(leg.amountZar) || 0)
@@ -406,20 +363,59 @@ function RoutingPartsList({
       coveredThroughLeg,
     })
   })
+
+  let nextEstimatedIdx = -1
   for (let i = 0; i < kinds.length; i++) {
-    if (kinds[i] === 'routing') {
-      nextRoutingIdx = i
+    if (kinds[i] === 'estimated') {
+      nextEstimatedIdx = i
       break
     }
   }
+  const nextLeg = nextEstimatedIdx >= 0 ? legs[nextEstimatedIdx] : null
+  // Wake when the panel opens, liquid moves, or the next slice's plan changes.
+  const wakeKey =
+    nextLeg == null
+      ? 'none'
+      : [
+          nextEstimatedIdx,
+          Math.round(zarLiquid * 100),
+          nextLeg.landsAtMs ?? 0,
+          String(nextLeg.confidence || ''),
+          Math.round(Number(nextLeg.amountZar) || 0),
+        ].join(':')
+
+  const [burstId, setBurstId] = useState(0)
+  const [working, setWorking] = useState(true)
+  const [thinkTick, setThinkTick] = useState(0)
+
+  useEffect(() => {
+    if (nextEstimatedIdx < 0) {
+      setWorking(false)
+      return
+    }
+    setWorking(true)
+    setThinkTick(0)
+    setBurstId((n) => n + 1)
+  }, [wakeKey, nextEstimatedIdx])
+
+  useEffect(() => {
+    if (!working || nextEstimatedIdx < 0) return
+    const lineId = window.setInterval(() => setThinkTick((t) => t + 1), THINK_LINE_MS)
+    const endId = window.setTimeout(() => setWorking(false), THINK_BURST_MS)
+    return () => {
+      window.clearInterval(lineId)
+      window.clearTimeout(endId)
+    }
+  }, [working, burstId, nextEstimatedIdx])
 
   return (
     <>
       <section className={styles.when} aria-label={partsToggleLabel}>
         <ul className={styles.whenList}>
           {legs.map((leg, i) => {
-            const kind = kinds[i] || 'routing'
-            const workingHardest = kind === 'routing' && i === nextRoutingIdx
+            const kind = kinds[i] || 'estimated'
+            const isNext = kind === 'estimated' && i === nextEstimatedIdx
+            const showWorking = isNext && working
             const status =
               kind === 'ready'
                 ? 'Ready'
@@ -427,13 +423,15 @@ function RoutingPartsList({
                   ? 'Landed early'
                   : kind === 'booked'
                     ? 'Booked'
-                    : null
+                    : showWorking
+                      ? null
+                      : 'Estimated'
             return (
               <li
                 key={`${leg.whenLabel}-${leg.amountZar}-${i}`}
                 className={styles.whenRow}
               >
-                <LegIcon kind={kind} workingHardest={workingHardest} />
+                <LegIcon kind={kind} working={showWorking} />
                 <div className={styles.whenBody}>
                   <div className={styles.whenTop}>
                     <span className={styles.whenWhen}>{leg.whenLabel}</span>
@@ -444,10 +442,7 @@ function RoutingPartsList({
                   {status ? (
                     <div className={styles.whenSub}>{status}</div>
                   ) : (
-                    <RoutingThinkSub
-                      workingHardest={workingHardest}
-                      tick={thinkTick + (workingHardest ? 0 : i)}
-                    />
+                    <RoutingThinkSub tick={thinkTick} />
                   )}
                 </div>
               </li>

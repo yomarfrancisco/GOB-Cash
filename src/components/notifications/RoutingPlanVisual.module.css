@@ -337,15 +337,10 @@
   color: #2f7a57;
 }
 
-.whenIconRouting {
-  color: #8e8e93;
-  animation: routingSpin 10s linear infinite;
-  transform-origin: center;
-}
-
 .whenIconRoutingHard {
   color: #5e5e66;
   animation: routingSpin 3.2s linear infinite;
+  transform-origin: center;
 }
 
 @keyframes routingSpin {
@@ -358,7 +353,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .whenIconRouting,
   .whenIconRoutingHard {
     animation: none;
   }
@@ -393,10 +387,6 @@
   font-size: 12px;
   font-weight: 500;
   color: #8e8e93;
-}
-
-.whenSubRouting {
-  transition: opacity 280ms ease;
 }
 
 .whenSubRoutingHard {
