@@ -45,6 +45,22 @@
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sampleTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: #71717a;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .level {
@@ -108,12 +124,17 @@
 .outcomeDot {
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: 2px;
   flex: 0 0 auto;
 }
 
 .outcomeLabel {
   color: #18181b;
+  font-weight: 500;
+}
+
+.outcomeDetail {
+  color: #8a8a92;
   font-weight: 500;
 }
 
@@ -123,11 +144,59 @@
   font-variant-numeric: tabular-nums;
 }
 
+.driversBlock {
+  margin-top: 22px;
+}
+
 .driversTitle {
-  margin: 22px 0 4px;
+  margin: 0 0 4px;
   font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.driversTitleInline {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #18181b;
+}
+
+.driversSub {
+  font-size: 13px;
+  font-weight: 500;
+  color: #8a8a92;
+  letter-spacing: -0.01em;
+}
+
+.driversToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.driversToggleText {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.driversToggleRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  color: #8a8a92;
 }
 
 .drivers {
@@ -187,13 +256,42 @@
   color: #9a5b0c;
 }
 
-.foot {
-  margin: 18px 0 0;
+.moreNormal {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid rgba(24, 24, 27, 0.08);
+  background: transparent;
+  color: #8a8a92;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bufferLine {
+  margin: 20px 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
   color: #a1a1aa;
   letter-spacing: -0.01em;
+}
+
+.bufferIcon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #a1a1aa;
+  display: inline-flex;
 }
 
 .miniBar {

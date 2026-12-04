@@ -1,5 +1,5 @@
 /**
- * Parts 38–39 — Cycle tab + Delivery risk.
+ * Parts 38–41 — Cycle tab + Delivery risk.
  * One shape for the app and the vault MCP. Desk cycle times where available;
  * risk probabilities + drivers are placeholders until the model lands.
  */
@@ -8,17 +8,23 @@ import { sastParts } from '@/lib/routing/routingTime'
 
 export const CYCLE_TARGET_HOURS = 24
 
-/** P(late)+P(severe) → Low / Moderate / High (aligned to Part 39 mocks). */
+/** Keep Sample data tag on the Delivery risk sheet while mock risk is on. */
+export const RISK_MOCK = true
+
+/** First-loss buffer shown on the Delivery risk sheet (USDC). */
+export const FIRST_LOSS_BUFFER_USDC = 250_000
+
+/** P(late)+P(severe) → Low / Moderate / High. */
 export const DELIVERY_RISK_THRESHOLDS = {
   moderateFrom: 0.05,
   highFrom: 0.2,
 } as const
 
-export const DELIVERY_RISK_COLORS = {
-  early: '#2F9E6B',
-  onTime: '#18181B',
+/** Part 41 three-outcome colours (Details mini bar matches). */
+export const DELIVERY_RISK_DISPLAY_COLORS = {
+  onTimeOrEarly: '#18181B',
   late: '#D98A1F',
-  severe: '#C8442F',
+  notReturned: '#6B1A10',
 } as const
 
 export type CycleRiskLevel = 'low' | 'moderate' | 'high'
@@ -38,25 +44,34 @@ export type LiveCycle = {
   progressPct: number
 }
 
+/** Model five-way split — UI combines into three outcomes. */
 export type DeliveryRiskSplit = {
   early: number
   onTime: number
   late: number
   severe: number
+  notReturned: number
 }
 
+export type CycleRiskDriverKey =
+  | 'cycle_history'
+  | 'route_failures'
+  | 'route_capacity'
+  | 'demand'
+  | 'payment_systems'
+  | 'banks'
+  | 'country'
+
 export type CycleRiskDriver = {
-  key:
-    | 'cycle_history'
-    | 'route_failures'
-    | 'route_decay'
-    | 'route_history'
-    | 'demand'
-    | 'payment_systems'
+  key: CycleRiskDriverKey
   name: string
   description: string
   status: string
   ok: boolean
+}
+
+export type CycleRiskBuffer = {
+  amount: number
 }
 
 export type CycleRiskModel = {
@@ -65,6 +80,7 @@ export type CycleRiskModel = {
   risk: DeliveryRiskSplit
   level: CycleRiskLevel
   drivers: CycleRiskDriver[]
+  buffer: CycleRiskBuffer
   lastCycleHours: number | null
   averageHours: number | null
   onTimeCount: number
@@ -80,27 +96,29 @@ export type CycleRiskModel = {
   maturesBarPct: number
   levelLabel: string
   subtitle: string
+  sampleData: boolean
 }
 
-const DRIVER_META: Record<
-  CycleRiskDriver['key'],
-  { name: string; description: string }
-> = {
+export type DisplayRiskOutcome = {
+  key: 'onTimeOrEarly' | 'late' | 'notReturned'
+  label: string
+  detail: string | null
+  pct: number
+  color: string
+}
+
+const DRIVER_META: Record<CycleRiskDriverKey, { name: string; description: string }> = {
   cycle_history: {
     name: 'Cycle history',
     description: 'How long recent cycles took',
   },
   route_failures: {
     name: 'Route failures',
-    description: 'Failed paths, last 7 days',
+    description: 'Failed paths, weighted by track record',
   },
-  route_decay: {
-    name: 'Route decay',
-    description: 'Paths running out of liquidity',
-  },
-  route_history: {
-    name: 'Route history',
-    description: "Track record of today's paths",
+  route_capacity: {
+    name: 'Route capacity',
+    description: 'Liquidity left on each path',
   },
   demand: {
     name: 'Demand',
@@ -108,7 +126,15 @@ const DRIVER_META: Record<
   },
   payment_systems: {
     name: 'Payment systems',
-    description: 'Bank and rail outages',
+    description: 'Outages and closures',
+  },
+  banks: {
+    name: 'Banks',
+    description: 'MZN held overnight, by bank',
+  },
+  country: {
+    name: 'Country',
+    description: 'Transfer blocks, sovereign rating',
   },
 }
 
@@ -123,6 +149,46 @@ export function levelLabel(level: CycleRiskLevel): string {
   if (level === 'high') return 'High'
   if (level === 'moderate') return 'Moderate'
   return 'Low'
+}
+
+export function formatRiskPct(p: number): string {
+  const n = Math.max(0, Number(p) || 0) * 100
+  if (n >= 9.95) return `${Math.round(n)}%`
+  const rounded = Math.round(n * 10) / 10
+  if (Math.abs(rounded - Math.round(rounded)) < 0.05) return `${Math.round(rounded)}%`
+  return `${rounded.toFixed(1)}%`
+}
+
+/** Combine five model probs into Part 41's three display outcomes. */
+export function displayRiskOutcomes(risk: DeliveryRiskSplit): DisplayRiskOutcome[] {
+  const early = Math.max(0, Number(risk.early) || 0)
+  const onTime = Math.max(0, Number(risk.onTime) || 0)
+  const late = Math.max(0, Number(risk.late) || 0)
+  const severe = Math.max(0, Number(risk.severe) || 0)
+  const notReturned = Math.max(0, Number(risk.notReturned) || 0)
+  return [
+    {
+      key: 'onTimeOrEarly',
+      label: 'On time or early',
+      detail: 'by 09:00',
+      pct: early + onTime,
+      color: DELIVERY_RISK_DISPLAY_COLORS.onTimeOrEarly,
+    },
+    {
+      key: 'late',
+      label: 'Late',
+      detail: `${formatRiskPct(severe)} after 12:00`,
+      pct: late + severe,
+      color: DELIVERY_RISK_DISPLAY_COLORS.late,
+    },
+    {
+      key: 'notReturned',
+      label: 'Not returned',
+      detail: null,
+      pct: notReturned,
+      color: DELIVERY_RISK_DISPLAY_COLORS.notReturned,
+    },
+  ]
 }
 
 export function formatCycleDuration(hours: number): string {
@@ -171,52 +237,62 @@ export function placeholderCompletedCycles(nowMs: number, count = 30): Completed
   return out
 }
 
-/** Low-risk default split (Part 39). */
+/** Low-risk default split (Part 41.2). */
 export function placeholderRiskLow(): DeliveryRiskSplit {
-  return { early: 0.31, onTime: 0.65, late: 0.03, severe: 0.01 }
+  return {
+    early: 0.31,
+    onTime: 0.65,
+    late: 0.03,
+    severe: 0.009,
+    notReturned: 0.001,
+  }
 }
 
-/** Moderate split when recent cycles ran late / demand rising. */
+/** Moderate split (Part 41.3). */
 export function placeholderRiskModerate(): DeliveryRiskSplit {
-  return { early: 0.12, onTime: 0.7, late: 0.14, severe: 0.04 }
+  return {
+    early: 0.12,
+    onTime: 0.7,
+    late: 0.14,
+    severe: 0.036,
+    notReturned: 0.004,
+  }
+}
+
+function mapDrivers(
+  rows: Array<[CycleRiskDriverKey, string, boolean]>
+): CycleRiskDriver[] {
+  return rows.map(([key, status, ok]) => ({
+    key,
+    name: DRIVER_META[key].name,
+    description: DRIVER_META[key].description,
+    status,
+    ok,
+  }))
 }
 
 export function placeholderDriversLow(): CycleRiskDriver[] {
-  return (
-    [
-      ['cycle_history', 'Steady', true],
-      ['route_failures', 'Low', true],
-      ['route_decay', 'Low', true],
-      ['route_history', 'Strong', true],
-      ['demand', 'Normal', true],
-      ['payment_systems', 'None', true],
-    ] as const
-  ).map(([key, status, ok]) => ({
-    key,
-    name: DRIVER_META[key].name,
-    description: DRIVER_META[key].description,
-    status,
-    ok,
-  }))
+  return mapDrivers([
+    ['cycle_history', 'Steady', true],
+    ['route_failures', 'Low', true],
+    ['route_capacity', 'Ample', true],
+    ['demand', 'Normal', true],
+    ['payment_systems', 'None', true],
+    ['banks', '6 h · spread', true],
+    ['country', 'No blocks', true],
+  ])
 }
 
 export function placeholderDriversModerate(): CycleRiskDriver[] {
-  return (
-    [
-      ['cycle_history', 'Slower', false],
-      ['route_failures', '2 this week', false],
-      ['route_decay', 'Low', true],
-      ['route_history', 'Strong', true],
-      ['demand', 'Rising', false],
-      ['payment_systems', 'None', true],
-    ] as const
-  ).map(([key, status, ok]) => ({
-    key,
-    name: DRIVER_META[key].name,
-    description: DRIVER_META[key].description,
-    status,
-    ok,
-  }))
+  return mapDrivers([
+    ['cycle_history', 'Slower', false],
+    ['route_failures', '2 this week', false],
+    ['route_capacity', 'Ample', true],
+    ['demand', 'Rising', false],
+    ['payment_systems', 'Holiday Mon', false],
+    ['banks', '14 h · 1 bank', false],
+    ['country', 'No blocks', true],
+  ])
 }
 
 export type RawCycleHint = {
@@ -253,7 +329,6 @@ export function resolveCompletedCycles(
       atMs: settled || Number(h.atMs) || 0,
     })
   }
-  // Newest last for the chart (left → right).
   fromHints.sort((a, b) => a.atMs - b.atMs || a.date.localeCompare(b.date))
   const dedup = new Map<string, CompletedCycle>()
   for (const c of fromHints) dedup.set(c.date, c)
@@ -268,7 +343,6 @@ export function buildLiveCycle(nowMs: number): LiveCycle {
   const window = noteCycleWindow(nowMs)
   const startedAt = window.openAtMs
   const dueAt = window.returnAtMs
-  // At/after return the next window opens — bar is empty until the new open elapses.
   const elapsedMs = Math.max(0, Math.min(dueAt - startedAt, nowMs - startedAt))
   const elapsedHours = elapsedMs / 3_600_000
   const progressPct = Math.round(
@@ -308,7 +382,7 @@ function pickRiskAndDrivers(_cycles: CompletedCycle[]): {
   risk: DeliveryRiskSplit
   drivers: CycleRiskDriver[]
 } {
-  // Placeholder until the risk model lands — default to the Low Part 39 sheet.
+  // Placeholder until the risk model lands — default to the Low Part 41 sheet.
   return {
     risk: placeholderRiskLow(),
     drivers: placeholderDriversLow(),
@@ -368,6 +442,7 @@ export function buildCycleRiskModel(params: {
     risk,
     level,
     drivers,
+    buffer: { amount: FIRST_LOSS_BUFFER_USDC },
     lastCycleHours,
     averageHours,
     onTimeCount,
@@ -380,6 +455,7 @@ export function buildCycleRiskModel(params: {
     maturesBarPct,
     levelLabel: levelLabel(level),
     subtitle,
+    sampleData: RISK_MOCK,
   }
 }
 
@@ -403,5 +479,6 @@ export function cycleRiskWirePayload(model: CycleRiskModel) {
       status: d.status,
       ok: d.ok,
     })),
+    buffer: model.buffer,
   }
 }

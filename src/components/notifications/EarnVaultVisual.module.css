@@ -12,7 +12,6 @@
 
 .vaultShell {
   position: relative;
-  padding-bottom: 18px;
 }
 
 .vaultCard {
@@ -141,7 +140,7 @@
 }
 
 .expanded {
-  margin-top: 18px;
+  margin-top: 22px;
 }
 
 .stack {

@@ -23,6 +23,7 @@ export type DeliveryRiskSplit = {
   onTime: number
   late: number
   severe: number
+  notReturned: number
 }
 
 export type CycleRiskDriverWire = {
@@ -164,14 +165,21 @@ function riskAndDrivers(_cycles: CompletedCycle[]): {
 } {
   // Placeholder until the risk model lands — default to the Low Part 39 sheet.
   return {
-    risk: { early: 0.31, onTime: 0.65, late: 0.03, severe: 0.01 },
+    risk: {
+      early: 0.31,
+      onTime: 0.65,
+      late: 0.03,
+      severe: 0.009,
+      notReturned: 0.001,
+    },
     drivers: [
       { key: 'cycle_history', status: 'Steady', ok: true },
       { key: 'route_failures', status: 'Low', ok: true },
-      { key: 'route_decay', status: 'Low', ok: true },
-      { key: 'route_history', status: 'Strong', ok: true },
+      { key: 'route_capacity', status: 'Ample', ok: true },
       { key: 'demand', status: 'Normal', ok: true },
       { key: 'payment_systems', status: 'None', ok: true },
+      { key: 'banks', status: '6 h · spread', ok: true },
+      { key: 'country', status: 'No blocks', ok: true },
     ],
   }
 }
@@ -196,5 +204,6 @@ export function buildCycleRiskWire(params?: {
     risk,
     level: levelFromRisk(risk),
     drivers,
+    buffer: { amount: 250_000 },
   }
 }
