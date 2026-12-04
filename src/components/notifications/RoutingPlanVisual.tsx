@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, CircleDashed } from 'lucide-react'
 import type { ActivityItem } from '@/store/activity'
 import {
@@ -341,12 +341,15 @@ export function routingPlanDisplayTitle(
 function RoutingPartsList({
   legs,
   zarLiquid,
+  settledLiquidZar,
   nowMs,
   zarTotal,
   partsToggleLabel,
 }: {
   legs: NonNullable<ActivityItem['routingPlan']>['legs']
   zarLiquid: number
+  /** Settled liquid only — not the live drip, or wake would restart every tick. */
+  settledLiquidZar: number
   nowMs: number
   zarTotal: number
   partsToggleLabel: string
@@ -372,13 +375,13 @@ function RoutingPartsList({
     }
   }
   const nextLeg = nextEstimatedIdx >= 0 ? legs[nextEstimatedIdx] : null
-  // Wake when the panel opens, liquid moves, or the next slice's plan changes.
+  // Wake on open, real liquid land, or next-slice plan change — never on drip ticks.
   const wakeKey =
     nextLeg == null
       ? 'none'
       : [
           nextEstimatedIdx,
-          Math.round(zarLiquid * 100),
+          Math.round(settledLiquidZar * 100),
           nextLeg.landsAtMs ?? 0,
           String(nextLeg.confidence || ''),
           Math.round(Number(nextLeg.amountZar) || 0),
@@ -387,12 +390,16 @@ function RoutingPartsList({
   const [burstId, setBurstId] = useState(0)
   const [working, setWorking] = useState(true)
   const [thinkTick, setThinkTick] = useState(0)
+  const lastWakeKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (nextEstimatedIdx < 0) {
+      lastWakeKeyRef.current = wakeKey
       setWorking(false)
       return
     }
+    if (lastWakeKeyRef.current === wakeKey) return
+    lastWakeKeyRef.current = wakeKey
     setWorking(true)
     setThinkTick(0)
     setBurstId((n) => n + 1)
@@ -672,6 +679,7 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
             <RoutingPartsList
               legs={legs}
               zarLiquid={zarLiquid}
+              settledLiquidZar={alreadyLiquidZar}
               nowMs={nowMs}
               zarTotal={zarTotal}
               partsToggleLabel={partsToggleLabel}
