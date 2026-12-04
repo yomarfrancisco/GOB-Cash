@@ -34,7 +34,7 @@ import { useActivityStore } from '@/store/activity'
 import { useVaultStore } from '@/store/vault'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
-import { formatDeskZarOutMinor, formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
+import { formatDeskZarFlowMinor, formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
 
 const FX_USD_ZAR_DEFAULT = 18.1
 
@@ -654,7 +654,7 @@ export default function CardStackCard({
             const earnUsd = homeEarnExpectedUsdRaw(vaultPosition)
             const { major, cents } = formatEarnCardMajorUsd(earnUsd)
             const zarOut = usdToZar(earnUsd, liveUsdPerZar)
-            const zarOutLabel = formatDeskZarOutMinor(zarOut)
+            const zarOutLabel = formatDeskZarFlowMinor(zarOut, 'out')
             return (
               <>
                 <div
@@ -691,14 +691,14 @@ export default function CardStackCard({
         </div>
       ) : null}
 
-      {/* Vault: funded USDC supply — $ major; Phantom desk adds ZAR @ live FX. */}
+      {/* Vault: funded USDC supply — $ major; Phantom desk adds ZAR in @ live FX. */}
       {showVaultAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
             const supplied = Math.max(0, Number(vaultPosition.suppliedUsdc) || 0)
             const { major, cents } = formatEarnCardMajorUsd(supplied)
-            const zarOut = usdToZar(supplied, liveUsdPerZar)
-            const zarOutLabel = formatDeskZarOutMinor(zarOut)
+            const zarIn = usdToZar(supplied, liveUsdPerZar)
+            const zarInLabel = formatDeskZarFlowMinor(zarIn, 'in')
             return (
               <>
                 <div
@@ -724,9 +724,9 @@ export default function CardStackCard({
                 {showPhantomZarOutMinor ? (
                   <div
                     className="card-amounts__usdt"
-                    aria-label={`approximately ${zarOut.toFixed(2)} ZAR out`}
+                    aria-label={`approximately ${zarIn.toFixed(2)} ZAR in`}
                   >
-                    <span>{zarOutLabel}</span>
+                    <span>{zarInLabel}</span>
                   </div>
                 ) : null}
               </>
