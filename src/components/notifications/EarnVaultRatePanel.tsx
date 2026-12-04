@@ -11,9 +11,8 @@ import {
   formatApproxZar,
   formatEstimateBaseLabel,
   formatEstimateBaseLabelZar,
-  formatPeakRateFooter,
   formatRatePct,
-  formatRushCaption,
+  formatTodayCountdown,
   type RatePanelHistoryDay,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
@@ -28,7 +27,6 @@ import {
 } from '@/lib/vault/cycleRisk'
 import { useCycleRisk } from '@/hooks/useCycleRisk'
 import { useVaultStore } from '@/store/vault'
-import { useEarnAgentStore } from '@/store/earnAgent'
 import { DeliveryRiskMiniBar } from './DeliveryRiskSheet'
 import styles from './EarnVaultRatePanel.module.css'
 
@@ -82,9 +80,9 @@ function mapHistory(raw: unknown): {
 
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
-  const h = 112
+  const h = 88
   const padX = 4
-  const padY = 12
+  const padY = 10
   const innerW = w - padX * 2
   const innerH = h - padY * 2
   const rates = model.stepPoints.map((p) => p.ratePct)
@@ -190,16 +188,6 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
         <span>{model.axisLabels.start}</span>
         <span className={styles.axisNow}>{model.axisLabels.mid}</span>
         <span>{model.axisLabels.end}</span>
-      </div>
-      <div className={styles.chartLegend} aria-hidden>
-        <span className={styles.legendRate}>
-          <span className={styles.legendRateLine} />
-          Rate
-        </span>
-        <span className={styles.legendForecast}>
-          <span className={styles.legendForecastSwatch} />
-          Forecast vault use
-        </span>
       </div>
     </>
   )
@@ -437,9 +425,6 @@ export function EarnVaultRatePanel({
     delayed: model.delayed,
     hoursLate: model.hoursLate,
   })
-  const agentStatus = useEarnAgentStore((s) => s.agent.status)
-  const agentActing = agentStatus === 'active'
-  const rushCaption = formatRushCaption(model, { agentActing })
   const phantomSaLocale = usePhantomSaLocale()
   const { rates: fxRates } = useFxRates(['USD'], { refreshMs: 60_000 })
   const liveUsdPerZar =
@@ -447,6 +432,7 @@ export function EarnVaultRatePanel({
       ? fxRates.rates.USD
       : 0
 
+  const countdown = formatTodayCountdown(model, nowMs)
   const earn24 = earnOnBase(model.estimateBaseUsdc, model.dailyReturnPct)
   const earn30 =
     model.total30dPct != null
@@ -521,17 +507,22 @@ export function EarnVaultRatePanel({
                 <p className={styles.lateLine}>
                   Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
                 </p>
-              ) : rushCaption ? (
-                <p className={styles.rushLine}>{rushCaption}</p>
               ) : null}
             </div>
             <TodayChart model={model} delayed={model.delayed} />
             <div className={styles.chartFoot}>
               <span>
-                Vault in use now{' '}
+                Vault use:{' '}
                 <span className={styles.chartFootStrong}>{model.vaultInUsePct}%</span>
               </span>
-              <span>{formatPeakRateFooter(model.peakRatePct, model.peakRateAtMs)}</span>
+              {countdown ? (
+                <span>
+                  {countdown.text}
+                  <span className={styles.chartFootStrong}>{countdown.strong}</span>
+                </span>
+              ) : (
+                <span />
+              )}
             </div>
           </>
         ) : null}
