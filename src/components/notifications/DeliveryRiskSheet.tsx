@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   displayRiskOutcomes,
@@ -11,13 +11,10 @@ import {
 } from '@/lib/vault/cycleRisk'
 import styles from './DeliveryRiskSheet.module.css'
 
-function RiskBar({ risk, tall }: { risk: DeliveryRiskSplit; tall?: boolean }) {
+function RiskBar({ risk }: { risk: DeliveryRiskSplit }) {
   const parts = displayRiskOutcomes(risk).filter((p) => p.pct > 0)
   return (
-    <div
-      className={[styles.riskBar, tall ? styles.riskBarTall : ''].filter(Boolean).join(' ')}
-      aria-hidden
-    >
+    <div className={styles.riskBar} aria-hidden>
       {parts.map((p) => (
         <span
           key={p.key}
@@ -48,29 +45,11 @@ function DriverRow({ driver }: { driver: CycleRiskDriver }) {
   )
 }
 
-function Chevron({ open }: { open: boolean }) {
+function ShieldIcon() {
   return (
     <svg
       width="16"
       height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      {open ? <path d="m4 10 4-4 4 4" /> : <path d="m4 6 4 4 4-4" />}
-    </svg>
-  )
-}
-
-function ShieldIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
@@ -98,21 +77,7 @@ export function DeliveryRiskSheet({
   open: boolean
   onClose: () => void
 }) {
-  const [driversOpen, setDriversOpen] = useState(false)
   const outcomes = useMemo(() => displayRiskOutcomes(model.risk), [model.risk])
-  const amberDrivers = useMemo(
-    () => model.drivers.filter((d) => !d.ok),
-    [model.drivers]
-  )
-  const normalDrivers = useMemo(
-    () => model.drivers.filter((d) => d.ok),
-    [model.drivers]
-  )
-  const allClear = amberDrivers.length === 0
-
-  useEffect(() => {
-    if (!open) setDriversOpen(false)
-  }, [open])
 
   if (!open || typeof document === 'undefined') return null
 
@@ -126,17 +91,15 @@ export function DeliveryRiskSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.handle} aria-hidden />
+
         <div className={styles.head}>
-          <h2 className={styles.title}>
-            Delivery risk
-            {model.sampleData ? (
-              <span className={styles.sampleTag}>Sample data</span>
-            ) : null}
-          </h2>
+          <h2 className={styles.title}>Delivery risk</h2>
           <span className={styles.level}>{model.levelLabel}</span>
         </div>
+
         <p className={styles.chance}>Chance that today&apos;s USDC comes back:</p>
-        <RiskBar risk={model.risk} tall />
+        <RiskBar risk={model.risk} />
+
         <ul className={styles.outcomes}>
           {outcomes.map((o) => (
             <li key={o.key} className={styles.outcomeRow}>
@@ -146,11 +109,9 @@ export function DeliveryRiskSheet({
                   style={{ background: o.color }}
                   aria-hidden
                 />
-                <span className={styles.outcomeLabel}>
-                  {o.label}
-                  {o.detail ? (
-                    <span className={styles.outcomeDetail}> · {o.detail}</span>
-                  ) : null}
+                <span className={styles.outcomeCopy}>
+                  <span className={styles.outcomeLabel}>{o.label}</span>
+                  <span className={styles.outcomeWindow}>{o.window}</span>
                 </span>
               </span>
               <span className={styles.outcomePct}>{formatRiskPct(o.pct)}</span>
@@ -158,72 +119,28 @@ export function DeliveryRiskSheet({
           ))}
         </ul>
 
-        {allClear ? (
-          <div className={styles.driversBlock}>
-            <button
-              type="button"
-              className={styles.driversToggle}
-              aria-expanded={driversOpen}
-              onClick={() => setDriversOpen((v) => !v)}
-            >
-              <span className={styles.driversToggleText}>
-                <span className={styles.driversTitleInline}>What drives it</span>
-                <span className={styles.driversSub}>
-                  · All {model.drivers.length} drivers normal
-                </span>
-              </span>
-              <span className={styles.driversToggleRight}>
-                <span className={[styles.chip, styles.chipOk].join(' ')}>All clear</span>
-                <Chevron open={driversOpen} />
-              </span>
-            </button>
-            {driversOpen ? (
-              <div className={styles.drivers}>
-                {model.drivers.map((d) => (
-                  <DriverRow key={d.key} driver={d} />
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <div className={styles.driversBlock}>
-            <h3 className={styles.driversTitle}>What&apos;s pushing it up</h3>
-            <div className={styles.drivers}>
-              {amberDrivers.map((d) => (
-                <DriverRow key={d.key} driver={d} />
-              ))}
-            </div>
-            {normalDrivers.length > 0 ? (
-              <>
-                <button
-                  type="button"
-                  className={styles.moreNormal}
-                  aria-expanded={driversOpen}
-                  onClick={() => setDriversOpen((v) => !v)}
-                >
-                  <span>
-                    {normalDrivers.length} more normal
-                  </span>
-                  <Chevron open={driversOpen} />
-                </button>
-                {driversOpen ? (
-                  <div className={styles.drivers}>
-                    {normalDrivers.map((d) => (
-                      <DriverRow key={d.key} driver={d} />
-                    ))}
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-        )}
-
-        <p className={styles.bufferLine}>
+        <div className={styles.bufferBox} role="note">
           <span className={styles.bufferIcon}>
             <ShieldIcon />
           </span>
-          If something is lost, a first-loss buffer covers the first{' '}
-          {formatBufferAmount(model.buffer.amount)}.
+          <p className={styles.bufferText}>
+            First-loss buffer covers the first{' '}
+            <span className={styles.bufferStrong}>
+              {formatBufferAmount(model.buffer.amount)}
+            </span>{' '}
+            of any loss.
+          </p>
+        </div>
+
+        <h3 className={styles.driversTitle}>What drives it</h3>
+        <div className={styles.drivers}>
+          {model.drivers.map((d) => (
+            <DriverRow key={d.key} driver={d} />
+          ))}
+        </div>
+
+        <p className={styles.foot}>
+          Higher risk raises the daily return. Your agent sees the full detail.
         </p>
       </div>
     </div>,

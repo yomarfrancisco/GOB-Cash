@@ -8,9 +8,6 @@ import { sastParts } from '@/lib/routing/routingTime'
 
 export const CYCLE_TARGET_HOURS = 24
 
-/** Keep Sample data tag on the Delivery risk sheet while mock risk is on. */
-export const RISK_MOCK = true
-
 /** First-loss buffer shown on the Delivery risk sheet (USDC). */
 export const FIRST_LOSS_BUFFER_USDC = 250_000
 
@@ -20,10 +17,12 @@ export const DELIVERY_RISK_THRESHOLDS = {
   highFrom: 0.2,
 } as const
 
-/** Part 41 three-outcome colours (Details mini bar matches). */
-export const DELIVERY_RISK_DISPLAY_COLORS = {
-  onTimeOrEarly: '#18181B',
+/** Five-way outcome colours (sheet bar + Details mini bar). */
+export const DELIVERY_RISK_COLORS = {
+  early: '#2F9E6B',
+  onTime: '#18181B',
   late: '#D98A1F',
+  severe: '#C8442F',
   notReturned: '#6B1A10',
 } as const
 
@@ -96,13 +95,12 @@ export type CycleRiskModel = {
   maturesBarPct: number
   levelLabel: string
   subtitle: string
-  sampleData: boolean
 }
 
 export type DisplayRiskOutcome = {
-  key: 'onTimeOrEarly' | 'late' | 'notReturned'
+  key: keyof DeliveryRiskSplit
   label: string
-  detail: string | null
+  window: string
   pct: number
   color: string
 }
@@ -159,34 +157,43 @@ export function formatRiskPct(p: number): string {
   return `${rounded.toFixed(1)}%`
 }
 
-/** Combine five model probs into Part 41's three display outcomes. */
+/** Five-way outcome list for the Delivery risk sheet + mini bar. */
 export function displayRiskOutcomes(risk: DeliveryRiskSplit): DisplayRiskOutcome[] {
-  const early = Math.max(0, Number(risk.early) || 0)
-  const onTime = Math.max(0, Number(risk.onTime) || 0)
-  const late = Math.max(0, Number(risk.late) || 0)
-  const severe = Math.max(0, Number(risk.severe) || 0)
-  const notReturned = Math.max(0, Number(risk.notReturned) || 0)
   return [
     {
-      key: 'onTimeOrEarly',
-      label: 'On time or early',
-      detail: 'by 09:00',
-      pct: early + onTime,
-      color: DELIVERY_RISK_DISPLAY_COLORS.onTimeOrEarly,
+      key: 'early',
+      label: 'Early',
+      window: 'before 06:00',
+      pct: Math.max(0, Number(risk.early) || 0),
+      color: DELIVERY_RISK_COLORS.early,
+    },
+    {
+      key: 'onTime',
+      label: 'On time',
+      window: '06:00–09:00',
+      pct: Math.max(0, Number(risk.onTime) || 0),
+      color: DELIVERY_RISK_COLORS.onTime,
     },
     {
       key: 'late',
       label: 'Late',
-      detail: `${formatRiskPct(severe)} after 12:00`,
-      pct: late + severe,
-      color: DELIVERY_RISK_DISPLAY_COLORS.late,
+      window: 'by 12:00',
+      pct: Math.max(0, Number(risk.late) || 0),
+      color: DELIVERY_RISK_COLORS.late,
+    },
+    {
+      key: 'severe',
+      label: 'Severely late',
+      window: 'after 12:00',
+      pct: Math.max(0, Number(risk.severe) || 0),
+      color: DELIVERY_RISK_COLORS.severe,
     },
     {
       key: 'notReturned',
       label: 'Not returned',
-      detail: null,
-      pct: notReturned,
-      color: DELIVERY_RISK_DISPLAY_COLORS.notReturned,
+      window: 'lost or short',
+      pct: Math.max(0, Number(risk.notReturned) || 0),
+      color: DELIVERY_RISK_COLORS.notReturned,
     },
   ]
 }
@@ -455,7 +462,6 @@ export function buildCycleRiskModel(params: {
     maturesBarPct,
     levelLabel: levelLabel(level),
     subtitle,
-    sampleData: RISK_MOCK,
   }
 }
 
