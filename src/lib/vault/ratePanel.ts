@@ -169,8 +169,11 @@ export function buildRatePanelModel(params: {
   // Never show estimates on a base below the $5k minimum.
   const estimateBaseUsdc = Math.max(RATE_PANEL_MIN_USDC, balanceUsdc)
 
-  const hasSupply = balanceUsdc > 0.005
-  let maturesLabel = `Daily · ${String(DELIVERY_NOTE.returnTime.hour).padStart(2, '0')}:${String(DELIVERY_NOTE.returnTime.minute).padStart(2, '0')}`
+  // Any credited supply (including dust like $0.01) has a delivery clock.
+  const hasSupply = balanceUsdc > 0
+  const hh = String(DELIVERY_NOTE.returnTime.hour).padStart(2, '0')
+  const mm = String(DELIVERY_NOTE.returnTime.minute).padStart(2, '0')
+  let maturesLabel = `Daily · ${hh}:${mm}`
   let maturesBarPct = 0
   let maturesDelayed = false
   if (delayed && (hasSupply || desk.delayed)) {
@@ -181,11 +184,10 @@ export function buildRatePanelModel(params: {
       hrs < 1 ? `Running ~${Math.max(1, Math.round(hrs * 60))} min late` : `Running ~${rounded} h late`
     maturesBarPct = 100
   } else if (hasSupply) {
-    const p = new Date(note.returnAtMs + 2 * 3600_000)
-    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][p.getUTCDay()]
+    const returnAt = note.returnAtMs
+    const p = new Date(returnAt + 2 * 3600_000)
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][p.getUTCDay()] || ''
     const nowP = new Date(nowMs + 2 * 3600_000)
-    const hh = String(DELIVERY_NOTE.returnTime.hour).padStart(2, '0')
-    const mm = String(DELIVERY_NOTE.returnTime.minute).padStart(2, '0')
     const tomorrow = new Date(
       Date.UTC(nowP.getUTCFullYear(), nowP.getUTCMonth(), nowP.getUTCDate() + 1)
     )
@@ -201,8 +203,18 @@ export function buildRatePanelModel(params: {
       ? `Today ${hh}:${mm}`
       : isTomorrow
         ? `Tomorrow ${hh}:${mm}`
-        : `${wd} ${hh}:${mm}`
-    maturesBarPct = note.barPct
+        : `${wd} ${hh}:${mm}`.trim()
+    // Progress deposit → return. Prefer supply timestamps; if open is still ahead, start at now.
+    const suppliedAt =
+      Number(params.position.suppliedAtMs) ||
+      Number(params.position.lastSupply?.atMs) ||
+      0
+    const rangeStart =
+      suppliedAt > 0 ? suppliedAt : Math.min(note.openAtMs, nowMs)
+    const total = Math.max(1, returnAt - rangeStart)
+    const elapsed = Math.max(0, Math.min(total, nowMs - rangeStart))
+    // Funded positions always show a tick — dust / pre-open otherwise looks empty.
+    maturesBarPct = Math.max(2, Math.round((elapsed / total) * 100))
   }
 
   const stepPoints = buildIntradayRatePoints(nowMs, delayed).map((p) => ({

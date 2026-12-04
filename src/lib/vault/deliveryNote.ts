@@ -250,7 +250,7 @@ function maxEarnUsd(supplied: number, ratePct: number): number {
 /** Full-precision USD earn — do not cent-round before converting to MZN. */
 function noteEarnUsdRaw(position: VaultPosition, nowMs = Date.now()): number {
   const supplied = Math.max(0, Number(position.suppliedUsdc) || 0)
-  if (!(supplied > 0.005)) return 0
+  if (!(supplied > 0)) return 0
   const locked = position.lockedRatePct
   const rate =
     typeof locked === 'number' && Number.isFinite(locked) && locked > 0
@@ -309,7 +309,7 @@ export function homeEarnExpectedMzn(
 /** Share of supply currently in use (home + funded card bar). */
 export function noteInUseShare(position: VaultPosition): number {
   const supplied = Number(position.suppliedUsdc) || 0
-  if (!(supplied > 0.005)) return 0
+  if (!(supplied > 0)) return 0
   return Math.max(0, Math.min(1, usedUsdc(position) / supplied))
 }
 
@@ -324,7 +324,8 @@ export function deriveDeliveryNoteView(
   const nextRate = nextAt != null ? liveNoteRatePct(nextAt) : null
 
   const supplied = Number(position.suppliedUsdc) || 0
-  const hasSupply = supplied > 0.005
+  // Any credited USDC (including dust like $0.01) is a funded note.
+  const hasSupply = supplied > 0
   const lockAt = position.suppliedAtMs || position.lastSupply?.atMs || nowMs
   const locked =
     typeof position.lockedRatePct === 'number' && Number.isFinite(position.lockedRatePct)
@@ -441,7 +442,10 @@ export function deriveDeliveryNoteView(
         ? Number(position.expectedEarnedUsd)
         : maxEarnUsd(supplied, rate)
     const toGo = Math.max(0, returnAt - nowMs)
-    const fundedAt = position.suppliedAtMs || openAt
+    const fundedAt =
+      position.suppliedAtMs ||
+      position.lastSupply?.atMs ||
+      Math.min(openAt, nowMs)
     const elapsed = Math.max(0, nowMs - fundedAt)
     const totalWindow = Math.max(1, returnAt - fundedAt)
     const timeBar = Math.round(Math.min(100, (elapsed / totalWindow) * 100))

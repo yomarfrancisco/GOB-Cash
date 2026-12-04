@@ -169,7 +169,7 @@ type VaultState = {
 }
 
 export function vaultHasSupply(position: VaultPosition): boolean {
-  return Number(position.suppliedUsdc) > 0.005
+  return Number(position.suppliedUsdc) > 0
 }
 
 /** Share in use = used / supplied. */
