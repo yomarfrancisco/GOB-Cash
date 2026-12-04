@@ -9,6 +9,8 @@ import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
 import { pagAccrued } from '@/lib/vault/pagRewards'
 import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
 import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
+import { useFxRates } from '@/lib/exchangeRates/useFxRates'
+import { usdToZar } from '@/lib/mznZar'
 import { requestVaultUsdcWithdrawal } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
@@ -136,8 +138,12 @@ export function EarnVaultVisual({
   const [phantomDetectedLocal, setPhantomDetectedLocal] = useState(false)
   const [starterHiddenLocal] = useState(readStarterDone)
   const [rewardsFlash, setRewardsFlash] = useState<'up' | 'down' | null>(null)
-  const lastSeenRewardsUsdRef = useRef<number | null>(null)
+  const [rewardsFlashNonce, setRewardsFlashNonce] = useState(0)
+  const baselineRewardsZarRef = useRef<number | null>(null)
+  const rewardsZarRef = useRef(0)
+  const expandOpenRef = useRef(false)
   const onboarding = position.earnOnboarding
+  const { rates: fxRates } = useFxRates(['USD'], { refreshMs: 60_000 })
   const manageOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageOpen = useEarnAgentStore((s) => s.setManageOpen)
   const agent = useEarnAgentStore((s) => s.agent)
@@ -212,23 +218,52 @@ export function EarnVaultVisual({
   const hasPag = pagTotal > 0.5
   const rewardFootingUsd = inUse > 0.005 ? inUse : 0
   const homeRewardsUsd = homeEarnExpectedUsdRaw(position)
+  const liveUsdPerZar =
+    typeof fxRates?.rates?.USD === 'number' && fxRates.rates.USD > 0
+      ? fxRates.rates.USD
+      : 0
+  // ZAR mark of $ rewards — moves with FX even when USD earn is flat.
+  const rewardsZar = usdToZar(homeRewardsUsd, liveUsdPerZar)
+  rewardsZarRef.current = rewardsZar
 
-  // On expand: flash green/red vs last-seen rewards (same light tones as home cards).
+  // Flash only on the expand edge (not while open, not while collapsed).
   useEffect(() => {
     if (!open) {
       setRewardsFlash(null)
+      if (expandOpenRef.current) {
+        // Freeze what you last saw so the next open can show FX / earn drift.
+        baselineRewardsZarRef.current = rewardsZarRef.current
+      }
+      expandOpenRef.current = false
       return
     }
-    const prev = lastSeenRewardsUsdRef.current
-    const current = homeRewardsUsd
-    if (prev != null && Math.abs(current - prev) >= 0.005) {
-      setRewardsFlash(current > prev ? 'up' : 'down')
-    } else {
-      setRewardsFlash(null)
+
+    if (expandOpenRef.current) return
+    expandOpenRef.current = true
+
+    const prev = baselineRewardsZarRef.current
+    const current = rewardsZarRef.current
+    let direction: 'up' | 'down' | null = null
+    if (prev != null && current < prev - 0.01) {
+      direction = 'down'
+    } else if (current >= 0.005) {
+      // Up or flat — still flash green so expand always shows the cue.
+      direction = 'up'
     }
-    lastSeenRewardsUsdRef.current = current
-    // Only when the panel opens — not on every tick while open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    // Double rAF: mini card mounts with open, then animation class applies after paint.
+    let raf2 = 0
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        if (!direction) return
+        setRewardsFlash(direction)
+        setRewardsFlashNonce((n) => n + 1)
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(raf1)
+      window.cancelAnimationFrame(raf2)
+    }
   }, [open])
 
   const phantomLinked = Boolean(position.linkedSolanaWallet) || Boolean(onboarding?.phantomLinkedAtMs)
@@ -368,6 +403,7 @@ export function EarnVaultVisual({
                   <div className={styles.rewardsMini}>
                     <span className={styles.rewardsCorner} aria-hidden />
                     <div
+                      key={`rewards-flash-${rewardsFlashNonce}-${rewardsFlash || 'idle'}`}
                       className={[
                         styles.rewardsMiniValue,
                         rewardsFlash === 'up' ? styles.rewardsMiniValueFlashUp : '',
