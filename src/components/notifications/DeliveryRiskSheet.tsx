@@ -159,6 +159,15 @@ export function DeliveryRiskPage({
     const id = window.setInterval(() => setNowMs(Date.now()), 1000)
     return () => window.clearInterval(id)
   }, [])
+  // Open from the Cycle Details row (bottom) — jump the desk feed to the top.
+  useEffect(() => {
+    const feed = document.querySelector('[data-desk-feed]') as HTMLElement | null
+    if (feed) {
+      feed.scrollTop = 0
+      return
+    }
+    window.scrollTo(0, 0)
+  }, [])
   const model = useCycleRisk(nowMs, { delayed, hoursLate })
 
   return (
