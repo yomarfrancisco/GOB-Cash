@@ -165,9 +165,9 @@ export function buildRatePanelModel(params: {
   const { total30dPct, bestDayPct, lowestDayPct } = summarizeHistory(history)
 
   const balanceUsdc = Math.max(0, Number(params.position.suppliedUsdc) || 0)
-  const usingMinBaseline = !(balanceUsdc > RATE_PANEL_MIN_USDC - 0.005)
-  // Never show estimates on a base below the $5k minimum.
-  const estimateBaseUsdc = Math.max(RATE_PANEL_MIN_USDC, balanceUsdc)
+  // $5k scenario only when empty; any funded balance uses that balance.
+  const usingMinBaseline = !(balanceUsdc > 0.005)
+  const estimateBaseUsdc = usingMinBaseline ? RATE_PANEL_MIN_USDC : balanceUsdc
 
   // Any credited supply (including dust like $0.01) has a delivery clock.
   const hasSupply = balanceUsdc > 0
@@ -255,7 +255,7 @@ export function buildRatePanelModel(params: {
     lowestDayPct,
     balanceUsdc,
     estimateBaseUsdc,
-    usingMinBaseline: usingMinBaseline || balanceUsdc < RATE_PANEL_MIN_USDC,
+    usingMinBaseline,
     maturesBarPct,
     maturesLabel,
     maturesDelayed,
@@ -277,12 +277,11 @@ export function formatApproxUsd(amount: number): string {
   })}`
 }
 
-export function formatEstimateBaseLabel(usdc: number, usingMin: boolean): string {
-  const rounded = Math.round(Math.max(RATE_PANEL_MIN_USDC, usdc))
+/** Whole-dollar base for Details (“On $659 · 24 h”) — no “(min)” suffix. */
+export function formatEstimateBaseLabel(usdc: number, _usingMin?: boolean): string {
+  const rounded = Math.round(Math.max(0, Number(usdc) || 0))
   const spaced = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  return usingMin || rounded <= RATE_PANEL_MIN_USDC
-    ? `On $${spaced} (min)`
-    : `On $${spaced}`
+  return `On $${spaced}`
 }
 
 /** Simple APY equivalent (daily × 365), matching Part 35 canvas. */
