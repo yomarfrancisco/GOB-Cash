@@ -38,7 +38,7 @@ export type RatePanelDayPoint = {
 export type RatePanelAxisMarker = {
   t: number
   label: string
-  kind: 'open' | 'cutoff'
+  kind: 'open'
 }
 
 export type RatePanelHistoryDay = {
@@ -61,7 +61,7 @@ export type RatePanelModel = {
   cutoffAtMs: number
   nowProgress: number
   stepPoints: RatePanelDayPoint[]
-  /** 09:00 / 15:00 SAST discontinuity lines (not x-axis labels). */
+  /** 09:00 SAST discontinuity line (not an x-axis label). */
   axisMarkers: RatePanelAxisMarker[]
   /** Fixed x-axis slots: window start · live hour · window end (local clock). */
   axisLabels: { start: string; mid: string; end: string }

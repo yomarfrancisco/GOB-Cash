@@ -162,35 +162,27 @@ export function formatLocalHm(atMs: number): string {
 }
 
 /**
- * SAST open (09:00) and cutoff (15:00) instants that fall inside [start, end).
+ * SAST open (09:00) instants that fall inside [start, end).
  * Labels are formatted in the viewer's local timezone.
  */
 export function deskClockMarkersInWindow(
   startMs: number,
   endMs: number
-): Array<{ atMs: number; t: number; label: string; kind: 'open' | 'cutoff' }> {
+): Array<{ atMs: number; t: number; label: string; kind: 'open' }> {
   const span = Math.max(1, endMs - startMs)
-  const out: Array<{ atMs: number; t: number; label: string; kind: 'open' | 'cutoff' }> = []
+  const out: Array<{ atMs: number; t: number; label: string; kind: 'open' }> = []
   const startP = sastParts(startMs - DAY_MS)
   for (let dayOffset = 0; dayOffset <= 3; dayOffset++) {
     const utc = Date.UTC(startP.year, startP.month - 1, startP.day + dayOffset)
     const d = new Date(utc)
-    const y = d.getUTCFullYear()
-    const m = d.getUTCMonth() + 1
-    const day = d.getUTCDate()
-    for (const [hour, kind] of [
-      [9, 'open'],
-      [15, 'cutoff'],
-    ] as const) {
-      const at = sastToUtcMs(y, m, day, hour, 0)
-      if (at >= startMs && at < endMs) {
-        out.push({
-          atMs: at,
-          t: (at - startMs) / span,
-          label: formatLocalHm(at),
-          kind,
-        })
-      }
+    const at = sastToUtcMs(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 9, 0)
+    if (at >= startMs && at < endMs) {
+      out.push({
+        atMs: at,
+        t: (at - startMs) / span,
+        label: formatLocalHm(at),
+        kind: 'open',
+      })
     }
   }
   out.sort((a, b) => a.atMs - b.atMs)
