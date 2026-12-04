@@ -1,8 +1,9 @@
 .scrim {
   position: fixed;
   inset: 0;
-  z-index: 200;
-  background: rgba(24, 24, 27, 0.4);
+  /* Above ActionSheet / desk vault (~10000–10020) and toast stack (10040). */
+  z-index: 10050;
+  background: rgba(24, 24, 27, 0.45);
   display: flex;
   align-items: flex-end;
   justify-content: center;
