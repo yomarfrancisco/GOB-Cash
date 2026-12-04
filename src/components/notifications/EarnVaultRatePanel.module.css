@@ -215,29 +215,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.maturesValue {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.maturesBar {
-  width: 64px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(24, 24, 27, 0.1);
-  overflow: hidden;
-  flex: 0 0 auto;
-}
-
-.maturesBarFill {
-  height: 100%;
-  border-radius: inherit;
-  background: #ab9ff2;
-}
-
-.maturesBarFillLate {
-  background: #d98a1f;
+.maturesLate {
+  color: #9a5b0c;
 }
 
 .statSub {
@@ -277,55 +256,66 @@
   transform: none;
 }
 
-.riskRowBtn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  margin: 0;
-  padding: 12px 0;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  border-bottom: 0;
-  font: inherit;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  text-align: left;
-  -webkit-tap-highlight-color: transparent;
-}
-
 .riskLabel {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   color: #5e5e66;
   font-weight: 500;
+  position: relative;
+  z-index: 2;
+}
+
+.infoBtn {
+  appearance: none;
+  border: 0;
+  margin: -10px -6px -10px -4px;
+  padding: 10px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+  z-index: 3;
+  touch-action: manipulation;
 }
 
 .infoGlyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 999px;
   border: 1px solid rgba(24, 24, 27, 0.28);
   color: #8a8a92;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1;
   flex: 0 0 auto;
+  pointer-events: none;
 }
 
-.riskValue {
+.riskValueBtn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 8px 0 8px 8px;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: #18181b;
+  font: inherit;
+  font-size: 14px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  position: relative;
+  z-index: 2;
 }

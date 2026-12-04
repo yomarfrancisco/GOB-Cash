@@ -377,7 +377,6 @@ export function EarnVaultRatePanel() {
   const [history, setHistory] = useState<RatePanelHistoryDay[]>([])
   const [deskCycles, setDeskCycles] = useState<MetricsCycle[]>([])
   const [riskOpen, setRiskOpen] = useState(false)
-  const cycle = useCycleRisk(nowMs)
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000)
@@ -410,6 +409,10 @@ export function EarnVaultRatePanel() {
     () => buildRatePanelModel({ position, nowMs, history, deskCycles }),
     [position, nowMs, history, deskCycles]
   )
+  const cycle = useCycleRisk(nowMs, {
+    delayed: model.delayed,
+    hoursLate: model.hoursLate,
+  })
 
   const countdown = formatTodayCountdown(model, nowMs)
   const baseLabel = formatEstimateBaseLabel(model.estimateBaseUsdc, model.usingMinBaseline)
@@ -545,23 +548,15 @@ export function EarnVaultRatePanel() {
             </div>
             <div className={styles.row}>
               <span className={styles.rowLabel}>Matures</span>
-              <span className={styles.rowValue}>
-                <span className={styles.maturesValue}>
-                  <span className={styles.maturesBar} aria-hidden>
-                    <span
-                      className={[
-                        styles.maturesBarFill,
-                        model.delayed ? styles.maturesBarFillLate : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      style={{
-                        width: `${Math.max(0, Math.min(100, cycle.maturesBarPct))}%`,
-                      }}
-                    />
-                  </span>
-                  {cycle.maturesLabel}
-                </span>
+              <span
+                className={[
+                  styles.rowValue,
+                  cycle.maturesLate ? styles.maturesLate : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {cycle.maturesLabel}
               </span>
             </div>
             <div className={styles.row}>
@@ -570,22 +565,30 @@ export function EarnVaultRatePanel() {
                 {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
               </span>
             </div>
-            <button
-              type="button"
-              className={styles.riskRowBtn}
-              onClick={() => setRiskOpen(true)}
-            >
+            <div className={styles.row}>
               <span className={styles.riskLabel}>
                 Delivery risk
-                <span className={styles.infoGlyph} aria-hidden>
-                  i
-                </span>
+                <button
+                  type="button"
+                  className={styles.infoBtn}
+                  aria-label="Delivery risk details"
+                  onClick={() => setRiskOpen(true)}
+                >
+                  <span className={styles.infoGlyph} aria-hidden>
+                    i
+                  </span>
+                </button>
               </span>
-              <span className={styles.riskValue}>
+              <button
+                type="button"
+                className={styles.riskValueBtn}
+                onClick={() => setRiskOpen(true)}
+                aria-label={`Delivery risk ${cycle.levelLabel}`}
+              >
                 <DeliveryRiskMiniBar risk={cycle.risk} />
                 {cycle.levelLabel}
-              </span>
-            </button>
+              </button>
+            </div>
           </>
         ) : (
           <>
@@ -603,23 +606,15 @@ export function EarnVaultRatePanel() {
             </div>
             <div className={styles.row}>
               <span className={styles.rowLabel}>Matures</span>
-              <span className={styles.rowValue}>
-                <span className={styles.maturesValue}>
-                  <span className={styles.maturesBar} aria-hidden>
-                    <span
-                      className={[
-                        styles.maturesBarFill,
-                        model.delayed ? styles.maturesBarFillLate : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      style={{
-                        width: `${Math.max(0, Math.min(100, cycle.maturesBarPct))}%`,
-                      }}
-                    />
-                  </span>
-                  {cycle.maturesLabel}
-                </span>
+              <span
+                className={[
+                  styles.rowValue,
+                  cycle.maturesLate ? styles.maturesLate : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {cycle.maturesLabel}
               </span>
             </div>
             {tab === 'today' || earn30 != null ? (

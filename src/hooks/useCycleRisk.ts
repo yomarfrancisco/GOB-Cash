@@ -26,8 +26,13 @@ function mapHints(raw: unknown): RawCycleHint[] {
  * Desk cycle + delivery-risk model. Refreshes every second for the live bar;
  * metrics fetch once on mount.
  */
-export function useCycleRisk(nowMs: number): CycleRiskModel {
+export function useCycleRisk(
+  nowMs: number,
+  opts?: { delayed?: boolean; hoursLate?: number | null }
+): CycleRiskModel {
   const [hints, setHints] = useState<RawCycleHint[]>([])
+  const delayed = Boolean(opts?.delayed)
+  const hoursLate = opts?.hoursLate ?? null
 
   useEffect(() => {
     let cancelled = false
@@ -50,7 +55,13 @@ export function useCycleRisk(nowMs: number): CycleRiskModel {
   }, [])
 
   return useMemo(
-    () => buildCycleRiskModel({ nowMs, cycleHints: hints }),
-    [nowMs, hints]
+    () =>
+      buildCycleRiskModel({
+        nowMs,
+        cycleHints: hints,
+        delayed,
+        hoursLate,
+      }),
+    [nowMs, hints, delayed, hoursLate]
   )
 }

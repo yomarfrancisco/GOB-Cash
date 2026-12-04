@@ -74,6 +74,9 @@ export type CycleRiskModel = {
   lastClosedOnTime: boolean | null
   lastClosedAtMs: number | null
   maturesLabel: string
+  /** True when matures shows the late running copy. */
+  maturesLate: boolean
+  /** Live cycle progress 0–100 (Cycle chart only — Details no longer shows a bar). */
   maturesBarPct: number
   levelLabel: string
   subtitle: string
@@ -315,6 +318,8 @@ function pickRiskAndDrivers(_cycles: CompletedCycle[]): {
 export function buildCycleRiskModel(params: {
   nowMs?: number
   cycleHints?: RawCycleHint[]
+  delayed?: boolean
+  hoursLate?: number | null
 }): CycleRiskModel {
   const nowMs = params.nowMs ?? Date.now()
   const cycles = resolveCompletedCycles(nowMs, params.cycleHints || [])
@@ -333,7 +338,18 @@ export function buildCycleRiskModel(params: {
   const onTimeTotal = cycles.length
   const msSinceOpen = nowMs - live.startedAt
   const justClosed = msSinceOpen >= 0 && msSinceOpen < 15 * 60_000 && live.elapsedHours < 0.3
-  const { label: maturesLabel, barPct: maturesBarPct } = maturesFromLive(live, nowMs)
+  const { label: onTimeLabel, barPct: maturesBarPct } = maturesFromLive(live, nowMs)
+
+  let maturesLabel = onTimeLabel
+  let maturesLate = false
+  if (params.delayed) {
+    maturesLate = true
+    const hrs = Math.max(0, Number(params.hoursLate) || 0)
+    maturesLabel =
+      hrs < 1
+        ? `Running ~${Math.max(1, Math.round(hrs * 60))} min late`
+        : `Running ~${Math.round(hrs)} h late`
+  }
 
   let subtitle: string
   if (justClosed) {
@@ -360,6 +376,7 @@ export function buildCycleRiskModel(params: {
     lastClosedOnTime: last ? last.onTime : null,
     lastClosedAtMs: last ? last.atMs : null,
     maturesLabel,
+    maturesLate,
     maturesBarPct,
     levelLabel: levelLabel(level),
     subtitle,
