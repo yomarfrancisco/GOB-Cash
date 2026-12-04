@@ -47,6 +47,8 @@ export type RatePanelHistoryDay = {
   cycleReturnPct: number
 }
 
+export type RatePanelRushPhase = 'ahead' | 'underway' | 'quiet'
+
 export type RatePanelModel = {
   delayed: boolean
   hoursLate: number | null
@@ -75,6 +77,13 @@ export type RatePanelModel = {
   maturesBarPct: number
   maturesLabel: string
   maturesDelayed: boolean
+  /** Placeholder spot utilisation until live U_t ships (§2.5). */
+  vaultInUsePct: number
+  peakRatePct: number
+  peakRateAtMs: number
+  rushPhase: RatePanelRushPhase
+  rushStartMs: number | null
+  rushEndMs: number | null
 }
 
 function parseCycleDayKey(cycleDay: string): { y: number; m: number; d: number } | null {
@@ -137,6 +146,86 @@ export function resolveHistoryForPanel(
   })
   if (plausible.length >= 7) return plausible.slice(0, 30)
   return theoreticalHistoryDays(nowMs, 30)
+}
+
+/** Map rate pressure → placeholder utilisation % until live U_t exists. */
+export function vaultInUsePctFromRates(
+  nowRatePct: number,
+  rates: number[]
+): number {
+  if (!rates.length) return 28
+  const minR = Math.min(...rates)
+  const maxR = Math.max(...rates)
+  const span = Math.max(0.05, maxR - minR)
+  const t = Math.max(0, Math.min(1, (nowRatePct - minR) / span))
+  // Band ≈ 18–88%, matching the Today mock range.
+  return Math.round(18 + t * 70)
+}
+
+/**
+ * Rush = elevated forward peak vs current print.
+ * Window centered on the forward peak (±1.5h), clipped to the chart.
+ */
+export function deriveRushFromSteps(params: {
+  nowMs: number
+  delayed: boolean
+  dailyReturnPct: number
+  stepPoints: Array<{ t: number; ratePct: number }>
+  windowStartMs: number
+  windowEndMs: number
+}): {
+  vaultInUsePct: number
+  peakRatePct: number
+  peakRateAtMs: number
+  rushPhase: RatePanelRushPhase
+  rushStartMs: number | null
+  rushEndMs: number | null
+} {
+  const rates = params.stepPoints.map((p) => p.ratePct)
+  const vaultInUsePct = vaultInUsePctFromRates(params.dailyReturnPct, rates)
+
+  const future = params.stepPoints.filter((p) => p.t >= 0.5 - 1e-9)
+  const scan = future.length ? future : params.stepPoints
+  let peak = scan[0]
+  for (const p of scan) {
+    if (!peak || p.ratePct > peak.ratePct + 1e-9) peak = p
+  }
+  const peakRatePct = peak?.ratePct ?? params.dailyReturnPct
+  const span = Math.max(1, params.windowEndMs - params.windowStartMs)
+  const peakRateAtMs =
+    peak != null
+      ? params.windowStartMs + peak.t * span
+      : params.nowMs
+
+  const lift = peakRatePct - params.dailyReturnPct
+  const halfWindowMs = 1.5 * 3_600_000
+  let rushStartMs: number | null = peakRateAtMs - halfWindowMs
+  let rushEndMs: number | null = peakRateAtMs + halfWindowMs
+  rushStartMs = Math.max(params.windowStartMs, rushStartMs)
+  rushEndMs = Math.min(params.windowEndMs, rushEndMs)
+
+  let rushPhase: RatePanelRushPhase = 'quiet'
+  if (!params.delayed && lift >= 0.04 && rushEndMs > params.nowMs) {
+    rushPhase =
+      params.nowMs >= rushStartMs && params.nowMs <= rushEndMs
+        ? 'underway'
+        : params.nowMs < rushStartMs
+          ? 'ahead'
+          : 'quiet'
+  }
+  if (rushPhase === 'quiet') {
+    rushStartMs = null
+    rushEndMs = null
+  }
+
+  return {
+    vaultInUsePct,
+    peakRatePct,
+    peakRateAtMs,
+    rushPhase,
+    rushStartMs,
+    rushEndMs,
+  }
 }
 
 export function buildRatePanelModel(params: {
@@ -229,9 +318,17 @@ export function buildRatePanelModel(params: {
   }))
   const axisLabels = {
     start: formatLocalHm(window.startMs),
-    mid: formatLocalHm(window.centerMs),
+    mid: `Now ${formatLocalHm(window.centerMs)}`,
     end: formatLocalHm(window.endMs),
   }
+  const rush = deriveRushFromSteps({
+    nowMs,
+    delayed,
+    dailyReturnPct,
+    stepPoints,
+    windowStartMs: window.startMs,
+    windowEndMs: window.endMs,
+  })
 
   return {
     delayed,
@@ -259,6 +356,12 @@ export function buildRatePanelModel(params: {
     maturesBarPct,
     maturesLabel,
     maturesDelayed,
+    vaultInUsePct: rush.vaultInUsePct,
+    peakRatePct: rush.peakRatePct,
+    peakRateAtMs: rush.peakRateAtMs,
+    rushPhase: rush.rushPhase,
+    rushStartMs: rush.rushStartMs,
+    rushEndMs: rush.rushEndMs,
   }
 }
 
@@ -348,6 +451,35 @@ export function formatTodayCountdown(
     }
   }
   return null
+}
+
+export function formatVaultInUseFooter(vaultInUsePct: number): string {
+  return `Vault in use now ${Math.round(vaultInUsePct)}%`
+}
+
+export function formatPeakRateFooter(peakRatePct: number, peakRateAtMs: number): string {
+  return `Peak rate ${formatRatePct(peakRatePct)} at ${formatLocalHm(peakRateAtMs)}`
+}
+
+/**
+ * Today rush caption under Daily return.
+ * Agent active → “Supplying…”; otherwise imperative “Supply…”.
+ * Delayed days keep the late line instead — return null here.
+ */
+export function formatRushCaption(
+  model: RatePanelModel,
+  opts: { agentActing?: boolean } = {}
+): string | null {
+  if (model.delayed) return null
+  if (model.rushPhase === 'quiet' || model.rushStartMs == null || model.rushEndMs == null) {
+    return null
+  }
+  const window = `${formatLocalHm(model.rushStartMs)}–${formatLocalHm(model.rushEndMs)}`
+  if (model.rushPhase === 'underway') {
+    return `Rush under way until ${formatLocalHm(model.rushEndMs)}. Rate tracks vault use.`
+  }
+  const verb = opts.agentActing ? 'Supplying' : 'Supply'
+  return `Rush expected ${window}. ${verb} before it earns more.`
 }
 
 export { formatCountdownHms, formatNoteRate }

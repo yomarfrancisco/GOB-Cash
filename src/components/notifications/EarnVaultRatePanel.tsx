@@ -11,9 +11,9 @@ import {
   formatApproxZar,
   formatEstimateBaseLabel,
   formatEstimateBaseLabelZar,
-  formatOpenedFooter,
+  formatPeakRateFooter,
   formatRatePct,
-  formatTodayCountdown,
+  formatRushCaption,
   type RatePanelHistoryDay,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
@@ -28,6 +28,7 @@ import {
 } from '@/lib/vault/cycleRisk'
 import { useCycleRisk } from '@/hooks/useCycleRisk'
 import { useVaultStore } from '@/store/vault'
+import { useEarnAgentStore } from '@/store/earnAgent'
 import { DeliveryRiskMiniBar } from './DeliveryRiskSheet'
 import styles from './EarnVaultRatePanel.module.css'
 
@@ -81,9 +82,9 @@ function mapHistory(raw: unknown): {
 
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
-  const h = 88
+  const h = 112
   const padX = 4
-  const padY = 10
+  const padY = 12
   const innerW = w - padX * 2
   const innerH = h - padY * 2
   const rates = model.stepPoints.map((p) => p.ratePct)
@@ -117,9 +118,13 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const nowRate = model.dailyReturnPct
   const nowX = xAt(nowT)
   const nowY = yAt(nowRate)
+  const baseY = padY + innerH
   const fillPath =
     pastPath &&
-    `${pastPath} L ${nowX} ${padY + innerH} L ${xAt(0)} ${padY + innerH} Z`
+    `${pastPath} L ${nowX} ${baseY} L ${xAt(0)} ${baseY} Z`
+  const forecastFill =
+    futurePath &&
+    `${futurePath} L ${xAt(1)} ${baseY} L ${nowX} ${baseY} Z`
 
   const strokeNow = delayed ? '#9A5B0C' : '#AB9FF2'
   const pastStroke = '#18181B'
@@ -131,6 +136,9 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
       <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
         {fillPath ? (
           <path d={fillPath} fill="rgba(171, 159, 242, 0.22)" stroke="none" />
+        ) : null}
+        {forecastFill ? (
+          <path d={forecastFill} fill="rgba(24, 24, 27, 0.06)" stroke="none" />
         ) : null}
         {pastPath ? (
           <path
@@ -166,24 +174,32 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
             opacity="0.9"
           />
         ))}
-        {delayed ? (
-          <line
-            x1={nowX}
-            x2={nowX}
-            y1={padY}
-            y2={padY + innerH}
-            stroke="#9A5B0C"
-            strokeWidth="1.25"
-            strokeDasharray="3 3"
-            opacity="0.7"
-          />
-        ) : null}
+        <line
+          x1={nowX}
+          x2={nowX}
+          y1={padY}
+          y2={padY + innerH}
+          stroke={delayed ? '#9A5B0C' : '#AB9FF2'}
+          strokeWidth="1.25"
+          strokeDasharray="3 3"
+          opacity="0.75"
+        />
         <circle cx={nowX} cy={nowY} r="5" fill={strokeNow} />
       </svg>
       <div className={styles.axisRow} aria-hidden>
         <span>{model.axisLabels.start}</span>
-        <span>{model.axisLabels.mid}</span>
+        <span className={styles.axisNow}>{model.axisLabels.mid}</span>
         <span>{model.axisLabels.end}</span>
+      </div>
+      <div className={styles.chartLegend} aria-hidden>
+        <span className={styles.legendRate}>
+          <span className={styles.legendRateLine} />
+          Rate
+        </span>
+        <span className={styles.legendForecast}>
+          <span className={styles.legendForecastSwatch} />
+          Forecast vault use
+        </span>
       </div>
     </>
   )
@@ -421,6 +437,9 @@ export function EarnVaultRatePanel({
     delayed: model.delayed,
     hoursLate: model.hoursLate,
   })
+  const agentStatus = useEarnAgentStore((s) => s.agent.status)
+  const agentActing = agentStatus === 'active'
+  const rushCaption = formatRushCaption(model, { agentActing })
   const phantomSaLocale = usePhantomSaLocale()
   const { rates: fxRates } = useFxRates(['USD'], { refreshMs: 60_000 })
   const liveUsdPerZar =
@@ -428,7 +447,6 @@ export function EarnVaultRatePanel({
       ? fxRates.rates.USD
       : 0
 
-  const countdown = formatTodayCountdown(model, nowMs)
   const earn24 = earnOnBase(model.estimateBaseUsdc, model.dailyReturnPct)
   const earn30 =
     model.total30dPct != null
@@ -503,19 +521,17 @@ export function EarnVaultRatePanel({
                 <p className={styles.lateLine}>
                   Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
                 </p>
+              ) : rushCaption ? (
+                <p className={styles.rushLine}>{rushCaption}</p>
               ) : null}
             </div>
             <TodayChart model={model} delayed={model.delayed} />
             <div className={styles.chartFoot}>
-              <span>{formatOpenedFooter(model.openedRatePct, nowMs)}</span>
-              {countdown ? (
-                <span>
-                  {countdown.text}
-                  <span className={styles.chartFootStrong}>{countdown.strong}</span>
-                </span>
-              ) : (
-                <span />
-              )}
+              <span>
+                Vault in use now{' '}
+                <span className={styles.chartFootStrong}>{model.vaultInUsePct}%</span>
+              </span>
+              <span>{formatPeakRateFooter(model.peakRatePct, model.peakRateAtMs)}</span>
             </div>
           </>
         ) : null}
