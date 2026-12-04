@@ -555,7 +555,33 @@ export async function handleCashMznCredit(params: {
   const usedZar =
     usedKey === dayKey ? roundMajor(Number(zarData.dailyLiquidUsedZar || 0)) : 0
   const dailyLeft = roundMajor(Math.max(0, SUB_R100K_CAP - usedZar))
-  const instantTarget = roundMajor(Math.min(wantZar, dailyLeft))
+  // Desk float covers up to R100k/user/day. Beyond that (before 15:00 SAST), draw vault float.
+  let vaultAugmentZar = 0
+  const shortfallZar = roundMajor(Math.max(0, wantZar - dailyLeft))
+  if (shortfallZar > 0.005) {
+    try {
+      const { drawVaultSameDayForZar } = await import('../vault/vaultSameDay')
+      const draw = await drawVaultSameDayForZar({
+        zarNeeded: shortfallZar,
+        beneficiaryUid: params.userId,
+        nowMs: atMs,
+      })
+      vaultAugmentZar = roundMajor(draw.zarFunded)
+      if (draw.skipped) {
+        functions.logger.info('[handleCashMznCredit] vault same-day skip', {
+          userId: params.userId,
+          skipped: draw.skipped,
+          shortfallZar,
+        })
+      }
+    } catch (err) {
+      functions.logger.warn('[handleCashMznCredit] vault same-day draw failed', {
+        userId: params.userId,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
+  const instantTarget = roundMajor(Math.min(wantZar, dailyLeft + vaultAugmentZar))
   const groupId = `first-payout-${params.creditKey}`.replace(/[^\w.-]+/g, '-').slice(0, 120)
 
   const finishDesk = async (args: {

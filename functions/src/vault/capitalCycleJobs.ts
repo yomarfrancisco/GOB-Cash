@@ -198,7 +198,8 @@ export async function runCapitalSettleFromCycle(params?: {
   const result = await capitalSettleCycle({
     cycleDay,
     marginUsdc: picked.marginUsdc,
-    providerSharePct: params?.providerSharePct ?? 0.5,
+    cycleReturnPct,
+    providerSharePct: params?.providerSharePct,
     nowMs,
   })
 

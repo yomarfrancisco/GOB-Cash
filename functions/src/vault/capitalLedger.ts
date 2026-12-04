@@ -314,14 +314,20 @@ export function fillOffersFifo(
   return fills
 }
 
-/** Provider share of cycle margin, pro-rata to capital used (split still TBD — default 50%). */
+/**
+ * Provider share of *vault-attributable* margin, pro-rata to capital used.
+ * Default 40% — never pass desk-wide margin here; attribute first.
+ */
 export function providerRewardFromMargin(params: {
   marginUsdc: number
   providerSharePct?: number
   usedUsdc: number
   totalUsedUsdc: number
 }): number {
-  const sharePct = params.providerSharePct ?? 0.5
+  const sharePct =
+    params.providerSharePct != null && Number.isFinite(params.providerSharePct)
+      ? Math.max(0, Math.min(1, Number(params.providerSharePct)))
+      : 0.4
   const pool = roundUsdc(Math.max(0, params.marginUsdc) * sharePct)
   if (!(params.totalUsedUsdc > 0) || !(params.usedUsdc > 0)) return 0
   return roundUsdc((pool * params.usedUsdc) / params.totalUsedUsdc)

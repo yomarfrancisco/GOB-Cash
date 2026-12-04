@@ -139,8 +139,11 @@ export async function vaultTermsPayload() {
       lateBumpPct: RATE_PANEL_LATE_BUMP_PCT,
       corridorMarginBandPct: [10, 12],
       fillRule: 'Mandate-eligible offers, then FIFO by offer time',
+      deskFloatCeilingZar: 100_000,
+      providerShareOfVaultMarginPct: 40,
+      vaultSameDayCutoffSast: '15:00',
       note:
-        'Supplier daily yield follows the liquidity curve (~0.55–1.2% with weekend / month-edge / holiday seasonality), targeting ~20–30% monthly. Delayed deliveries raise the rate by lateBumpPct. Variable — not a fixed APY.',
+        'Providers earn only on vault-attributable margin (capital actually used), at 40% of that slice. Desk float (routing + own books) up to R100k/user/day keeps 100% with PAGA. Same-day vault beyond R100k only before 15:00 SAST. Daily yield follows the liquidity curve (~0.55–1.2%). Variable — not a fixed APY.',
     },
     rewards: {
       unit: 'PAG',

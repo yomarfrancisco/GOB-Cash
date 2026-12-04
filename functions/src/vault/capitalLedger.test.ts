@@ -131,7 +131,7 @@ describe('capitalLedger', () => {
     )
   })
 
-  it('splits provider reward pro-rata from margin', () => {
+  it('splits provider reward pro-rata from vault-attributable margin (40% default)', () => {
     assert.equal(
       providerRewardFromMargin({
         marginUsdc: 100,
@@ -140,6 +140,15 @@ describe('capitalLedger', () => {
         totalUsedUsdc: 100,
       }),
       12.5
+    )
+    // Default share is 40% of vault-attributable only.
+    assert.equal(
+      providerRewardFromMargin({
+        marginUsdc: 100,
+        usedUsdc: 25,
+        totalUsedUsdc: 100,
+      }),
+      10
     )
   })
 

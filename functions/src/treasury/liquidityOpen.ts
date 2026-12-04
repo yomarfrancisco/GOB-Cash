@@ -418,7 +418,24 @@ export async function drainLiquidityQueues(params?: {
     const dailyLeft = roundMajor(Math.max(0, DAILY_LIQUID_ZAR_CAP - used))
     const mznBalance = roundMajor(Math.max(row.queueMzn, row.fiatBalance))
     const wantZar = roundMajor(mznBalance / sellRate)
-    const instantTarget = roundMajor(Math.min(wantZar, dailyLeft))
+    let vaultAugmentZar = 0
+    const shortfallZar = roundMajor(Math.max(0, wantZar - dailyLeft))
+    if (shortfallZar > 0.005) {
+      try {
+        const { drawVaultSameDayForZar } = await import('../vault/vaultSameDay')
+        const draw = await drawVaultSameDayForZar({
+          zarNeeded: shortfallZar,
+          beneficiaryUid: row.userId,
+        })
+        vaultAugmentZar = roundMajor(draw.zarFunded)
+      } catch (err) {
+        functions.logger.warn('[liquidityOpen] vault same-day draw failed', {
+          userId: row.userId,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }
+    const instantTarget = roundMajor(Math.min(wantZar, dailyLeft + vaultAugmentZar))
     if (!(instantTarget > 0.005)) {
       results.push({
         userId: row.userId,
