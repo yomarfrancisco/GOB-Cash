@@ -349,7 +349,7 @@ export function EarnVaultVisual({
                     <div className={styles.rewardsMiniValue}>
                       {formatHomeRewardsUsd(homeRewardsUsd)}
                     </div>
-                    <div className={styles.rewardsMiniLabel}>PAGA rewards</div>
+                    <div className={styles.rewardsMiniLabel}>Earned</div>
                   </div>
                 </div>
                 <div className={styles.expandCopy}>{expandStatusLine}</div>
