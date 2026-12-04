@@ -8,13 +8,18 @@ import {
   buildRatePanelModel,
   earnOnBase,
   formatApproxUsd,
+  formatApproxZar,
   formatEstimateBaseLabel,
+  formatEstimateBaseLabelZar,
   formatOpenedFooter,
   formatRatePct,
   formatTodayCountdown,
   type RatePanelHistoryDay,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
+import { useFxRates } from '@/lib/exchangeRates/useFxRates'
+import { usdToZar } from '@/lib/mznZar'
+import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
 import {
   CYCLE_TARGET_HOURS,
   formatCycleDuration,
@@ -413,14 +418,31 @@ export function EarnVaultRatePanel() {
     delayed: model.delayed,
     hoursLate: model.hoursLate,
   })
+  const phantomSaLocale = usePhantomSaLocale()
+  const { rates: fxRates } = useFxRates(['USD'], { refreshMs: 60_000 })
+  const liveUsdPerZar =
+    typeof fxRates?.rates?.USD === 'number' && fxRates.rates.USD > 0
+      ? fxRates.rates.USD
+      : 0
 
   const countdown = formatTodayCountdown(model, nowMs)
-  const baseLabel = formatEstimateBaseLabel(model.estimateBaseUsdc, model.usingMinBaseline)
   const earn24 = earnOnBase(model.estimateBaseUsdc, model.dailyReturnPct)
   const earn30 =
     model.total30dPct != null
       ? earnOnBase(model.estimateBaseUsdc, model.total30dPct)
       : null
+  const baseLabel = phantomSaLocale
+    ? formatEstimateBaseLabelZar(usdToZar(model.estimateBaseUsdc, liveUsdPerZar))
+    : formatEstimateBaseLabel(model.estimateBaseUsdc, model.usingMinBaseline)
+  const earn24Label = phantomSaLocale
+    ? formatApproxZar(usdToZar(earn24, liveUsdPerZar))
+    : formatApproxUsd(earn24)
+  const earn30Label =
+    earn30 == null
+      ? null
+      : phantomSaLocale
+        ? formatApproxZar(usdToZar(earn30, liveUsdPerZar))
+        : formatApproxUsd(earn30)
   const apy = apyEquivalentPct(model.dailyReturnPct)
   const lastCycleLabel =
     cycle.lastCycleHours != null ? formatCycleDuration(cycle.lastCycleHours) : '—'
@@ -617,13 +639,13 @@ export function EarnVaultRatePanel() {
                 {cycle.maturesLabel}
               </span>
             </div>
-            {tab === 'today' || earn30 != null ? (
+            {tab === 'today' || earn30Label != null ? (
               <div className={styles.row}>
                 <span className={styles.rowLabel}>
                   {tab === 'today' ? `${baseLabel} · 24 h` : `${baseLabel} · 30 days`}
                 </span>
                 <span className={styles.rowValue}>
-                  {tab === 'today' ? formatApproxUsd(earn24) : formatApproxUsd(earn30!)}
+                  {tab === 'today' ? earn24Label : earn30Label}
                 </span>
               </div>
             ) : null}

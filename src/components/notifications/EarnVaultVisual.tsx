@@ -8,9 +8,10 @@ import { useVaultStore, type VaultPosition, vaultHasSupply } from '@/store/vault
 import { useSupplyUsdcSheet } from '@/store/useSupplyUsdcSheet'
 import { pagAccrued } from '@/lib/vault/pagRewards'
 import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
-import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
+import { formatDeskMajorZar, formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
 import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { usdToZar } from '@/lib/mznZar'
+import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
 import { requestVaultUsdcWithdrawal } from '@/lib/vault/requestVaultWithdrawFlow'
 import { detectPhantomInstalled } from '@/lib/vault/phantomDetect'
 import { recordEarnOnboardingEvent } from '@/lib/vault/earnOnboardingClient'
@@ -49,8 +50,11 @@ function formatPagFigure(amount: number): string {
   return Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 }
 
-/** Same $ major as the home Rewards card, with + to mark earn as separate from vault supply. */
-function formatHomeRewardsUsd(amount: number): string {
+/** Same major as the home Rewards card, with + to mark earn as separate from vault supply. */
+function formatHomeRewardsMajor(amount: number, asZar: boolean): string {
+  if (asZar) {
+    return `+${formatDeskMajorZar(amount)}`
+  }
   const { major, cents } = formatEarnCardMajorUsd(amount)
   const dollars = cents != null ? `$${major}.${cents}` : `$${major}`
   return `+${dollars}`
@@ -144,6 +148,7 @@ export function EarnVaultVisual({
   const expandOpenRef = useRef(false)
   const onboarding = position.earnOnboarding
   const { rates: fxRates } = useFxRates(['USD'], { refreshMs: 60_000 })
+  const phantomSaLocale = usePhantomSaLocale()
   const manageOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageOpen = useEarnAgentStore((s) => s.setManageOpen)
   const agent = useEarnAgentStore((s) => s.agent)
@@ -224,7 +229,15 @@ export function EarnVaultVisual({
       : 0
   // ZAR mark of $ rewards — moves with FX even when USD earn is flat.
   const rewardsZar = usdToZar(homeRewardsUsd, liveUsdPerZar)
+  const suppliedZar = usdToZar(supplied, liveUsdPerZar)
   rewardsZarRef.current = rewardsZar
+  const vaultMajorLabel = phantomSaLocale
+    ? formatDeskMajorZar(suppliedZar)
+    : formatVaultMajor(supplied)
+  const rewardsMajorLabel = formatHomeRewardsMajor(
+    phantomSaLocale ? rewardsZar : homeRewardsUsd,
+    phantomSaLocale
+  )
 
   // Flash only on the expand edge (not while open, not while collapsed).
   useEffect(() => {
@@ -368,7 +381,7 @@ export function EarnVaultVisual({
         <div className={styles.vaultCard}>
           <div className={styles.vaultBackdrop} aria-hidden />
           <div className={styles.vaultInner}>
-            <div className={styles.amount}>{formatVaultMajor(supplied)}</div>
+            <div className={styles.amount}>{vaultMajorLabel}</div>
             <div className={styles.subLine}>{subLineWalletLabel}</div>
             <div className={styles.actionRow}>
               <button
@@ -413,7 +426,7 @@ export function EarnVaultVisual({
                         .join(' ')}
                       onAnimationEnd={() => setRewardsFlash(null)}
                     >
-                      {formatHomeRewardsUsd(homeRewardsUsd)}
+                      {rewardsMajorLabel}
                     </div>
                     <div className={styles.rewardsMiniLabel}>Rewards earned</div>
                   </div>

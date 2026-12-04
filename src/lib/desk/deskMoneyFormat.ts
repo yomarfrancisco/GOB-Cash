@@ -169,6 +169,28 @@ export function formatDeskZarFlowMinor(
   })} ${label}`
 }
 
+/**
+ * SA Phantom flip: USDC minor under a ZAR major.
+ * Rewards → "USDC out"; Vault → "USDC in".
+ */
+export function formatDeskUsdcFlowMinor(
+  amountUsdc: number,
+  direction: 'in' | 'out'
+): string {
+  const n = Math.max(0, Number(amountUsdc) || 0)
+  const label = direction === 'in' ? 'USDC in' : 'USDC out'
+  if (n < 0.01) {
+    return `≈ 0 ${label}`
+  }
+  if (n > 10) {
+    return `≈ ${Math.round(n).toLocaleString('en-US')} ${label}`
+  }
+  return `≈ ${n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ${label}`
+}
+
 /** @deprecated Prefer formatDeskZarFlowMinor(..., 'out'). */
 export function formatDeskZarOutMinor(amountZar: number): string {
   return formatDeskZarFlowMinor(amountZar, 'out')

@@ -284,6 +284,25 @@ export function formatEstimateBaseLabel(usdc: number, _usingMin?: boolean): stri
   return `On $${spaced}`
 }
 
+/** SA Details base: whole-rand (“On R 11 500 · 24 h”). */
+export function formatEstimateBaseLabelZar(zar: number): string {
+  const rounded = Math.round(Math.max(0, Number(zar) || 0))
+  const spaced = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+  return `On R ${spaced}`
+}
+
+/** SA Details earn ≈ line in rand. */
+export function formatApproxZar(amountZar: number): string {
+  const n = Math.max(0, Number(amountZar) || 0)
+  if (n >= 999.995) {
+    return `≈ R ${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`
+  }
+  return `≈ R ${n.toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  })}`
+}
+
 /** Simple APY equivalent (daily × 365), matching Part 35 canvas. */
 export function apyEquivalentPct(dailyReturnPct: number): number {
   return Math.round(dailyReturnPct * 365 * 10) / 10

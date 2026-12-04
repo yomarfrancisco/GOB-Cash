@@ -34,7 +34,12 @@ import { useActivityStore } from '@/store/activity'
 import { useVaultStore } from '@/store/vault'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
-import { formatDeskZarFlowMinor, formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
+import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
+import {
+  formatDeskUsdcFlowMinor,
+  formatDeskZarFlowMinor,
+  formatEarnCardMajorUsd,
+} from '@/lib/desk/deskMoneyFormat'
 
 const FX_USD_ZAR_DEFAULT = 18.1
 
@@ -478,13 +483,16 @@ export default function CardStackCard({
 
   const vaultPosition = useVaultStore((s) => s.position)
   const deskChromeMode = useDeskChromeStore((s) => s.mode)
+  const phantomSaLocale = usePhantomSaLocale()
   const isEarnCard = card.type === 'earn'
   const isVaultCard = card.type === 'vault'
   // Rewards (earn) always shows a major when on top — $0.00 until anything accrues.
   const showEarnAmounts = isEarnCard && isTop
   const showVaultAmounts = isVaultCard && isTop
-  // Phantom desk (earn chrome): home Rewards + Vault show live ZAR-out minor.
-  const showPhantomZarOutMinor = deskChromeMode === 'earn' && (showEarnAmounts || showVaultAmounts)
+  // Phantom desk (earn chrome): home Rewards + Vault show a live minor line.
+  const showPhantomMinor = deskChromeMode === 'earn' && (showEarnAmounts || showVaultAmounts)
+  // SA phone: ZAR major + USDC minor. Default: $ major + ZAR minor.
+  const saPhantomFlip = phantomSaLocale && showPhantomMinor
   const liveUsdcPerZar =
     typeof fxRates?.rates?.USDC === 'number' && fxRates.rates.USDC > 0
       ? fxRates.rates.USDC
@@ -648,20 +656,28 @@ export default function CardStackCard({
       {showEarnAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
-            // Major = $ earned at the 24h note premium; Phantom desk adds ZAR @ live FX.
+            // Default: $ earn + ZAR out. SA phone: R earn + USDC out. Pill stays R/USDC.
             const earnUsd = homeEarnExpectedUsdRaw(vaultPosition)
-            const { major, cents } = formatEarnCardMajorUsd(earnUsd)
             const zarOut = usdToZar(earnUsd, liveUsdPerZar)
-            const zarOutLabel = formatDeskZarFlowMinor(zarOut, 'out')
+            const majorAmount = saPhantomFlip ? zarOut : earnUsd
+            const { major, cents } = formatEarnCardMajorUsd(majorAmount)
+            const minorLabel = saPhantomFlip
+              ? formatDeskUsdcFlowMinor(earnUsd, 'out')
+              : formatDeskZarFlowMinor(zarOut, 'out')
+            const prefix = saPhantomFlip ? 'R ' : '$ '
             return (
               <>
                 <div
                   className="card-amounts__zar amount-headline amount-topline"
-                  aria-label={`${earnUsd} US dollars earned`}
+                  aria-label={
+                    saPhantomFlip
+                      ? `${zarOut.toFixed(2)} rand earned`
+                      : `${earnUsd} US dollars earned`
+                  }
                   suppressHydrationWarning
                 >
                   <span className="amt-int card-amounts__whole" suppressHydrationWarning>
-                    ${' '}
+                    {prefix}
                     {major}
                   </span>
                   {cents != null ? (
@@ -675,12 +691,16 @@ export default function CardStackCard({
                     </>
                   ) : null}
                 </div>
-                {showPhantomZarOutMinor ? (
+                {showPhantomMinor ? (
                   <div
                     className="card-amounts__usdt"
-                    aria-label={`approximately ${zarOut.toFixed(2)} ZAR out`}
+                    aria-label={
+                      saPhantomFlip
+                        ? `approximately ${earnUsd.toFixed(2)} USDC out`
+                        : `approximately ${zarOut.toFixed(2)} ZAR out`
+                    }
                   >
-                    <span>{zarOutLabel}</span>
+                    <span>{minorLabel}</span>
                   </div>
                 ) : null}
               </>
@@ -689,23 +709,31 @@ export default function CardStackCard({
         </div>
       ) : null}
 
-      {/* Vault: funded USDC supply — $ major; Phantom desk adds ZAR in @ live FX. */}
+      {/* Vault: default $ + ZAR in; SA phone R + USDC in. Pill stays R/USDC. */}
       {showVaultAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
             const supplied = Math.max(0, Number(vaultPosition.suppliedUsdc) || 0)
-            const { major, cents } = formatEarnCardMajorUsd(supplied)
             const zarIn = usdToZar(supplied, liveUsdPerZar)
-            const zarInLabel = formatDeskZarFlowMinor(zarIn, 'in')
+            const majorAmount = saPhantomFlip ? zarIn : supplied
+            const { major, cents } = formatEarnCardMajorUsd(majorAmount)
+            const minorLabel = saPhantomFlip
+              ? formatDeskUsdcFlowMinor(supplied, 'in')
+              : formatDeskZarFlowMinor(zarIn, 'in')
+            const prefix = saPhantomFlip ? 'R ' : '$ '
             return (
               <>
                 <div
                   className="card-amounts__zar amount-headline amount-topline"
-                  aria-label={`${supplied} US dollars funded`}
+                  aria-label={
+                    saPhantomFlip
+                      ? `${zarIn.toFixed(2)} rand funded`
+                      : `${supplied} US dollars funded`
+                  }
                   suppressHydrationWarning
                 >
                   <span className="amt-int card-amounts__whole" suppressHydrationWarning>
-                    ${' '}
+                    {prefix}
                     {major}
                   </span>
                   {cents != null ? (
@@ -719,12 +747,16 @@ export default function CardStackCard({
                     </>
                   ) : null}
                 </div>
-                {showPhantomZarOutMinor ? (
+                {showPhantomMinor ? (
                   <div
                     className="card-amounts__usdt"
-                    aria-label={`approximately ${zarIn.toFixed(2)} ZAR in`}
+                    aria-label={
+                      saPhantomFlip
+                        ? `approximately ${supplied.toFixed(2)} USDC in`
+                        : `approximately ${zarIn.toFixed(2)} ZAR in`
+                    }
                   >
-                    <span>{zarInLabel}</span>
+                    <span>{minorLabel}</span>
                   </div>
                 ) : null}
               </>
