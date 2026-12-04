@@ -47,10 +47,11 @@ function formatPagFigure(amount: number): string {
   return Math.round(n).toLocaleString('en-US').replace(/,/g, ' ')
 }
 
-/** Same $ major as the home Rewards card. */
+/** Same $ major as the home Rewards card, with + to mark earn as separate from vault supply. */
 function formatHomeRewardsUsd(amount: number): string {
   const { major, cents } = formatEarnCardMajorUsd(amount)
-  return cents != null ? `$${major}.${cents}` : `$${major}`
+  const dollars = cents != null ? `$${major}.${cents}` : `$${major}`
+  return `+${dollars}`
 }
 
 /** SAST-ish label matching functions/vault expectedBy display. */
@@ -349,7 +350,7 @@ export function EarnVaultVisual({
                     <div className={styles.rewardsMiniValue}>
                       {formatHomeRewardsUsd(homeRewardsUsd)}
                     </div>
-                    <div className={styles.rewardsMiniLabel}>Earned</div>
+                    <div className={styles.rewardsMiniLabel}>Rewards earned</div>
                   </div>
                 </div>
                 <div className={styles.expandCopy}>{expandStatusLine}</div>
