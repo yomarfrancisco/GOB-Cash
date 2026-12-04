@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatCardTopline } from '@/lib/formatCurrency'
 import { checkUsdcSupplyRequest } from '@/lib/vault/supplyUsdcClient'
 import { shortenSolanaAddress } from '@/lib/vault/solanaPayUrl'
@@ -135,6 +135,8 @@ export function EarnVaultVisual({
   const [withdrawBusy, setWithdrawBusy] = useState(false)
   const [phantomDetectedLocal, setPhantomDetectedLocal] = useState(false)
   const [starterHiddenLocal] = useState(readStarterDone)
+  const [rewardsFlash, setRewardsFlash] = useState<'up' | 'down' | null>(null)
+  const lastSeenRewardsUsdRef = useRef<number | null>(null)
   const onboarding = position.earnOnboarding
   const manageOpen = useEarnAgentStore((s) => s.manageOpen)
   const setManageOpen = useEarnAgentStore((s) => s.setManageOpen)
@@ -210,6 +212,24 @@ export function EarnVaultVisual({
   const hasPag = pagTotal > 0.5
   const rewardFootingUsd = inUse > 0.005 ? inUse : 0
   const homeRewardsUsd = homeEarnExpectedUsdRaw(position)
+
+  // On expand: flash green/red vs last-seen rewards (same light tones as home cards).
+  useEffect(() => {
+    if (!open) {
+      setRewardsFlash(null)
+      return
+    }
+    const prev = lastSeenRewardsUsdRef.current
+    const current = homeRewardsUsd
+    if (prev != null && Math.abs(current - prev) >= 0.005) {
+      setRewardsFlash(current > prev ? 'up' : 'down')
+    } else {
+      setRewardsFlash(null)
+    }
+    lastSeenRewardsUsdRef.current = current
+    // Only when the panel opens — not on every tick while open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   const phantomLinked = Boolean(position.linkedSolanaWallet) || Boolean(onboarding?.phantomLinkedAtMs)
   const phantomOpened =
@@ -347,7 +367,16 @@ export function EarnVaultVisual({
                 <div className={styles.stack}>
                   <div className={styles.rewardsMini}>
                     <span className={styles.rewardsCorner} aria-hidden />
-                    <div className={styles.rewardsMiniValue}>
+                    <div
+                      className={[
+                        styles.rewardsMiniValue,
+                        rewardsFlash === 'up' ? styles.rewardsMiniValueFlashUp : '',
+                        rewardsFlash === 'down' ? styles.rewardsMiniValueFlashDown : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      onAnimationEnd={() => setRewardsFlash(null)}
+                    >
                       {formatHomeRewardsUsd(homeRewardsUsd)}
                     </div>
                     <div className={styles.rewardsMiniLabel}>Rewards earned</div>

@@ -188,6 +188,49 @@
   line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+/* Same light green/red as home card amount flashes (card-amounts.css). */
+@keyframes rewardsFlashUp {
+  0% {
+    color: #fff;
+  }
+  15%,
+  85% {
+    color: #86efac;
+  }
+  100% {
+    color: #fff;
+  }
+}
+
+@keyframes rewardsFlashDown {
+  0% {
+    color: #fff;
+  }
+  15%,
+  85% {
+    color: #fca5a5;
+  }
+  100% {
+    color: #fff;
+  }
+}
+
+.rewardsMiniValueFlashUp {
+  animation: rewardsFlashUp 1400ms ease-in-out 1;
+}
+
+.rewardsMiniValueFlashDown {
+  animation: rewardsFlashDown 1400ms ease-in-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rewardsMiniValueFlashUp,
+  .rewardsMiniValueFlashDown {
+    animation: none;
+  }
 }
 
 .rewardsMiniLabel {
