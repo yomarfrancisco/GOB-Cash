@@ -99,52 +99,102 @@ export function displayLiquidityRatePct(atMs: number, delayed: boolean): number 
   return roundRatePct(live + LIQUIDITY_LATE_BUMP_PCT)
 }
 
-/** Most recent 09:00 SAST at or before `atMs`. */
-export function chartWindowStartMs(atMs: number): number {
-  const p = sastParts(atMs)
-  let start = sastToUtcMs(p.year, p.month, p.day, 9, 0)
-  if (atMs < start) {
-    // Before 09:00 → window started yesterday 09:00.
-    const yday = new Date(Date.UTC(p.year, p.month - 1, p.day) - 24 * 3600_000)
-    start = sastToUtcMs(
-      yday.getUTCFullYear(),
-      yday.getUTCMonth() + 1,
-      yday.getUTCDate(),
-      9,
-      0
-    )
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
+
+/** Snap to the current UTC hour — chart shifts on the hour, not continuously. */
+export function hourFloorMs(atMs: number): number {
+  return Math.floor(atMs / HOUR_MS) * HOUR_MS
+}
+
+/**
+ * Rolling 24h Today window: ±12h around the current hour.
+ * Now sits near the middle; each hour the series shifts one slot.
+ */
+export function rollingChartWindow(atMs: number): {
+  startMs: number
+  endMs: number
+  centerMs: number
+} {
+  const centerMs = hourFloorMs(atMs)
+  return {
+    centerMs,
+    startMs: centerMs - 12 * HOUR_MS,
+    endMs: centerMs + 12 * HOUR_MS,
   }
-  return start
+}
+
+export function chartWindowStartMs(atMs: number): number {
+  return rollingChartWindow(atMs).startMs
 }
 
 export function chartWindowEndMs(atMs: number): number {
-  return chartWindowStartMs(atMs) + 24 * 3600_000
+  return rollingChartWindow(atMs).endMs
 }
 
 export function chartProgress01(atMs: number): number {
-  const start = chartWindowStartMs(atMs)
-  const end = start + 24 * 3600_000
-  return Math.max(0, Math.min(1, (atMs - start) / (end - start)))
+  const { startMs, endMs } = rollingChartWindow(atMs)
+  return Math.max(0, Math.min(1, (atMs - startMs) / Math.max(1, endMs - startMs)))
 }
 
-/** Hourly samples across the current 09:00→09:00 chart window. */
+/** Hourly samples across the rolling ±12h window. */
 export function buildIntradayRatePoints(
   atMs: number,
   delayed = false
 ): Array<{ t: number; ratePct: number; atMs: number }> {
-  const start = chartWindowStartMs(atMs)
-  const end = start + 24 * 3600_000
+  const { startMs, endMs } = rollingChartWindow(atMs)
   const points: Array<{ t: number; ratePct: number; atMs: number }> = []
   for (let i = 0; i <= 24; i++) {
-    const ms = start + i * 3600_000
-    const t = i / 24
+    const ms = startMs + i * HOUR_MS
     points.push({
-      t,
+      t: i / 24,
       atMs: ms,
-      ratePct: displayLiquidityRatePct(Math.min(ms, end - 1), delayed),
+      ratePct: displayLiquidityRatePct(Math.min(ms, endMs - 1), delayed),
     })
   }
   return points
+}
+
+/** Local clock label for a timestamp (viewer timezone). */
+export function formatLocalHm(atMs: number): string {
+  const d = new Date(atMs)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * SAST open (09:00) and cutoff (15:00) instants that fall inside [start, end).
+ * Labels are formatted in the viewer's local timezone.
+ */
+export function deskClockMarkersInWindow(
+  startMs: number,
+  endMs: number
+): Array<{ atMs: number; t: number; label: string; kind: 'open' | 'cutoff' }> {
+  const span = Math.max(1, endMs - startMs)
+  const out: Array<{ atMs: number; t: number; label: string; kind: 'open' | 'cutoff' }> = []
+  const startP = sastParts(startMs - DAY_MS)
+  for (let dayOffset = 0; dayOffset <= 3; dayOffset++) {
+    const utc = Date.UTC(startP.year, startP.month - 1, startP.day + dayOffset)
+    const d = new Date(utc)
+    const y = d.getUTCFullYear()
+    const m = d.getUTCMonth() + 1
+    const day = d.getUTCDate()
+    for (const [hour, kind] of [
+      [9, 'open'],
+      [15, 'cutoff'],
+    ] as const) {
+      const at = sastToUtcMs(y, m, day, hour, 0)
+      if (at >= startMs && at < endMs) {
+        out.push({
+          atMs: at,
+          t: (at - startMs) / span,
+          label: formatLocalHm(at),
+          kind,
+        })
+      }
+    }
+  }
+  out.sort((a, b) => a.atMs - b.atMs)
+  return out
 }
 
 /** Next hour boundary after `atMs` (for countdown to next rate step). */
@@ -198,7 +248,19 @@ export function theoreticalHistoryDays(
   return out
 }
 
+/** Most recent 09:00 SAST at or before `nowMs` (cycle open print for the footer). */
 export function rateAtOpenTodayPct(nowMs: number): number {
-  const start = chartWindowStartMs(nowMs)
-  return liveLiquidityRatePct(start)
+  const p = sastParts(nowMs)
+  let open = sastToUtcMs(p.year, p.month, p.day, 9, 0)
+  if (nowMs < open) {
+    const yday = new Date(Date.UTC(p.year, p.month - 1, p.day) - DAY_MS)
+    open = sastToUtcMs(
+      yday.getUTCFullYear(),
+      yday.getUTCMonth() + 1,
+      yday.getUTCDate(),
+      9,
+      0
+    )
+  }
+  return liveLiquidityRatePct(open)
 }

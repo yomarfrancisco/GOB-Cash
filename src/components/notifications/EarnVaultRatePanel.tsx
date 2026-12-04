@@ -85,7 +85,6 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const pathFor = (fromT: number, toT: number) => {
     const seg = pts.filter((p) => p.t >= fromT - 1e-6 && p.t <= toT + 1e-6)
     if (seg.length < 2) {
-      // Synthesize endpoints for partial windows.
       const a = pts[0]
       const b = pts[pts.length - 1]
       if (!a || !b) return ''
@@ -95,7 +94,6 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
     for (let i = 1; i < seg.length; i++) {
       const prev = seg[i - 1]
       const cur = seg[i]
-      // Step: horizontal then vertical.
       d += ` L ${xAt(cur.t)} ${yAt(prev.ratePct)} L ${xAt(cur.t)} ${yAt(cur.ratePct)}`
     }
     return d
@@ -111,14 +109,10 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
     pastPath &&
     `${pastPath} L ${nowX} ${padY + innerH} L ${xAt(0)} ${padY + innerH} Z`
 
-  // Chart window is prior/current 09:00 → next 09:00 (SAST).
-  const openLabel = '09:00'
-  const midLabel = '21:00'
-  const endLabel = '09:00'
-
   const strokeNow = delayed ? '#9A5B0C' : '#AB9FF2'
   const pastStroke = '#18181B'
   const futureStroke = '#C4C4C8'
+  const markers = model.axisMarkers || []
 
   return (
     <>
@@ -147,6 +141,19 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
             strokeLinecap="round"
           />
         ) : null}
+        {markers.map((m) => (
+          <line
+            key={`${m.kind}-${m.label}`}
+            x1={xAt(m.t)}
+            x2={xAt(m.t)}
+            y1={padY}
+            y2={padY + innerH}
+            stroke="#C4C4C8"
+            strokeWidth="1"
+            strokeDasharray="2 3"
+            opacity="0.9"
+          />
+        ))}
         {delayed ? (
           <line
             x1={nowX}
@@ -161,10 +168,16 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
         ) : null}
         <circle cx={nowX} cy={nowY} r="5" fill={strokeNow} />
       </svg>
-      <div className={styles.axisRow} aria-hidden>
-        <span>{openLabel}</span>
-        <span>{midLabel}</span>
-        <span>{endLabel}</span>
+      <div className={styles.axisTrack} aria-hidden>
+        {markers.map((m) => (
+          <span
+            key={`label-${m.kind}-${m.label}`}
+            className={styles.axisMark}
+            style={{ left: `${(padX + m.t * innerW) / w * 100}%` }}
+          >
+            {m.label}
+          </span>
+        ))}
       </div>
     </>
   )
@@ -333,7 +346,7 @@ export function EarnVaultRatePanel() {
             </div>
             <TodayChart model={model} delayed={model.delayed} />
             <div className={styles.chartFoot}>
-              <span>{formatOpenedFooter(model.openedRatePct)}</span>
+              <span>{formatOpenedFooter(model.openedRatePct, nowMs)}</span>
               {countdown ? (
                 <span>
                   {countdown.text}

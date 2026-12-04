@@ -2,6 +2,7 @@
  * Part 35 — rate panel + details figures for the Earn vault.
  * Intraday / seasonality from liquidityRateCurve; ≈ $ estimates only on the client.
  */
+import { sastParts, sastToUtcMs } from '@/lib/routing/routingTime'
 import {
   DELIVERY_NOTE,
   deriveDeliveryNoteView,
@@ -15,10 +16,12 @@ import {
   LIQUIDITY_MIN_USDC,
   buildIntradayRatePoints,
   chartProgress01,
-  chartWindowStartMs,
+  deskClockMarkersInWindow,
   displayLiquidityRatePct,
+  formatLocalHm,
   liveLiquidityRatePct,
   rateAtOpenTodayPct,
+  rollingChartWindow,
   theoreticalHistoryDays,
 } from '@/lib/vault/liquidityRateCurve'
 import type { VaultPosition } from '@/store/vault'
@@ -27,9 +30,15 @@ export const RATE_PANEL_MIN_USDC = LIQUIDITY_MIN_USDC
 export const RATE_PANEL_LATE_BUMP_PCT = LIQUIDITY_LATE_BUMP_PCT
 
 export type RatePanelDayPoint = {
-  /** Progress through the 24h chart window [0, 1], 09:00 → next 09:00. */
+  /** Progress through the rolling ±12h window [0, 1]. */
   t: number
   ratePct: number
+}
+
+export type RatePanelAxisMarker = {
+  t: number
+  label: string
+  kind: 'open' | 'cutoff'
 }
 
 export type RatePanelHistoryDay = {
@@ -52,6 +61,8 @@ export type RatePanelModel = {
   cutoffAtMs: number
   nowProgress: number
   stepPoints: RatePanelDayPoint[]
+  /** 09:00 / 15:00 SAST markers, labeled in the viewer’s local clock. */
+  axisMarkers: RatePanelAxisMarker[]
   history: RatePanelHistoryDay[]
   total30dPct: number | null
   bestDayPct: number | null
@@ -196,6 +207,12 @@ export function buildRatePanelModel(params: {
     t: p.t,
     ratePct: p.ratePct,
   }))
+  const window = rollingChartWindow(nowMs)
+  const axisMarkers = deskClockMarkersInWindow(window.startMs, window.endMs).map((m) => ({
+    t: m.t,
+    label: m.label,
+    kind: m.kind,
+  }))
 
   return {
     delayed,
@@ -206,11 +223,12 @@ export function buildRatePanelModel(params: {
     nextStepRatePct: nextRate,
     nextStepAtMs: nextAt,
     nextUpdateAtMs,
-    openAtMs: chartWindowStartMs(nowMs),
+    openAtMs: window.startMs,
     returnAtMs: note.returnAtMs,
     cutoffAtMs: note.cutoffAtMs,
     nowProgress: chartProgress01(nowMs),
     stepPoints,
+    axisMarkers,
     history,
     total30dPct,
     bestDayPct,
@@ -256,10 +274,21 @@ export function earnOnBase(baseUsdc: number, ratePct: number): number {
   return Math.round(baseUsdc * (ratePct / 100) * 100) / 100
 }
 
-export function formatOpenedFooter(openedRatePct: number): string {
-  const hh = String(DELIVERY_NOTE.openTime.hour).padStart(2, '0')
-  const mm = String(DELIVERY_NOTE.openTime.minute).padStart(2, '0')
-  return `Opened ${hh}:${mm} at ${formatRatePct(openedRatePct)}`
+export function formatOpenedFooter(openedRatePct: number, nowMs = Date.now()): string {
+  // Cycle opens 09:00 SAST — show that instant in the viewer’s local clock.
+  const sp = sastParts(nowMs)
+  let open = sastToUtcMs(sp.year, sp.month, sp.day, 9, 0)
+  if (nowMs < open) {
+    const yday = new Date(Date.UTC(sp.year, sp.month - 1, sp.day) - 24 * 3600_000)
+    open = sastToUtcMs(
+      yday.getUTCFullYear(),
+      yday.getUTCMonth() + 1,
+      yday.getUTCDate(),
+      9,
+      0
+    )
+  }
+  return `Opened ${formatLocalHm(open)} at ${formatRatePct(openedRatePct)}`
 }
 
 export function formatTodayCountdown(
