@@ -127,6 +127,14 @@ export function zarToUsd(amountZAR: number, quotedUsdPerZar: number): number {
   return Math.round(amountZAR * usdPerZar(quotedUsdPerZar) * 100) / 100
 }
 
+/** USD amount → ZAR at the live mid (`/api/fx/latest` USD per ZAR). */
+export function usdToZar(amountUsd: number, quotedUsdPerZar: number): number {
+  const usd = Math.max(0, Number(amountUsd) || 0)
+  const mid = usdPerZar(quotedUsdPerZar)
+  if (!(usd > 0) || !(mid > 0)) return 0
+  return usd / mid
+}
+
 /**
  * SELL MZN per 1 USD — same corridor as ZAR sell (API mid × 1.05 × 1.10),
  * expressed per dollar via live USD/ZAR.

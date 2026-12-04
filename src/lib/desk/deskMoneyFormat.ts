@@ -146,6 +146,24 @@ export function formatDeskVaultUsdtMinor(amountUsdt: number): string {
   })} USDT`
 }
 
+/**
+ * Phantom home Rewards/Vault minor: ZAR equivalent of the $ major @ live USD/ZAR.
+ * Same flooring as other card minors: < 0.01 → 0; ≤ 10 → 2dp; > 10 → whole units.
+ */
+export function formatDeskZarOutMinor(amountZar: number): string {
+  const n = Math.max(0, Number(amountZar) || 0)
+  if (n < 0.01) {
+    return '≈ 0 ZAR out'
+  }
+  if (n > 10) {
+    return `≈ ${Math.round(n).toLocaleString('en-US')} ZAR out`
+  }
+  return `≈ ${n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ZAR out`
+}
+
 /** Minor equivalence line on mock cards (comma grouping). */
 export function formatDeskMinorUsd(amount: number): string {
   return `${formatEquivalenceAmount(Math.abs(Number(amount) || 0))} USD`

@@ -9,6 +9,7 @@ import {
   mznToZar,
   zarToMzn,
   zarToUsd,
+  usdToZar,
   costMznPerZar,
   sellMznPerZar,
   sellMznPerUsd,
@@ -33,7 +34,7 @@ import { useActivityStore } from '@/store/activity'
 import { useVaultStore } from '@/store/vault'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
-import { formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
+import { formatDeskZarOutMinor, formatEarnCardMajorUsd } from '@/lib/desk/deskMoneyFormat'
 
 const FX_USD_ZAR_DEFAULT = 18.1
 
@@ -482,7 +483,7 @@ export default function CardStackCard({
   // Rewards (earn) always shows a major when on top — $0.00 until anything accrues.
   const showEarnAmounts = isEarnCard && isTop
   const showVaultAmounts = isVaultCard && isTop
-  // Phantom desk (earn chrome): home Rewards + Vault show a static ZAR-out minor.
+  // Phantom desk (earn chrome): home Rewards + Vault show live ZAR-out minor.
   const showPhantomZarOutMinor = deskChromeMode === 'earn' && (showEarnAmounts || showVaultAmounts)
   const mtPerUsd = sellMznPerUsd(liveMzn, liveUsdPerZar)
 
@@ -649,9 +650,11 @@ export default function CardStackCard({
       {showEarnAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
-            // Major = $ earned at the 24h note premium; Phantom desk adds ≈ 0 ZAR out.
+            // Major = $ earned at the 24h note premium; Phantom desk adds ZAR @ live FX.
             const earnUsd = homeEarnExpectedUsdRaw(vaultPosition)
             const { major, cents } = formatEarnCardMajorUsd(earnUsd)
+            const zarOut = usdToZar(earnUsd, liveUsdPerZar)
+            const zarOutLabel = formatDeskZarOutMinor(zarOut)
             return (
               <>
                 <div
@@ -675,8 +678,11 @@ export default function CardStackCard({
                   ) : null}
                 </div>
                 {showPhantomZarOutMinor ? (
-                  <div className="card-amounts__usdt" aria-label="approximately 0 ZAR out">
-                    <span>≈ 0 ZAR out</span>
+                  <div
+                    className="card-amounts__usdt"
+                    aria-label={`approximately ${zarOut.toFixed(2)} ZAR out`}
+                  >
+                    <span>{zarOutLabel}</span>
                   </div>
                 ) : null}
               </>
@@ -685,12 +691,14 @@ export default function CardStackCard({
         </div>
       ) : null}
 
-      {/* Vault: funded USDC supply — $ major; Phantom desk adds ≈ 0 ZAR out. */}
+      {/* Vault: funded USDC supply — $ major; Phantom desk adds ZAR @ live FX. */}
       {showVaultAmounts ? (
         <div className="card-amounts card-amounts--earn card-amounts--shifted" suppressHydrationWarning>
           {(() => {
             const supplied = Math.max(0, Number(vaultPosition.suppliedUsdc) || 0)
             const { major, cents } = formatEarnCardMajorUsd(supplied)
+            const zarOut = usdToZar(supplied, liveUsdPerZar)
+            const zarOutLabel = formatDeskZarOutMinor(zarOut)
             return (
               <>
                 <div
@@ -714,8 +722,11 @@ export default function CardStackCard({
                   ) : null}
                 </div>
                 {showPhantomZarOutMinor ? (
-                  <div className="card-amounts__usdt" aria-label="approximately 0 ZAR out">
-                    <span>≈ 0 ZAR out</span>
+                  <div
+                    className="card-amounts__usdt"
+                    aria-label={`approximately ${zarOut.toFixed(2)} ZAR out`}
+                  >
+                    <span>{zarOutLabel}</span>
                   </div>
                 ) : null}
               </>
