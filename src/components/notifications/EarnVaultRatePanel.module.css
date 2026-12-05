@@ -117,10 +117,17 @@
   letter-spacing: -0.01em;
 }
 
+/* Shared chart stage — Cycle height is the default for Today / 30d / Cycle. */
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 248px;
+}
+
 .chart {
   display: block;
   width: 100%;
-  height: 88px;
+  height: 96px;
   margin-top: 18px;
   overflow: visible;
 }
@@ -156,6 +163,39 @@
 .axisNow {
   color: #52525b;
   font-weight: 700;
+}
+
+.chartLegend {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a8a92;
+  letter-spacing: -0.01em;
+}
+
+.legendRate,
+.legendForecast {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendRateLine {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: #18181b;
+}
+
+.legendForecastSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(24, 24, 27, 0.22);
 }
 
 /* Fixed track — labels sit under 09:00 / 15:00 SAST markers (local clock). */

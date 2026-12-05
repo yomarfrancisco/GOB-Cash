@@ -80,49 +80,62 @@ function mapHistory(raw: unknown): {
 
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
-  const h = 88
+  const h = 96
   const padX = 4
   const padY = 10
   const innerW = w - padX * 2
   const innerH = h - padY * 2
   const rates = model.stepPoints.map((p) => p.ratePct)
+  const uses = model.stepPoints.map((p) => p.usePct)
   const minR = Math.min(...rates, model.dailyReturnPct) - 0.15
   const maxR = Math.max(...rates, model.dailyReturnPct) + 0.15
   const spanR = Math.max(0.2, maxR - minR)
+  const minU = Math.min(...uses, model.vaultInUsePct, 10)
+  const maxU = Math.max(...uses, model.vaultInUsePct, 90)
+  const spanU = Math.max(20, maxU - minU)
   const xAt = (t: number) => padX + t * innerW
-  const yAt = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
+  const yRate = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
+  const yUse = (usePct: number) => padY + (1 - (usePct - minU) / spanU) * innerH
   const nowT = 0.5
   const pts = model.stepPoints
-  const pathFor = (fromT: number, toT: number) => {
+  const pathFor = (
+    fromT: number,
+    toT: number,
+    valueOf: (p: (typeof pts)[number]) => number,
+    yAt: (v: number) => number
+  ) => {
     const seg = pts.filter((p) => p.t >= fromT - 1e-6 && p.t <= toT + 1e-6)
     if (seg.length < 2) {
       const a = pts[0]
       const b = pts[pts.length - 1]
       if (!a || !b) return ''
-      return `M ${xAt(fromT)} ${yAt(a.ratePct)} L ${xAt(toT)} ${yAt(b.ratePct)}`
+      return `M ${xAt(fromT)} ${yAt(valueOf(a))} L ${xAt(toT)} ${yAt(valueOf(b))}`
     }
-    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yAt(seg[0].ratePct)}`
+    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yAt(valueOf(seg[0]))}`
     for (let i = 1; i < seg.length; i++) {
       const prev = seg[i - 1]
       const cur = seg[i]
-      d += ` L ${xAt(cur.t)} ${yAt(prev.ratePct)} L ${xAt(cur.t)} ${yAt(cur.ratePct)}`
+      d += ` L ${xAt(cur.t)} ${yAt(valueOf(prev))} L ${xAt(cur.t)} ${yAt(valueOf(cur))}`
     }
     return d
   }
 
   const pastEnd = Math.max(pts[0]?.t ?? 0, Math.min(nowT, 1))
-  const pastPath = pathFor(0, pastEnd)
-  const futurePath = pathFor(pastEnd, 1)
+  const pastRatePath = pathFor(0, pastEnd, (p) => p.ratePct, yRate)
+  const futureRatePath = pathFor(pastEnd, 1, (p) => p.ratePct, yRate)
+  const pastUsePath = pathFor(0, pastEnd, (p) => p.usePct, yUse)
+  const futureUsePath = pathFor(pastEnd, 1, (p) => p.usePct, yUse)
   const nowRate = model.dailyReturnPct
   const nowX = xAt(nowT)
-  const nowY = yAt(nowRate)
+  const nowY = yRate(nowRate)
   const baseY = padY + innerH
-  const fillPath =
-    pastPath &&
-    `${pastPath} L ${nowX} ${baseY} L ${xAt(0)} ${baseY} Z`
-  const forecastFill =
-    futurePath &&
-    `${futurePath} L ${xAt(1)} ${baseY} L ${nowX} ${baseY} Z`
+  // Darker vault-use shade sits under the rate shade.
+  const usePastFill =
+    pastUsePath && `${pastUsePath} L ${nowX} ${baseY} L ${xAt(0)} ${baseY} Z`
+  const useForecastFill =
+    futureUsePath && `${futureUsePath} L ${xAt(1)} ${baseY} L ${nowX} ${baseY} Z`
+  const ratePastFill =
+    pastRatePath && `${pastRatePath} L ${nowX} ${baseY} L ${xAt(0)} ${baseY} Z`
 
   const strokeNow = delayed ? '#9A5B0C' : '#AB9FF2'
   const pastStroke = '#18181B'
@@ -132,15 +145,18 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   return (
     <>
       <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
-        {fillPath ? (
-          <path d={fillPath} fill="rgba(171, 159, 242, 0.22)" stroke="none" />
+        {usePastFill ? (
+          <path d={usePastFill} fill="rgba(24, 24, 27, 0.16)" stroke="none" />
         ) : null}
-        {forecastFill ? (
-          <path d={forecastFill} fill="rgba(24, 24, 27, 0.06)" stroke="none" />
+        {useForecastFill ? (
+          <path d={useForecastFill} fill="rgba(24, 24, 27, 0.09)" stroke="none" />
         ) : null}
-        {pastPath ? (
+        {ratePastFill ? (
+          <path d={ratePastFill} fill="rgba(171, 159, 242, 0.28)" stroke="none" />
+        ) : null}
+        {pastRatePath ? (
           <path
-            d={pastPath}
+            d={pastRatePath}
             fill="none"
             stroke={pastStroke}
             strokeWidth="2"
@@ -148,9 +164,9 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
             strokeLinecap="round"
           />
         ) : null}
-        {futurePath ? (
+        {futureRatePath ? (
           <path
-            d={futurePath}
+            d={futureRatePath}
             fill="none"
             stroke={futureStroke}
             strokeWidth="2"
@@ -189,6 +205,16 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
         <span className={styles.axisNow}>{model.axisLabels.mid}</span>
         <span>{model.axisLabels.end}</span>
       </div>
+      <div className={styles.chartLegend} aria-hidden>
+        <span className={styles.legendRate}>
+          <span className={styles.legendRateLine} />
+          Rate
+        </span>
+        <span className={styles.legendForecast}>
+          <span className={styles.legendForecastSwatch} />
+          Vault use
+        </span>
+      </div>
     </>
   )
 }
@@ -197,7 +223,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const days = [...model.history].sort((a, b) => a.atMs - b.atMs)
   if (days.length < 2) return null
   const w = 320
-  const h = 88
+  const h = 96
   const padX = 8
   const padY = 12
   const innerW = w - padX * 2
@@ -498,75 +524,77 @@ export function EarnVaultRatePanel({
           </button>
         </div>
 
-        {tab === 'today' ? (
-          <>
-            <div className={styles.statBlock}>
-              <p className={styles.statLabel}>Daily return</p>
-              <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
-              {model.delayed ? (
-                <p className={styles.lateLine}>
-                  Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
-                </p>
-              ) : null}
-            </div>
-            <TodayChart model={model} delayed={model.delayed} />
-            <div className={styles.chartFoot}>
-              <span>
-                Vault use:{' '}
-                <span className={styles.chartFootStrong}>{model.vaultInUsePct}%</span>
-              </span>
-              {countdown ? (
+        <div className={styles.panelBody}>
+          {tab === 'today' ? (
+            <>
+              <div className={styles.statBlock}>
+                <p className={styles.statLabel}>Daily return</p>
+                <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
+                {model.delayed ? (
+                  <p className={styles.lateLine}>
+                    Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
+                  </p>
+                ) : null}
+              </div>
+              <TodayChart model={model} delayed={model.delayed} />
+              <div className={styles.chartFoot}>
                 <span>
-                  {countdown.text}
-                  <span className={styles.chartFootStrong}>{countdown.strong}</span>
+                  Vault use:{' '}
+                  <span className={styles.chartFootStrong}>{model.vaultInUsePct}%</span>
                 </span>
-              ) : (
-                <span />
-              )}
-            </div>
-          </>
-        ) : null}
+                {countdown ? (
+                  <span>
+                    {countdown.text}
+                    <span className={styles.chartFootStrong}>{countdown.strong}</span>
+                  </span>
+                ) : (
+                  <span />
+                )}
+              </div>
+            </>
+          ) : null}
 
-        {tab === '30d' ? (
-          <>
-            <div className={styles.statBlock}>
-              <p className={styles.statLabel}>Last 30 days</p>
-              <p className={styles.statValue}>
-                {model.total30dPct != null ? formatRatePct(model.total30dPct) : '—'}
-              </p>
-            </div>
-            <Days30Chart model={model} />
-            <div className={styles.chartFoot}>
-              <span>
-                {model.bestDayPct != null ? `Best day ${formatRatePct(model.bestDayPct)}` : ''}
-              </span>
-              <span>
-                {model.lowestDayPct != null ? `Lowest ${formatRatePct(model.lowestDayPct)}` : ''}
-              </span>
-            </div>
-          </>
-        ) : null}
+          {tab === '30d' ? (
+            <>
+              <div className={styles.statBlock}>
+                <p className={styles.statLabel}>Last 30 days</p>
+                <p className={styles.statValue}>
+                  {model.total30dPct != null ? formatRatePct(model.total30dPct) : '—'}
+                </p>
+              </div>
+              <Days30Chart model={model} />
+              <div className={styles.chartFoot}>
+                <span>
+                  {model.bestDayPct != null ? `Best day ${formatRatePct(model.bestDayPct)}` : ''}
+                </span>
+                <span>
+                  {model.lowestDayPct != null ? `Lowest ${formatRatePct(model.lowestDayPct)}` : ''}
+                </span>
+              </div>
+            </>
+          ) : null}
 
-        {tab === 'cycle' ? (
-          <>
-            <div className={styles.statBlock}>
-              <p className={styles.statLabel}>Last cycle</p>
-              <p className={styles.statValue}>{lastCycleLabel}</p>
-              <p className={styles.statSub}>{cycle.subtitle}</p>
-            </div>
-            <CycleChart cycle={cycle} />
-            <div className={styles.chartFoot}>
-              <span>
-                {cycle.averageHours != null
-                  ? `30-day average ${formatHoursShort(cycle.averageHours)}`
-                  : ''}
-              </span>
-              <span>
-                On time {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
-              </span>
-            </div>
-          </>
-        ) : null}
+          {tab === 'cycle' ? (
+            <>
+              <div className={styles.statBlock}>
+                <p className={styles.statLabel}>Last cycle</p>
+                <p className={styles.statValue}>{lastCycleLabel}</p>
+                <p className={styles.statSub}>{cycle.subtitle}</p>
+              </div>
+              <CycleChart cycle={cycle} />
+              <div className={styles.chartFoot}>
+                <span>
+                  {cycle.averageHours != null
+                    ? `30-day average ${formatHoursShort(cycle.averageHours)}`
+                    : ''}
+                </span>
+                <span>
+                  On time {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
+                </span>
+              </div>
+            </>
+          ) : null}
+        </div>
       </section>
 
       <section className={styles.details} aria-label="Vault details">

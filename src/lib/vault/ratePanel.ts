@@ -33,6 +33,8 @@ export type RatePanelDayPoint = {
   /** Progress through the rolling ±12h window [0, 1]. */
   t: number
   ratePct: number
+  /** Placeholder vault utilisation % at this step (until live U_t). */
+  usePct: number
 }
 
 export type RatePanelAxisMarker = {
@@ -306,10 +308,18 @@ export function buildRatePanelModel(params: {
     maturesBarPct = Math.max(2, Math.round((elapsed / total) * 100))
   }
 
-  const stepPoints = buildIntradayRatePoints(nowMs, delayed).map((p) => ({
-    t: p.t,
-    ratePct: p.ratePct,
-  }))
+  const rawSteps = buildIntradayRatePoints(nowMs, delayed)
+  const rateBand = rawSteps.map((p) => p.ratePct)
+  // Utilisation leads rate slightly so the darker vault-use shade reads ahead of the rate print.
+  const stepPoints: RatePanelDayPoint[] = rawSteps.map((p, i) => {
+    const lead = rawSteps[Math.min(rawSteps.length - 1, i + 1)]?.ratePct ?? p.ratePct
+    const blend = p.ratePct * 0.45 + lead * 0.55
+    return {
+      t: p.t,
+      ratePct: p.ratePct,
+      usePct: vaultInUsePctFromRates(blend, rateBand),
+    }
+  })
   const window = rollingChartWindow(nowMs)
   const axisMarkers = deskClockMarkersInWindow(window.startMs, window.endMs).map((m) => ({
     t: m.t,
