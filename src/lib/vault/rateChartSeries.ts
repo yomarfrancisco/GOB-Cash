@@ -1,6 +1,7 @@
 /**
  * Today + 30-day vault rate chart series (Part 43 boards 43.4 / 43.5).
- * Mock demand curve + utilisation kink until live U_t / forecast exist.
+ * Past vault-use prefers live float snapshots; future uses the demand forecast.
+ * Spec: docs/vault-model-data-spec.md
  */
 import { sastParts, sastToUtcMs } from '@/lib/routing/routingTime'
 import { formatLocalHm, rollingChartWindow } from '@/lib/vault/liquidityRateCurve'
@@ -114,22 +115,53 @@ export function todayChartTopPct(rates: number[]): number {
   return Math.max(1.3, Math.round(peak * 1.15 * 100) / 100)
 }
 
-/** Half-hour rates + 15-min vault-use over ±12 h centred on now. */
+/** Nearest live sample at or before atMs; null if none in window. */
+function liveUseAt(
+  atMs: number,
+  live: Array<{ atMs: number; usePct: number }> | undefined
+): number | null {
+  if (!live?.length) return null
+  let best: { atMs: number; usePct: number } | null = null
+  for (const s of live) {
+    if (!(s.atMs <= atMs + 60_000)) continue
+    if (!best || s.atMs > best.atMs) best = s
+  }
+  if (!best) return null
+  // Ignore samples older than 45 minutes for a given slot.
+  if (atMs - best.atMs > 45 * 60_000) return null
+  return Math.max(0, Math.min(100, best.usePct))
+}
+
+/**
+ * Half-hour rates + 15-min vault-use over ±12 h centred on now.
+ * Past: live float samples when present. Future: demand forecast.
+ */
 export function buildTodayChartSeries(
   nowMs: number,
-  delayed = false
+  delayed = false,
+  liveUseSamples?: Array<{ atMs: number; usePct: number }>
 ): TodayChartSeries {
   const window = rollingChartWindow(nowMs)
   const span = Math.max(1, window.endMs - window.startMs)
   const rushAt = nextRushAtMs(nowMs)
   const rushUse = vaultUseDemandPct(12.5)
+  const sortedLive = (liveUseSamples || [])
+    .filter((s) => Number.isFinite(s.atMs) && Number.isFinite(s.usePct))
+    .slice()
+    .sort((a, b) => a.atMs - b.atMs)
+
+  const useAt = (atMs: number): number => {
+    const sp = sastParts(atMs)
+    const hourFloat = sp.hour + sp.minute / 60 + sp.second / 3600
+    const forecast = vaultUseDemandPct(hourFloat)
+    if (atMs > nowMs + 30_000) return forecast
+    return liveUseAt(atMs, sortedLive) ?? forecast
+  }
 
   const ratePoints: TodayRatePoint[] = []
   for (let i = 0; i <= 48; i++) {
     const atMs = window.startMs + (i / 48) * span
-    const sp = sastParts(atMs)
-    const hourFloat = sp.hour + sp.minute / 60 + sp.second / 3600
-    const use = vaultUseDemandPct(hourFloat)
+    const use = useAt(atMs)
     const hoursToRush = (rushAt - atMs) / HOUR_MS
     let rate = rateWithForwardPremium(use, rushUse, hoursToRush)
     if (delayed) rate += LIQUIDITY_LATE_BUMP_PCT
@@ -143,20 +175,15 @@ export function buildTodayChartSeries(
   const usePoints: TodayUsePoint[] = []
   for (let i = 0; i <= 96; i++) {
     const atMs = window.startMs + (i / 96) * span
-    const sp = sastParts(atMs)
-    const hourFloat = sp.hour + sp.minute / 60 + sp.second / 3600
     usePoints.push({
       t: i / 96,
       atMs,
-      usePct: vaultUseDemandPct(hourFloat),
+      usePct: Math.round(useAt(atMs) * 10) / 10,
     })
   }
 
   const nowT = Math.max(0, Math.min(1, (nowMs - window.startMs) / span))
-  const spNow = sastParts(nowMs)
-  const nowUse = vaultUseDemandPct(
-    spNow.hour + spNow.minute / 60 + spNow.second / 3600
-  )
+  const nowUse = useAt(nowMs)
   let nowRate = rateWithForwardPremium(nowUse, rushUse, (rushAt - nowMs) / HOUR_MS)
   if (delayed) nowRate += LIQUIDITY_LATE_BUMP_PCT
   nowRate = Math.round(nowRate * 100) / 100

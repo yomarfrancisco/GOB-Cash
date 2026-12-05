@@ -43,14 +43,19 @@ type RawHistoryDay = {
   cycleReturnPct: number
 }
 
+type FloatSample = { atMs: number; usePct: number }
+
 function mapHistory(raw: unknown): {
   history: RawHistoryDay[]
   deskCycles: MetricsCycle[]
+  liveUseSamples: FloatSample[]
 } {
   const obj = (raw || {}) as {
     rateSnapshots?: MetricsCycle[]
     recentCycles?: MetricsCycle[]
     opportunity?: { cycleDay?: string; status?: string; atMs?: number; cycleReturnPct?: number }
+    floatSeries?: Array<{ atMs?: number; vaultInUsePct?: number }>
+    floatLatest?: { atMs?: number; vaultInUsePct?: number }
   }
   const snaps = Array.isArray(obj.rateSnapshots) ? obj.rateSnapshots : []
   const recent = Array.isArray(obj.recentCycles) ? obj.recentCycles : []
@@ -78,7 +83,24 @@ function mapHistory(raw: unknown): {
     ...recent,
     ...(obj.opportunity ? [obj.opportunity] : []),
   ]
-  return { history: deduped, deskCycles }
+  const liveUseSamples: FloatSample[] = []
+  for (const s of Array.isArray(obj.floatSeries) ? obj.floatSeries : []) {
+    const atMs = Number(s.atMs)
+    const usePct = Number(s.vaultInUsePct)
+    if (!Number.isFinite(atMs) || !Number.isFinite(usePct)) continue
+    liveUseSamples.push({ atMs, usePct })
+  }
+  if (
+    liveUseSamples.length === 0 &&
+    obj.floatLatest &&
+    Number.isFinite(Number(obj.floatLatest.atMs))
+  ) {
+    liveUseSamples.push({
+      atMs: Number(obj.floatLatest.atMs),
+      usePct: Number(obj.floatLatest.vaultInUsePct) || 0,
+    })
+  }
+  return { history: deduped, deskCycles, liveUseSamples }
 }
 
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
@@ -420,6 +442,7 @@ export function EarnVaultRatePanel({
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [history, setHistory] = useState<RawHistoryDay[]>([])
   const [deskCycles, setDeskCycles] = useState<MetricsCycle[]>([])
+  const [liveUseSamples, setLiveUseSamples] = useState<FloatSample[]>([])
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000)
@@ -439,6 +462,7 @@ export function EarnVaultRatePanel({
         const mapped = mapHistory(res.data)
         setHistory(mapped.history)
         setDeskCycles(mapped.deskCycles)
+        setLiveUseSamples(mapped.liveUseSamples)
       } catch {
         // Hide history-dependent rows when metrics aren't available.
       }
@@ -449,8 +473,15 @@ export function EarnVaultRatePanel({
   }, [])
 
   const model = useMemo(
-    () => buildRatePanelModel({ position, nowMs, history, deskCycles }),
-    [position, nowMs, history, deskCycles]
+    () =>
+      buildRatePanelModel({
+        position,
+        nowMs,
+        history,
+        deskCycles,
+        liveUseSamples,
+      }),
+    [position, nowMs, history, deskCycles, liveUseSamples]
   )
   const cycle = useCycleRisk(nowMs, {
     delayed: model.delayed,

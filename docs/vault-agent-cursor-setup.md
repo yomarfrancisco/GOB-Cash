@@ -2,6 +2,8 @@
 
 **Job:** check capacity and your position; deposit/commit within your limits; withdraw only to the agent wallet.
 
+**Data model (pricing / risk feeds):** see [`docs/vault-model-data-spec.md`](./vault-model-data-spec.md). Agents can also call MCP `get_data_catalog`, `get_float_series`, and `get_market_risk`.
+
 Always prefer **`https://www.mozpaga.xyz/api/vault/mcp`**. Do not call `*.cloudfunctions.net` first — many agent hosts return **403**.
 
 ## In the app

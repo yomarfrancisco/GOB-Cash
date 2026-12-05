@@ -86,8 +86,10 @@ export type RatePanelModel = {
   maturesBarPct: number
   maturesLabel: string
   maturesDelayed: boolean
-  /** Placeholder spot utilisation until live U_t ships (§2.5). */
+  /** Spot utilisation — live float snapshot when present. */
   vaultInUsePct: number
+  /** True when Today use series includes at least one live sample. */
+  liveFloatActive: boolean
   /** Average illustrative vault use over the 30-day history. */
   avgVaultUsePct30d: number | null
   peakRatePct: number
@@ -269,6 +271,8 @@ export function buildRatePanelModel(params: {
   nowMs?: number
   history?: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
   deskCycles?: Array<{ cycleDay?: string; status?: string; atMs?: number }>
+  /** 15-min vaultInUsePct samples from vaultFloatSnapshots. */
+  liveUseSamples?: Array<{ atMs: number; usePct: number }>
 }): RatePanelModel {
   const nowMs = params.nowMs ?? Date.now()
   const note = deriveDeliveryNoteView(params.position, nowMs)
@@ -279,7 +283,11 @@ export function buildRatePanelModel(params: {
     ? Math.max(0, Math.round(((nowMs - note.returnAtMs) / 3_600_000) * 10) / 10)
     : desk.hoursLate
 
-  const todaySeries = buildTodayChartSeries(nowMs, delayed)
+  const liveUseSamples = (params.liveUseSamples || []).filter(
+    (s) => Number.isFinite(s.atMs) && Number.isFinite(s.usePct)
+  )
+  const liveFloatActive = liveUseSamples.length > 0
+  const todaySeries = buildTodayChartSeries(nowMs, delayed, liveUseSamples)
   const onTimeRatePct = liveLiquidityRatePct(nowMs)
   const dailyReturnPct = todaySeries.nowRatePct
 
@@ -393,6 +401,7 @@ export function buildRatePanelModel(params: {
     maturesLabel,
     maturesDelayed,
     vaultInUsePct: todaySeries.nowUsePct,
+    liveFloatActive,
     avgVaultUsePct30d,
     peakRatePct: rush.peakRatePct,
     peakRateAtMs: rush.peakRateAtMs,

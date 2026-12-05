@@ -140,4 +140,6 @@ export {
   public_vaultProofs,
   vault_writeGoalSnapshotDaily,
 } from './vault/goalProofsOps'
+export { vault_writeFloatSnapshot } from './vault/vaultFloatSnapshot'
+export { vault_collectMarketData } from './vault/marketDataCollectors'
 

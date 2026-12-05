@@ -311,3 +311,86 @@ export async function cycleRiskPayload() {
     ...buildCycleRiskWire({ cycleHints: hints }),
   }
 }
+
+/** Machine summary of docs/vault-model-data-spec.md for agents. */
+export async function dataCatalogPayload() {
+  const { ensureRiskConfig } = await import('./riskConfig')
+  const risk = await ensureRiskConfig()
+  return {
+    ok: true as const,
+    spec: 'docs/vault-model-data-spec.md',
+    riskConfigVersion: risk.version,
+    rows: [
+      { id: '1', name: 'vaultCycles', status: 'LIVE', store: 'vaultCycles' },
+      {
+        id: '2',
+        name: 'vaultFloatSnapshots',
+        status: 'LIVE',
+        store: 'vaultFloatSnapshots',
+        cadence: 'every 15 minutes',
+      },
+      {
+        id: '3',
+        name: 'offers_opportunity',
+        status: 'LIVE_PARTIAL',
+        store: 'vaultCapitalOffers,vaultOpportunity',
+      },
+      { id: '4', name: 'routeEvidence', status: 'PARTIAL', store: 'routeEvidence' },
+      { id: '5', name: 'bankExposure', status: 'BUILD', store: 'bankExposure' },
+      { id: '6', name: 'lossEvents', status: 'BUILD', store: 'lossEvents' },
+      { id: '7', name: 'cycleEconomics', status: 'LIVE', store: 'vaultCycles' },
+      { id: '9', name: 'holidays', status: 'LIVE', store: 'data/holidays-za-mz.json' },
+      { id: '10', name: 'fxHourly', status: 'LIVE', store: 'fxHourlyMznZar' },
+      { id: '11', name: 'usdcPeg', status: 'LIVE', store: 'marketRisk/usdc_peg' },
+      {
+        id: '15a',
+        name: 'eurobond_mz_spread',
+        status: 'LIVE',
+        store: 'marketRisk/eurobond_mz',
+        note: 'Indicative; use spread vs UST DGS3, not raw yield',
+      },
+      { id: '15b', name: 'mzn_tbills', status: 'BUILD' },
+      { id: '15c', name: 'mzn_ot', status: 'MANUAL' },
+      { id: 'D', name: 'riskConfig', status: 'LIVE', store: 'riskConfig/current' },
+    ],
+  }
+}
+
+export async function floatSeriesPayload(limit = 96) {
+  const { loadLatestFloatSnapshot, loadRecentFloatSnapshots } = await import(
+    './vaultFloatSnapshot'
+  )
+  const [latest, series] = await Promise.all([
+    loadLatestFloatSnapshot(),
+    loadRecentFloatSnapshots(limit),
+  ])
+  return {
+    ok: true as const,
+    latest,
+    series,
+    note: 'vaultInUsePct = used/supplied. Past Today-chart samples; future is still forecast in UI.',
+  }
+}
+
+export async function marketRiskPayload() {
+  const { ensureRiskConfig } = await import('./riskConfig')
+  const [latest, eurobond, peg, risk] = await Promise.all([
+    db().collection('marketRisk').doc('latest').get(),
+    db().collection('marketRisk').doc('eurobond_mz').get(),
+    db().collection('marketRisk').doc('usdc_peg').get(),
+    ensureRiskConfig(),
+  ])
+  return {
+    ok: true as const,
+    latest: latest.exists ? latest.data() : null,
+    eurobond: eurobond.exists ? eurobond.data() : null,
+    usdcPeg: peg.exists ? peg.data() : null,
+    riskConfig: {
+      version: risk.version,
+      countrySpreadAmberBpsWeek: risk.countrySpreadAmberBpsWeek,
+      usdcPegAlert: risk.usdcPegAlert,
+    },
+    note:
+      'Eurobond quotes are indicative (African Eurobonds). Prefer spreadBps over askYieldPct for Country chip.',
+  }
+}

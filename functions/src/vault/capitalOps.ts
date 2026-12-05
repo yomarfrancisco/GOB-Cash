@@ -709,6 +709,17 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     .limit(14)
     .get()
 
+  const { loadLatestFloatSnapshot, loadRecentFloatSnapshots } = await import(
+    './vaultFloatSnapshot'
+  )
+  const { ensureRiskConfig } = await import('./riskConfig')
+  const [floatLatest, floatSeries, riskConfig, marketLatest] = await Promise.all([
+    loadLatestFloatSnapshot(),
+    loadRecentFloatSnapshots(96),
+    ensureRiskConfig(),
+    db().collection('marketRisk').doc('latest').get(),
+  ])
+
   return {
     atMs: Date.now(),
     corridor: CAPITAL_CORRIDOR,
@@ -720,10 +731,28 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
     recentCycles: cycles,
     opportunity: feed.opportunity,
     rateSnapshots: rateSnaps.docs.map((d) => ({ id: d.id, ...d.data() })),
+    floatLatest,
+    floatSeries: floatSeries.map((s) => ({
+      atMs: s.atMs,
+      vaultInUsePct: s.vaultInUsePct,
+      suppliedUsdc: s.suppliedUsdc,
+      usedUsdc: s.usedUsdc,
+      idleUsdc: s.idleUsdc,
+      offeredUsdc: s.offeredUsdc,
+    })),
+    riskConfig: {
+      version: riskConfig.version,
+      targetUsePct: riskConfig.targetUsePct,
+      rateCeilingPct: riskConfig.rateCeilingPct,
+      countrySpreadAmberBpsWeek: riskConfig.countrySpreadAmberBpsWeek,
+      usdcPegAlert: riskConfig.usdcPegAlert,
+    },
+    marketRisk: marketLatest.exists ? marketLatest.data() : null,
     notes: [
       'Metrics OK with zeros means nothing offered/committed yet — use desk commit or agent supply.',
       'Phase D: settle prefers corridor reserve_instant spread → USDC; else filled×return floor.',
       '15:00 desk commit / 09:35 settle (after morning drain). ChatGPT MCP still parked.',
+      'floatSeries: 15-min vaultInUsePct for Today chart (docs/vault-model-data-spec.md).',
     ],
   }
 }

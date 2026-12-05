@@ -15,6 +15,9 @@ import {
   capacityPayload,
   cycleHistoryPayload,
   cycleRiskPayload,
+  dataCatalogPayload,
+  floatSeriesPayload,
+  marketRiskPayload,
   riskDisclosurePayload,
   vaultTermsPayload,
   withdrawalStatusPayload,
@@ -875,6 +878,9 @@ const OAUTH_READ_TOOLS = new Set([
   'get_cycle_risk',
   'get_delivery_risk',
   'get_opportunity',
+  'get_data_catalog',
+  'get_float_series',
+  'get_market_risk',
   'get_siws_challenge',
   'siws_challenge',
 ])
@@ -1079,6 +1085,23 @@ export const vault_mcpEarnAgent = functions
       if (tool === 'get_opportunity') {
         const feed = await getOpportunityFeed(mandate)
         res.status(200).json(feed)
+        return
+      }
+
+      if (tool === 'get_data_catalog') {
+        res.status(200).json(await dataCatalogPayload())
+        return
+      }
+
+      if (tool === 'get_float_series') {
+        const limit =
+          body.limit != null && Number(body.limit) > 0 ? Number(body.limit) : 96
+        res.status(200).json(await floatSeriesPayload(limit))
+        return
+      }
+
+      if (tool === 'get_market_risk') {
+        res.status(200).json(await marketRiskPayload())
         return
       }
 
