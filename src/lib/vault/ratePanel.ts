@@ -47,6 +47,8 @@ export type RatePanelHistoryDay = {
   cycleDay: string
   atMs: number
   cycleReturnPct: number
+  /** Illustrative daily vault utilisation % (follows return until live U_t). */
+  usePct: number
 }
 
 export type RatePanelRushPhase = 'ahead' | 'underway' | 'quiet'
@@ -81,6 +83,8 @@ export type RatePanelModel = {
   maturesDelayed: boolean
   /** Placeholder spot utilisation until live U_t ships (§2.5). */
   vaultInUsePct: number
+  /** Average illustrative vault use over the 30-day history. */
+  avgVaultUsePct30d: number | null
   peakRatePct: number
   peakRateAtMs: number
   rushPhase: RatePanelRushPhase
@@ -138,16 +142,45 @@ export function deskDelayedFromCycles(
  * Prefer live snapshots when they look like the new yield band (< 3% daily).
  * Otherwise use the theoretical seasonality series so 30d isn't a flat 6%.
  */
+/** Attach illustrative usePct that tracks daily returns (placeholder until live U_t). */
+export function enrichHistoryWithVaultUse(
+  history: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
+): RatePanelHistoryDay[] {
+  const rates = history
+    .map((h) => Number(h.cycleReturnPct))
+    .filter((n) => Number.isFinite(n) && n > 0)
+  return history.map((h) => {
+    const rate = Number(h.cycleReturnPct) || 0
+    const usePct =
+      typeof h.usePct === 'number' && Number.isFinite(h.usePct)
+        ? Math.round(h.usePct)
+        : vaultInUsePctFromRates(rate, rates.length ? rates : [rate || 0.8])
+    return {
+      cycleDay: h.cycleDay,
+      atMs: h.atMs,
+      cycleReturnPct: rate,
+      usePct,
+    }
+  })
+}
+
 export function resolveHistoryForPanel(
   nowMs: number,
-  liveHistory: RatePanelHistoryDay[]
+  liveHistory: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
 ): RatePanelHistoryDay[] {
   const plausible = liveHistory.filter((h) => {
     const r = Number(h.cycleReturnPct)
     return Number.isFinite(r) && r > 0 && r < 3
   })
-  if (plausible.length >= 7) return plausible.slice(0, 30)
-  return theoreticalHistoryDays(nowMs, 30)
+  const raw =
+    plausible.length >= 7
+      ? plausible.slice(0, 30)
+      : theoreticalHistoryDays(nowMs, 30).map((h) => ({
+          cycleDay: h.cycleDay,
+          atMs: h.atMs,
+          cycleReturnPct: h.cycleReturnPct,
+        }))
+  return enrichHistoryWithVaultUse(raw)
 }
 
 /** Map rate pressure → placeholder utilisation % until live U_t exists. */
@@ -233,7 +266,7 @@ export function deriveRushFromSteps(params: {
 export function buildRatePanelModel(params: {
   position: VaultPosition
   nowMs?: number
-  history?: RatePanelHistoryDay[]
+  history?: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
   deskCycles?: Array<{ cycleDay?: string; status?: string; atMs?: number }>
 }): RatePanelModel {
   const nowMs = params.nowMs ?? Date.now()
@@ -254,6 +287,10 @@ export function buildRatePanelModel(params: {
 
   const history = resolveHistoryForPanel(nowMs, params.history || [])
   const { total30dPct, bestDayPct, lowestDayPct } = summarizeHistory(history)
+  const avgVaultUsePct30d =
+    history.length > 0
+      ? Math.round(history.reduce((s, h) => s + h.usePct, 0) / history.length)
+      : null
 
   const balanceUsdc = Math.max(0, Number(params.position.suppliedUsdc) || 0)
   // $5k scenario only when empty; any funded balance uses that balance.
@@ -367,6 +404,7 @@ export function buildRatePanelModel(params: {
     maturesLabel,
     maturesDelayed,
     vaultInUsePct: rush.vaultInUsePct,
+    avgVaultUsePct30d,
     peakRatePct: rush.peakRatePct,
     peakRateAtMs: rush.peakRateAtMs,
     rushPhase: rush.rushPhase,

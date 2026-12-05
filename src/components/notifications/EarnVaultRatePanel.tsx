@@ -37,8 +37,14 @@ type MetricsCycle = {
   id?: string
 }
 
+type RawHistoryDay = {
+  cycleDay: string
+  atMs: number
+  cycleReturnPct: number
+}
+
 function mapHistory(raw: unknown): {
-  history: RatePanelHistoryDay[]
+  history: RawHistoryDay[]
   deskCycles: MetricsCycle[]
 } {
   const obj = (raw || {}) as {
@@ -48,7 +54,7 @@ function mapHistory(raw: unknown): {
   }
   const snaps = Array.isArray(obj.rateSnapshots) ? obj.rateSnapshots : []
   const recent = Array.isArray(obj.recentCycles) ? obj.recentCycles : []
-  const history: RatePanelHistoryDay[] = []
+  const history: RawHistoryDay[] = []
   for (const s of snaps) {
     const pct = Number(s.cycleReturnPct)
     if (!Number.isFinite(pct) || pct <= 0) continue
@@ -61,7 +67,7 @@ function mapHistory(raw: unknown): {
     })
   }
   const seen = new Set<string>()
-  const deduped: RatePanelHistoryDay[] = []
+  const deduped: RawHistoryDay[] = []
   for (const h of history.sort((a, b) => b.atMs - a.atMs)) {
     if (seen.has(h.cycleDay)) continue
     seen.add(h.cycleDay)
@@ -214,7 +220,7 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   )
 }
 
-function TodayChartLegend() {
+function RateVaultLegend({ vaultUseLabel }: { vaultUseLabel: string }) {
   return (
     <div className={styles.chartLegend} aria-hidden>
       <span className={styles.legendRate}>
@@ -223,7 +229,7 @@ function TodayChartLegend() {
       </span>
       <span className={styles.legendForecast}>
         <span className={styles.legendForecastSwatch} />
-        Vault use
+        {vaultUseLabel}
       </span>
     </div>
   )
@@ -239,18 +245,23 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const innerW = w - padX * 2
   const innerH = h - padY * 2
   const rates = days.map((d) => d.cycleReturnPct)
+  const uses = days.map((d) => d.usePct)
   const minR = Math.min(...rates) - 0.1
   const maxR = Math.max(...rates) + 0.1
   const spanR = Math.max(0.2, maxR - minR)
-  const avg = rates.reduce((a, b) => a + b, 0) / rates.length
+  const minU = Math.min(...uses, 10)
+  const maxU = Math.max(...uses, 90)
+  const spanU = Math.max(20, maxU - minU)
   const xAt = (i: number) => padX + (i / Math.max(1, days.length - 1)) * innerW
-  const yAt = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
-  let line = `M ${xAt(0)} ${yAt(days[0].cycleReturnPct)}`
+  const yRate = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
+  const yUse = (usePct: number) => padY + (1 - (usePct - minU) / spanU) * innerH
+  let rateLine = `M ${xAt(0)} ${yRate(days[0].cycleReturnPct)}`
+  let useLine = `M ${xAt(0)} ${yUse(days[0].usePct)}`
   for (let i = 1; i < days.length; i++) {
-    line += ` L ${xAt(i)} ${yAt(days[i].cycleReturnPct)}`
+    rateLine += ` L ${xAt(i)} ${yRate(days[i].cycleReturnPct)}`
+    useLine += ` L ${xAt(i)} ${yUse(days[i].usePct)}`
   }
-  const area = `${line} L ${xAt(days.length - 1)} ${padY + innerH} L ${xAt(0)} ${padY + innerH} Z`
-  const avgY = yAt(avg)
+  const useArea = `${useLine} L ${xAt(days.length - 1)} ${padY + innerH} L ${xAt(0)} ${padY + innerH} Z`
   const first = days[0]
   const mid = days[Math.floor(days.length / 2)]
   const last = days[days.length - 1]
@@ -271,18 +282,9 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
           role="img"
           aria-hidden
         >
-          <path d={area} fill="rgba(171, 159, 242, 0.18)" stroke="none" />
-          <line
-            x1={padX}
-            x2={padX + innerW}
-            y1={avgY}
-            y2={avgY}
-            stroke="#C4C4C8"
-            strokeWidth="1.25"
-            strokeDasharray="4 4"
-          />
+          <path d={useArea} fill="rgba(24, 24, 27, 0.14)" stroke="none" />
           <path
-            d={line}
+            d={rateLine}
             fill="none"
             stroke="#18181B"
             strokeWidth="2"
@@ -291,7 +293,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
           />
           <circle
             cx={xAt(days.length - 1)}
-            cy={yAt(last.cycleReturnPct)}
+            cy={yRate(last.cycleReturnPct)}
             r="5"
             fill="#AB9FF2"
           />
@@ -439,7 +441,7 @@ export function EarnVaultRatePanel({
   const position = useVaultStore((s) => s.position)
   const [tab, setTab] = useState<Tab>('today')
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [history, setHistory] = useState<RatePanelHistoryDay[]>([])
+  const [history, setHistory] = useState<RawHistoryDay[]>([])
   const [deskCycles, setDeskCycles] = useState<MetricsCycle[]>([])
 
   useEffect(() => {
@@ -559,7 +561,7 @@ export function EarnVaultRatePanel({
                 <p className={styles.statLabel}>Daily return</p>
                 <div className={styles.statValueRow}>
                   <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
-                  <TodayChartLegend />
+                  <RateVaultLegend vaultUseLabel={`Vault use ${model.vaultInUsePct}%`} />
                 </div>
                 {model.delayed ? (
                   <p className={styles.lateLine}>
@@ -575,9 +577,16 @@ export function EarnVaultRatePanel({
             <div className={styles.tabPane}>
               <div className={styles.statBlock}>
                 <p className={styles.statLabel}>Last 30 days</p>
-                <p className={styles.statValue}>
-                  {model.total30dPct != null ? formatRatePct(model.total30dPct) : '—'}
-                </p>
+                <div className={styles.statValueRow}>
+                  <p className={styles.statValue}>
+                    {model.total30dPct != null ? formatRatePct(model.total30dPct) : '—'}
+                  </p>
+                  {model.avgVaultUsePct30d != null ? (
+                    <RateVaultLegend
+                      vaultUseLabel={`Vault use ${model.avgVaultUsePct30d}% avg`}
+                    />
+                  ) : null}
+                </div>
               </div>
               <Days30Chart model={model} />
             </div>
