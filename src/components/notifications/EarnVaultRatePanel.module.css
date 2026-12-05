@@ -132,7 +132,7 @@
 .panelBody {
   display: flex;
   flex-direction: column;
-  height: 248px;
+  height: 341px;
 }
 
 .tabPane {
