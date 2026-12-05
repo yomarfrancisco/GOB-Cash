@@ -80,7 +80,7 @@ function mapHistory(raw: unknown): {
 
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
-  const h = 96
+  const h = 120
   const padX = 4
   const padY = 10
   const innerW = w - padX * 2
@@ -205,17 +205,22 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
         <span className={styles.axisNow}>{model.axisLabels.mid}</span>
         <span>{model.axisLabels.end}</span>
       </div>
-      <div className={styles.chartLegend} aria-hidden>
-        <span className={styles.legendRate}>
-          <span className={styles.legendRateLine} />
-          Rate
-        </span>
-        <span className={styles.legendForecast}>
-          <span className={styles.legendForecastSwatch} />
-          Vault use
-        </span>
-      </div>
     </>
+  )
+}
+
+function TodayChartLegend() {
+  return (
+    <div className={styles.chartLegend} aria-hidden>
+      <span className={styles.legendRate}>
+        <span className={styles.legendRateLine} />
+        Rate
+      </span>
+      <span className={styles.legendForecast}>
+        <span className={styles.legendForecastSwatch} />
+        Vault use
+      </span>
+    </div>
   )
 }
 
@@ -527,14 +532,17 @@ export function EarnVaultRatePanel({
         <div className={styles.panelBody}>
           {tab === 'today' ? (
             <>
-              <div className={styles.statBlock}>
-                <p className={styles.statLabel}>Daily return</p>
-                <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
-                {model.delayed ? (
-                  <p className={styles.lateLine}>
-                    Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
-                  </p>
-                ) : null}
+              <div className={styles.statRow}>
+                <div className={styles.statBlock}>
+                  <p className={styles.statLabel}>Daily return</p>
+                  <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
+                  {model.delayed ? (
+                    <p className={styles.lateLine}>
+                      Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
+                    </p>
+                  ) : null}
+                </div>
+                <TodayChartLegend />
               </div>
               <TodayChart model={model} delayed={model.delayed} />
               <div className={styles.chartFoot}>
