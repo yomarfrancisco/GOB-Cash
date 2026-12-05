@@ -80,7 +80,7 @@ function mapHistory(raw: unknown): {
 
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
-  const h = 120
+  const h = 136
   const padX = 4
   const padY = 10
   const innerW = w - padX * 2
@@ -144,7 +144,12 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
 
   return (
     <>
-      <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
+      <svg
+        className={[styles.chart, styles.chartToday].join(' ')}
+        viewBox={`0 0 ${w} ${h}`}
+        role="img"
+        aria-hidden
+      >
         {usePastFill ? (
           <path d={usePastFill} fill="rgba(24, 24, 27, 0.16)" stroke="none" />
         ) : null}
@@ -532,17 +537,17 @@ export function EarnVaultRatePanel({
         <div className={styles.panelBody}>
           {tab === 'today' ? (
             <>
-              <div className={styles.statRow}>
-                <div className={styles.statBlock}>
-                  <p className={styles.statLabel}>Daily return</p>
+              <div className={styles.statBlock}>
+                <p className={styles.statLabel}>Daily return</p>
+                <div className={styles.statValueRow}>
                   <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
-                  {model.delayed ? (
-                    <p className={styles.lateLine}>
-                      Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
-                    </p>
-                  ) : null}
+                  <TodayChartLegend />
                 </div>
-                <TodayChartLegend />
+                {model.delayed ? (
+                  <p className={styles.lateLine}>
+                    Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
+                  </p>
+                ) : null}
               </div>
               <TodayChart model={model} delayed={model.delayed} />
               <div className={styles.chartFoot}>
