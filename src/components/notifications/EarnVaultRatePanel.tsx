@@ -220,7 +220,13 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   )
 }
 
-function RateVaultLegend({ vaultUseLabel }: { vaultUseLabel: string }) {
+function RateVaultLegend({
+  vaultUseText,
+  vaultUseStrong,
+}: {
+  vaultUseText: string
+  vaultUseStrong: string
+}) {
   return (
     <div className={styles.chartLegend} aria-hidden>
       <span className={styles.legendRate}>
@@ -229,7 +235,8 @@ function RateVaultLegend({ vaultUseLabel }: { vaultUseLabel: string }) {
       </span>
       <span className={styles.legendForecast}>
         <span className={styles.legendForecastSwatch} />
-        {vaultUseLabel}
+        {vaultUseText}{' '}
+        <span className={styles.legendUsePct}>{vaultUseStrong}</span>
       </span>
     </div>
   )
@@ -249,17 +256,24 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const minR = Math.min(...rates) - 0.1
   const maxR = Math.max(...rates) + 0.1
   const spanR = Math.max(0.2, maxR - minR)
-  const minU = Math.min(...uses, 10)
-  const maxU = Math.max(...uses, 90)
-  const spanU = Math.max(20, maxU - minU)
+  const minU = Math.min(...uses)
+  const maxU = Math.max(...uses)
+  const spanU = Math.max(1, maxU - minU)
   const xAt = (i: number) => padX + (i / Math.max(1, days.length - 1)) * innerW
   const yRate = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
-  const yUse = (usePct: number) => padY + (1 - (usePct - minU) / spanU) * innerH
+  // Same rate axis: map use into [minR, rate) so the grey area stays under the line.
+  const yUseAt = (i: number) => {
+    const rate = days[i].cycleReturnPct
+    const t = Math.max(0, Math.min(1, (days[i].usePct - minU) / spanU))
+    const headroom = Math.max(0.04, (rate - minR) * 0.18)
+    const top = Math.max(minR, rate - headroom)
+    return yRate(minR + t * (top - minR))
+  }
   let rateLine = `M ${xAt(0)} ${yRate(days[0].cycleReturnPct)}`
-  let useLine = `M ${xAt(0)} ${yUse(days[0].usePct)}`
+  let useLine = `M ${xAt(0)} ${yUseAt(0)}`
   for (let i = 1; i < days.length; i++) {
     rateLine += ` L ${xAt(i)} ${yRate(days[i].cycleReturnPct)}`
-    useLine += ` L ${xAt(i)} ${yUse(days[i].usePct)}`
+    useLine += ` L ${xAt(i)} ${yUseAt(i)}`
   }
   const useArea = `${useLine} L ${xAt(days.length - 1)} ${padY + innerH} L ${xAt(0)} ${padY + innerH} Z`
   const first = days[0]
@@ -561,7 +575,10 @@ export function EarnVaultRatePanel({
                 <p className={styles.statLabel}>Daily return</p>
                 <div className={styles.statValueRow}>
                   <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
-                  <RateVaultLegend vaultUseLabel={`Vault use ${model.vaultInUsePct}%`} />
+                  <RateVaultLegend
+                    vaultUseText="Vault use"
+                    vaultUseStrong={`${model.vaultInUsePct}%`}
+                  />
                 </div>
                 {model.delayed ? (
                   <p className={styles.lateLine}>
@@ -583,7 +600,8 @@ export function EarnVaultRatePanel({
                   </p>
                   {model.avgVaultUsePct30d != null ? (
                     <RateVaultLegend
-                      vaultUseLabel={`Vault use ${model.avgVaultUsePct30d}% avg`}
+                      vaultUseText="Vault use"
+                      vaultUseStrong={`${model.avgVaultUsePct30d}% avg`}
                     />
                   ) : null}
                 </div>

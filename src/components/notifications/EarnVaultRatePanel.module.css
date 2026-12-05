@@ -223,6 +223,12 @@
   gap: 6px;
 }
 
+.legendUsePct {
+  color: #18181b;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .legendRateLine {
   width: 14px;
   height: 2px;
