@@ -1,17 +1,14 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 20px;
   width: 100%;
 }
 
 .panel {
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
   width: 100%;
-  height: 448px;
-  padding: 14px 14px 10px;
+  padding: 14px 14px 16px;
   border-radius: 22px;
   background: #f3f1ec;
 }
@@ -131,12 +128,11 @@
   letter-spacing: -0.01em;
 }
 
-/* Fixed tile height (Cycle is tallest); charts fill leftover space above the rows. */
+/* Fixed to Today's natural height so tabs don't jump; charts fill the rest. */
 .panelBody {
-  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  height: 300px;
 }
 
 .tabPane {
@@ -145,27 +141,6 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
-}
-
-.panelRows {
-  flex: 0 0 auto;
-  margin-top: 4px;
-}
-
-.tileRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  padding: 11px 0;
-  border-top: 1px solid #e2ded3;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-}
-
-.tileRow:last-child {
-  padding-bottom: 4px;
 }
 
 .chartStage {
