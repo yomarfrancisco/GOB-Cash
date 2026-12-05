@@ -406,41 +406,42 @@ export function formatRatePct(pct: number): string {
   return `${formatNoteRate(pct)}%`
 }
 
+function formatSpacedWhole(amount: number): string {
+  return String(Math.round(Math.max(0, Number(amount) || 0))).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    ' '
+  )
+}
+
 export function formatApproxUsd(amount: number): string {
-  const n = Math.max(0, Number(amount) || 0)
-  if (n >= 999.995) {
-    return `≈ $${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`
-  }
-  return `≈ $${n.toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })}`
+  return `≈ $${formatSpacedWhole(amount)}`
 }
 
 /** Whole-dollar base for Details (“On $659 · 24 h”) — no “(min)” suffix. */
 export function formatEstimateBaseLabel(usdc: number, _usingMin?: boolean): string {
-  const rounded = Math.round(Math.max(0, Number(usdc) || 0))
-  const spaced = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  return `On $${spaced}`
+  return `On $${formatSpacedWhole(usdc)}`
 }
 
 /** SA Details base: whole-rand (“On R 11 500 · 24 h”). */
 export function formatEstimateBaseLabelZar(zar: number): string {
-  const rounded = Math.round(Math.max(0, Number(zar) || 0))
-  const spaced = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  return `On R ${spaced}`
+  return `On R ${formatSpacedWhole(zar)}`
 }
 
-/** SA Details earn ≈ line in rand. */
+/** Earn-line balance: `$659` or `$5 000 (min)`. */
+export function formatEarnBalanceUsd(usdc: number, usingMin: boolean): string {
+  const core = `$${formatSpacedWhole(usdc)}`
+  return usingMin ? `${core} (min)` : core
+}
+
+/** Earn-line balance in rand: `R 11 500` or `R 90 000 (min)`. */
+export function formatEarnBalanceZar(zar: number, usingMin: boolean): string {
+  const core = `R ${formatSpacedWhole(zar)}`
+  return usingMin ? `${core} (min)` : core
+}
+
+/** Earn ≈ amount in rand. */
 export function formatApproxZar(amountZar: number): string {
-  const n = Math.max(0, Number(amountZar) || 0)
-  if (n >= 999.995) {
-    return `≈ R ${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`
-  }
-  return `≈ R ${n.toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })}`
+  return `≈ R ${formatSpacedWhole(amountZar)}`
 }
 
 /** Simple APY equivalent (daily × 365), matching Part 35 canvas. */

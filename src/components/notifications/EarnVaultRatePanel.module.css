@@ -267,12 +267,18 @@
 .earnLine {
   margin: 0;
   padding: 0 2px;
-  font-size: 14px;
-  font-weight: 500;
+  font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
+  font-size: 15px;
+  font-weight: 400;
   line-height: 1.4;
   letter-spacing: -0.01em;
   color: #5e5e66;
   font-variant-numeric: tabular-nums;
+}
+
+.earnAmt {
+  font-weight: 700;
+  color: #18181b;
 }
 
 .details {

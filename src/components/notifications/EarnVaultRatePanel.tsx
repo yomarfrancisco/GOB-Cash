@@ -8,8 +8,8 @@ import {
   earnOnBase,
   formatApproxUsd,
   formatApproxZar,
-  formatEstimateBaseLabel,
-  formatEstimateBaseLabelZar,
+  formatEarnBalanceUsd,
+  formatEarnBalanceZar,
   formatRatePct,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
@@ -468,9 +468,12 @@ export function EarnVaultRatePanel({
     model.total30dPct != null
       ? earnOnBase(model.estimateBaseUsdc, model.total30dPct)
       : null
-  const baseLabel = phantomSaLocale
-    ? formatEstimateBaseLabelZar(usdToZar(model.estimateBaseUsdc, liveUsdPerZar))
-    : formatEstimateBaseLabel(model.estimateBaseUsdc, model.usingMinBaseline)
+  const balanceLabel = phantomSaLocale
+    ? formatEarnBalanceZar(
+        usdToZar(model.estimateBaseUsdc, liveUsdPerZar),
+        model.usingMinBaseline
+      )
+    : formatEarnBalanceUsd(model.estimateBaseUsdc, model.usingMinBaseline)
   const earn24Label = phantomSaLocale
     ? formatApproxZar(usdToZar(earn24, liveUsdPerZar))
     : formatApproxUsd(earn24)
@@ -482,10 +485,6 @@ export function EarnVaultRatePanel({
         : formatApproxUsd(earn30)
   const lastCycleLabel =
     cycle.lastCycleHours != null ? formatCycleDuration(cycle.lastCycleHours) : '—'
-  const maturesBy = lowerFirst(cycle.maturesLabel || 'tomorrow 09:00')
-  const todayEarnLine = `${baseLabel}: ${earn24Label} by ${maturesBy}`
-  const days30EarnLine =
-    earn30Label != null ? `${baseLabel} over the last 30 days: ${earn30Label}` : null
 
   return (
     <div className={styles.wrap}>
@@ -587,11 +586,23 @@ export function EarnVaultRatePanel({
       </section>
 
       {tab === 'today' ? (
-        <p className={styles.earnLine}>{todayEarnLine}</p>
+        <p className={styles.earnLine}>
+          {model.usingMinBaseline ? (
+            <>{balanceLabel} earns </>
+          ) : (
+            <>Your {balanceLabel} earns </>
+          )}
+          <strong className={styles.earnAmt}>{earn24Label}</strong>
+          {' '}
+          by tomorrow 09:00
+        </p>
       ) : null}
 
-      {tab === '30d' && days30EarnLine ? (
-        <p className={styles.earnLine}>{days30EarnLine}</p>
+      {tab === '30d' && earn30Label ? (
+        <p className={styles.earnLine}>
+          {balanceLabel} held for 30 days would have earned{' '}
+          <strong className={styles.earnAmt}>{earn30Label}</strong>
+        </p>
       ) : null}
 
       {tab === 'cycle' ? (
@@ -656,8 +667,3 @@ export function EarnVaultRatePanel({
   )
 }
 
-function lowerFirst(s: string): string {
-  const t = String(s || '').trim()
-  if (!t) return t
-  return t.charAt(0).toLowerCase() + t.slice(1)
-}
