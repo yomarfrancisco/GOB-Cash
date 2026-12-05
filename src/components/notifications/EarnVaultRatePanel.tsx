@@ -140,9 +140,15 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const markers = model.axisMarkers || []
 
   return (
-    <>
-      <div className={styles.chartStage}>
-        <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
+    <div className={styles.chartStage}>
+      <div className={styles.chartPlot}>
+        <svg
+          className={styles.chart}
+          viewBox={`0 0 ${w} ${h}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-hidden
+        >
           {usePastFill ? (
             <path d={usePastFill} fill="rgba(24, 24, 27, 0.16)" stroke="none" />
           ) : null}
@@ -198,13 +204,13 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
           />
           <circle cx={nowX} cy={nowY} r="5" fill={strokeNow} />
         </svg>
-        <div className={styles.axisRow} aria-hidden>
-          <span>{model.axisLabels.start}</span>
-          <span className={styles.axisNow}>{model.axisLabels.mid}</span>
-          <span>{model.axisLabels.end}</span>
-        </div>
       </div>
-    </>
+      <div className={styles.axisRow} aria-hidden>
+        <span>{model.axisLabels.start}</span>
+        <span className={styles.axisNow}>{model.axisLabels.mid}</span>
+        <span>{model.axisLabels.end}</span>
+      </div>
+    </div>
   )
 }
 
@@ -257,32 +263,40 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
 
   return (
     <div className={styles.chartStage}>
-      <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
-        <path d={area} fill="rgba(171, 159, 242, 0.18)" stroke="none" />
-        <line
-          x1={padX}
-          x2={padX + innerW}
-          y1={avgY}
-          y2={avgY}
-          stroke="#C4C4C8"
-          strokeWidth="1.25"
-          strokeDasharray="4 4"
-        />
-        <path
-          d={line}
-          fill="none"
-          stroke="#18181B"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        <circle
-          cx={xAt(days.length - 1)}
-          cy={yAt(last.cycleReturnPct)}
-          r="5"
-          fill="#AB9FF2"
-        />
-      </svg>
+      <div className={styles.chartPlot}>
+        <svg
+          className={styles.chart}
+          viewBox={`0 0 ${w} ${h}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-hidden
+        >
+          <path d={area} fill="rgba(171, 159, 242, 0.18)" stroke="none" />
+          <line
+            x1={padX}
+            x2={padX + innerW}
+            y1={avgY}
+            y2={avgY}
+            stroke="#C4C4C8"
+            strokeWidth="1.25"
+            strokeDasharray="4 4"
+          />
+          <path
+            d={line}
+            fill="none"
+            stroke="#18181B"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <circle
+            cx={xAt(days.length - 1)}
+            cy={yAt(last.cycleReturnPct)}
+            r="5"
+            fill="#AB9FF2"
+          />
+        </svg>
+      </div>
       <div className={styles.axisRow} aria-hidden>
         <span>{labelFor(first.atMs, first.cycleDay)}</span>
         <span>{labelFor(mid.atMs, mid.cycleDay)}</span>
@@ -330,62 +344,70 @@ function CycleChart({ cycle }: { cycle: CycleRiskModel }) {
 
   return (
     <div className={styles.chartStage}>
-      <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
-        <line
-          x1={padL}
-          x2={padL + innerW}
-          y1={targetY}
-          y2={targetY}
-          stroke="#C4C4C8"
-          strokeWidth="1.25"
-          strokeDasharray="4 4"
-        />
-        <text
-          x={w - 4}
-          y={targetY + 3}
-          textAnchor="end"
-          fill="#A1A1AA"
-          fontSize="9"
-          fontWeight="500"
+      <div className={styles.chartPlot}>
+        <svg
+          className={styles.chart}
+          viewBox={`0 0 ${w} ${h}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-hidden
         >
-          24 h
-        </text>
-        {completed.map((c, i) => {
-          const x = padL + i * (barW + gap)
-          const bh = Math.max(1, (c.hours / maxH) * innerH)
-          const y = padY + innerH - bh
-          const isLast = i === n - 1
-          const fill = !c.onTime ? '#D98A1F' : isLast ? '#18181B' : '#CFCAD9'
-          return (
-            <rect
-              key={c.date}
-              x={x}
-              y={y}
-              width={barW}
-              height={bh}
-              rx={1.5}
-              fill={fill}
-            />
-          )
-        })}
-        {/* Live track up to 24 h */}
-        <rect
-          x={liveX}
-          y={padY + innerH - liveTrackH}
-          width={barW}
-          height={Math.max(1, liveTrackH)}
-          rx={1.5}
-          fill="rgba(171, 159, 242, 0.25)"
-        />
-        <rect
-          x={liveX}
-          y={padY + innerH - liveFillH}
-          width={barW}
-          height={Math.max(cycle.live.elapsedHours > 0 ? 2 : 0, liveFillH)}
-          rx={1.5}
-          fill="#AB9FF2"
-        />
-      </svg>
+          <line
+            x1={padL}
+            x2={padL + innerW}
+            y1={targetY}
+            y2={targetY}
+            stroke="#C4C4C8"
+            strokeWidth="1.25"
+            strokeDasharray="4 4"
+          />
+          <text
+            x={w - 4}
+            y={targetY + 3}
+            textAnchor="end"
+            fill="#A1A1AA"
+            fontSize="9"
+            fontWeight="500"
+          >
+            24 h
+          </text>
+          {completed.map((c, i) => {
+            const x = padL + i * (barW + gap)
+            const bh = Math.max(1, (c.hours / maxH) * innerH)
+            const y = padY + innerH - bh
+            const isLast = i === n - 1
+            const fill = !c.onTime ? '#D98A1F' : isLast ? '#18181B' : '#CFCAD9'
+            return (
+              <rect
+                key={c.date}
+                x={x}
+                y={y}
+                width={barW}
+                height={bh}
+                rx={1.5}
+                fill={fill}
+              />
+            )
+          })}
+          {/* Live track up to 24 h */}
+          <rect
+            x={liveX}
+            y={padY + innerH - liveTrackH}
+            width={barW}
+            height={Math.max(1, liveTrackH)}
+            rx={1.5}
+            fill="rgba(171, 159, 242, 0.25)"
+          />
+          <rect
+            x={liveX}
+            y={padY + innerH - liveFillH}
+            width={barW}
+            height={Math.max(cycle.live.elapsedHours > 0 ? 2 : 0, liveFillH)}
+            rx={1.5}
+            fill="#AB9FF2"
+          />
+        </svg>
+      </div>
       <div className={styles.cycleAxis} aria-hidden>
         {first ? (
           <span className={`${styles.cycleAxisLabel} ${styles.cycleAxisLabelStart}`}>
