@@ -141,71 +141,68 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
 
   return (
     <>
-      <svg
-        className={[styles.chart, styles.chartToday].join(' ')}
-        viewBox={`0 0 ${w} ${h}`}
-        role="img"
-        aria-hidden
-      >
-        {usePastFill ? (
-          <path d={usePastFill} fill="rgba(24, 24, 27, 0.16)" stroke="none" />
-        ) : null}
-        {useForecastFill ? (
-          <path d={useForecastFill} fill="rgba(24, 24, 27, 0.09)" stroke="none" />
-        ) : null}
-        {ratePastFill ? (
-          <path d={ratePastFill} fill="rgba(171, 159, 242, 0.28)" stroke="none" />
-        ) : null}
-        {pastRatePath ? (
-          <path
-            d={pastRatePath}
-            fill="none"
-            stroke={pastStroke}
-            strokeWidth="2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        ) : null}
-        {futureRatePath ? (
-          <path
-            d={futureRatePath}
-            fill="none"
-            stroke={futureStroke}
-            strokeWidth="2"
-            strokeDasharray="4 4"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        ) : null}
-        {markers.map((m) => (
+      <div className={styles.chartStage}>
+        <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
+          {usePastFill ? (
+            <path d={usePastFill} fill="rgba(24, 24, 27, 0.16)" stroke="none" />
+          ) : null}
+          {useForecastFill ? (
+            <path d={useForecastFill} fill="rgba(24, 24, 27, 0.09)" stroke="none" />
+          ) : null}
+          {ratePastFill ? (
+            <path d={ratePastFill} fill="rgba(171, 159, 242, 0.28)" stroke="none" />
+          ) : null}
+          {pastRatePath ? (
+            <path
+              d={pastRatePath}
+              fill="none"
+              stroke={pastStroke}
+              strokeWidth="2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          ) : null}
+          {futureRatePath ? (
+            <path
+              d={futureRatePath}
+              fill="none"
+              stroke={futureStroke}
+              strokeWidth="2"
+              strokeDasharray="4 4"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          ) : null}
+          {markers.map((m) => (
+            <line
+              key={`${m.kind}-${m.label}`}
+              x1={xAt(m.t)}
+              x2={xAt(m.t)}
+              y1={padY}
+              y2={padY + innerH}
+              stroke="#C4C4C8"
+              strokeWidth="1"
+              strokeDasharray="2 3"
+              opacity="0.9"
+            />
+          ))}
           <line
-            key={`${m.kind}-${m.label}`}
-            x1={xAt(m.t)}
-            x2={xAt(m.t)}
+            x1={nowX}
+            x2={nowX}
             y1={padY}
             y2={padY + innerH}
-            stroke="#C4C4C8"
-            strokeWidth="1"
-            strokeDasharray="2 3"
-            opacity="0.9"
+            stroke={delayed ? '#9A5B0C' : '#AB9FF2'}
+            strokeWidth="1.25"
+            strokeDasharray="3 3"
+            opacity="0.75"
           />
-        ))}
-        <line
-          x1={nowX}
-          x2={nowX}
-          y1={padY}
-          y2={padY + innerH}
-          stroke={delayed ? '#9A5B0C' : '#AB9FF2'}
-          strokeWidth="1.25"
-          strokeDasharray="3 3"
-          opacity="0.75"
-        />
-        <circle cx={nowX} cy={nowY} r="5" fill={strokeNow} />
-      </svg>
-      <div className={styles.axisRow} aria-hidden>
-        <span>{model.axisLabels.start}</span>
-        <span className={styles.axisNow}>{model.axisLabels.mid}</span>
-        <span>{model.axisLabels.end}</span>
+          <circle cx={nowX} cy={nowY} r="5" fill={strokeNow} />
+        </svg>
+        <div className={styles.axisRow} aria-hidden>
+          <span>{model.axisLabels.start}</span>
+          <span className={styles.axisNow}>{model.axisLabels.mid}</span>
+          <span>{model.axisLabels.end}</span>
+        </div>
       </div>
     </>
   )
@@ -230,7 +227,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const days = [...model.history].sort((a, b) => a.atMs - b.atMs)
   if (days.length < 2) return null
   const w = 320
-  const h = 96
+  const h = 136
   const padX = 8
   const padY = 12
   const innerW = w - padX * 2
@@ -259,7 +256,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   }
 
   return (
-    <>
+    <div className={styles.chartStage}>
       <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
         <path d={area} fill="rgba(171, 159, 242, 0.18)" stroke="none" />
         <line
@@ -291,7 +288,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
         <span>{labelFor(mid.atMs, mid.cycleDay)}</span>
         <span>Today</span>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -299,7 +296,7 @@ function CycleChart({ cycle }: { cycle: CycleRiskModel }) {
   const completed = cycle.cycles
   const n = completed.length
   const w = 320
-  const h = 96
+  const h = 136
   const padL = 6
   const padR = 28
   const padY = 10
@@ -332,7 +329,7 @@ function CycleChart({ cycle }: { cycle: CycleRiskModel }) {
   const liveTrackH = (CYCLE_TARGET_HOURS / maxH) * innerH
 
   return (
-    <>
+    <div className={styles.chartStage}>
       <svg className={styles.chart} viewBox={`0 0 ${w} ${h}`} role="img" aria-hidden>
         <line
           x1={padL}
@@ -405,7 +402,7 @@ function CycleChart({ cycle }: { cycle: CycleRiskModel }) {
         ) : null}
         <span className={`${styles.cycleAxisLabel} ${styles.cycleAxisLabelEnd}`}>Now</span>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -535,7 +532,7 @@ export function EarnVaultRatePanel({
 
         <div className={styles.panelBody}>
           {tab === 'today' ? (
-            <>
+            <div className={styles.tabPane}>
               <div className={styles.statBlock}>
                 <p className={styles.statLabel}>Daily return</p>
                 <div className={styles.statValueRow}>
@@ -549,11 +546,11 @@ export function EarnVaultRatePanel({
                 ) : null}
               </div>
               <TodayChart model={model} delayed={model.delayed} />
-            </>
+            </div>
           ) : null}
 
           {tab === '30d' ? (
-            <>
+            <div className={styles.tabPane}>
               <div className={styles.statBlock}>
                 <p className={styles.statLabel}>Last 30 days</p>
                 <p className={styles.statValue}>
@@ -561,18 +558,18 @@ export function EarnVaultRatePanel({
                 </p>
               </div>
               <Days30Chart model={model} />
-            </>
+            </div>
           ) : null}
 
           {tab === 'cycle' ? (
-            <>
+            <div className={styles.tabPane}>
               <div className={styles.statBlock}>
                 <p className={styles.statLabel}>Last cycle</p>
                 <p className={styles.statValue}>{lastCycleLabel}</p>
                 <p className={styles.statSub}>{cycle.subtitle}</p>
               </div>
               <CycleChart cycle={cycle} />
-            </>
+            </div>
           ) : null}
         </div>
       </section>
