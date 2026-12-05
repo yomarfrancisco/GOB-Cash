@@ -14,16 +14,17 @@ import {
 import {
   LIQUIDITY_LATE_BUMP_PCT,
   LIQUIDITY_MIN_USDC,
-  buildIntradayRatePoints,
   chartProgress01,
-  deskClockMarkersInWindow,
-  displayLiquidityRatePct,
   formatLocalHm,
   liveLiquidityRatePct,
   rateAtOpenTodayPct,
   rollingChartWindow,
-  theoreticalHistoryDays,
 } from '@/lib/vault/liquidityRateCurve'
+import {
+  buildCalm30dSeries,
+  buildTodayChartSeries,
+  type TodayUsePoint,
+} from '@/lib/vault/rateChartSeries'
 import type { VaultPosition } from '@/store/vault'
 
 export const RATE_PANEL_MIN_USDC = LIQUIDITY_MIN_USDC
@@ -67,6 +68,10 @@ export type RatePanelModel = {
   cutoffAtMs: number
   nowProgress: number
   stepPoints: RatePanelDayPoint[]
+  /** 15-min vault-use samples for the Today area. */
+  usePoints: TodayUsePoint[]
+  /** Independent rate y-scale top for Today (spec chart top). */
+  todayChartTopPct: number
   /** 09:00 SAST discontinuity line (not an x-axis label). */
   axisMarkers: RatePanelAxisMarker[]
   /** Fixed x-axis slots: window start · live hour · window end (local clock). */
@@ -172,15 +177,11 @@ export function resolveHistoryForPanel(
     const r = Number(h.cycleReturnPct)
     return Number.isFinite(r) && r > 0 && r < 3
   })
-  const raw =
-    plausible.length >= 7
-      ? plausible.slice(0, 30)
-      : theoreticalHistoryDays(nowMs, 30).map((h) => ({
-          cycleDay: h.cycleDay,
-          atMs: h.atMs,
-          cycleReturnPct: h.cycleReturnPct,
-        }))
-  return enrichHistoryWithVaultUse(raw)
+  // Live snapshots when they look real; otherwise calm AR(1) mock (board 43.5).
+  if (plausible.length >= 7) {
+    return enrichHistoryWithVaultUse(plausible.slice(0, 30))
+  }
+  return buildCalm30dSeries(nowMs, 30)
 }
 
 /** Map rate pressure → placeholder utilisation % until live U_t exists. */
@@ -278,8 +279,9 @@ export function buildRatePanelModel(params: {
     ? Math.max(0, Math.round(((nowMs - note.returnAtMs) / 3_600_000) * 10) / 10)
     : desk.hoursLate
 
+  const todaySeries = buildTodayChartSeries(nowMs, delayed)
   const onTimeRatePct = liveLiquidityRatePct(nowMs)
-  const dailyReturnPct = displayLiquidityRatePct(nowMs, delayed)
+  const dailyReturnPct = todaySeries.nowRatePct
 
   const nextAt = nextStepAtMs(nowMs)
   const nextRate = nextAt != null ? liveNoteRatePct(nextAt) : null
@@ -345,29 +347,14 @@ export function buildRatePanelModel(params: {
     maturesBarPct = Math.max(2, Math.round((elapsed / total) * 100))
   }
 
-  const rawSteps = buildIntradayRatePoints(nowMs, delayed)
-  const rateBand = rawSteps.map((p) => p.ratePct)
-  // Utilisation leads rate slightly so the darker vault-use shade reads ahead of the rate print.
-  const stepPoints: RatePanelDayPoint[] = rawSteps.map((p, i) => {
-    const lead = rawSteps[Math.min(rawSteps.length - 1, i + 1)]?.ratePct ?? p.ratePct
-    const blend = p.ratePct * 0.45 + lead * 0.55
-    return {
-      t: p.t,
-      ratePct: p.ratePct,
-      usePct: vaultInUsePctFromRates(blend, rateBand),
-    }
+  const stepPoints: RatePanelDayPoint[] = todaySeries.ratePoints.map((p) => {
+    const nearestUse =
+      todaySeries.usePoints.reduce((best, u) =>
+        Math.abs(u.t - p.t) < Math.abs(best.t - p.t) ? u : best
+      ).usePct
+    return { t: p.t, ratePct: p.ratePct, usePct: nearestUse }
   })
   const window = rollingChartWindow(nowMs)
-  const axisMarkers = deskClockMarkersInWindow(window.startMs, window.endMs).map((m) => ({
-    t: m.t,
-    label: m.label,
-    kind: m.kind,
-  }))
-  const axisLabels = {
-    start: formatLocalHm(window.startMs),
-    mid: `Now ${formatLocalHm(window.centerMs)}`,
-    end: formatLocalHm(window.endMs),
-  }
   const rush = deriveRushFromSteps({
     nowMs,
     delayed,
@@ -391,8 +378,10 @@ export function buildRatePanelModel(params: {
     cutoffAtMs: note.cutoffAtMs,
     nowProgress: chartProgress01(nowMs),
     stepPoints,
-    axisMarkers,
-    axisLabels,
+    usePoints: todaySeries.usePoints,
+    todayChartTopPct: todaySeries.chartTopPct,
+    axisMarkers: [],
+    axisLabels: todaySeries.axisLabels,
     history,
     total30dPct,
     bestDayPct,
@@ -403,7 +392,7 @@ export function buildRatePanelModel(params: {
     maturesBarPct,
     maturesLabel,
     maturesDelayed,
-    vaultInUsePct: rush.vaultInUsePct,
+    vaultInUsePct: todaySeries.nowUsePct,
     avgVaultUsePct30d,
     peakRatePct: rush.peakRatePct,
     peakRateAtMs: rush.peakRateAtMs,

@@ -11,9 +11,9 @@ import {
   formatEstimateBaseLabel,
   formatEstimateBaseLabelZar,
   formatRatePct,
-  type RatePanelHistoryDay,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
+import { thirtyDayChartTopPct } from '@/lib/vault/rateChartSeries'
 import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { usdToZar } from '@/lib/mznZar'
 import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
@@ -83,67 +83,52 @@ function mapHistory(raw: unknown): {
 
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
-  const h = 136
-  const padX = 4
-  const padY = 10
-  const innerW = w - padX * 2
-  const innerH = h - padY * 2
-  const rates = model.stepPoints.map((p) => p.ratePct)
-  const uses = model.stepPoints.map((p) => p.usePct)
-  const minR = Math.min(...rates, model.dailyReturnPct) - 0.15
-  const maxR = Math.max(...rates, model.dailyReturnPct) + 0.15
-  const spanR = Math.max(0.2, maxR - minR)
-  const minU = Math.min(...uses, model.vaultInUsePct, 10)
-  const maxU = Math.max(...uses, model.vaultInUsePct, 90)
-  const spanU = Math.max(20, maxU - minU)
-  const xAt = (t: number) => padX + t * innerW
-  const yRate = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
-  const yUse = (usePct: number) => padY + (1 - (usePct - minU) / spanU) * innerH
+  const h = 160
+  const padX = 0
+  const padTop = 10
+  const padBottom = 4
+  const plotH = h - padTop - padBottom
+  const chartTop = model.todayChartTopPct || 1.3
+  const xAt = (t: number) => padX + t * w
+  const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
+  const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
   const nowT = 0.5
-  const pts = model.stepPoints
-  const pathFor = (
-    fromT: number,
-    toT: number,
-    valueOf: (p: (typeof pts)[number]) => number,
-    yAt: (v: number) => number
-  ) => {
-    const seg = pts.filter((p) => p.t >= fromT - 1e-6 && p.t <= toT + 1e-6)
-    if (seg.length < 2) {
-      const a = pts[0]
-      const b = pts[pts.length - 1]
-      if (!a || !b) return ''
-      return `M ${xAt(fromT)} ${yAt(valueOf(a))} L ${xAt(toT)} ${yAt(valueOf(b))}`
-    }
-    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yAt(valueOf(seg[0]))}`
+  const rates = model.stepPoints
+  const uses = model.usePoints?.length ? model.usePoints : model.stepPoints
+  const baseY = padTop + plotH
+
+  const steppedRatePath = (fromT: number, toT: number) => {
+    const seg = rates.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
+    if (seg.length < 1) return ''
+    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yRate(seg[0].ratePct)}`
     for (let i = 1; i < seg.length; i++) {
       const prev = seg[i - 1]
       const cur = seg[i]
-      d += ` L ${xAt(cur.t)} ${yAt(valueOf(prev))} L ${xAt(cur.t)} ${yAt(valueOf(cur))}`
+      d += ` L ${xAt(cur.t)} ${yRate(prev.ratePct)} L ${xAt(cur.t)} ${yRate(cur.ratePct)}`
     }
     return d
   }
 
-  const pastEnd = Math.max(pts[0]?.t ?? 0, Math.min(nowT, 1))
-  const pastRatePath = pathFor(0, pastEnd, (p) => p.ratePct, yRate)
-  const futureRatePath = pathFor(pastEnd, 1, (p) => p.ratePct, yRate)
-  const pastUsePath = pathFor(0, pastEnd, (p) => p.usePct, yUse)
-  const futureUsePath = pathFor(pastEnd, 1, (p) => p.usePct, yUse)
-  const nowRate = model.dailyReturnPct
-  const nowX = xAt(nowT)
-  const nowY = yRate(nowRate)
-  const baseY = padY + innerH
-  // Darker vault-use shade sits under the rate shade.
-  const usePastFill =
-    pastUsePath && `${pastUsePath} L ${nowX} ${baseY} L ${xAt(0)} ${baseY} Z`
-  const useForecastFill =
-    futureUsePath && `${futureUsePath} L ${xAt(1)} ${baseY} L ${nowX} ${baseY} Z`
-  const ratePastFill =
-    pastRatePath && `${pastRatePath} L ${nowX} ${baseY} L ${xAt(0)} ${baseY} Z`
+  const useLinePath = () => {
+    if (uses.length < 2) return ''
+    let d = `M ${xAt(uses[0].t)} ${yUse(uses[0].usePct)}`
+    for (let i = 1; i < uses.length; i++) {
+      d += ` L ${xAt(uses[i].t)} ${yUse(uses[i].usePct)}`
+    }
+    return d
+  }
 
-  const strokeNow = delayed ? '#9A5B0C' : '#AB9FF2'
-  const pastStroke = '#18181B'
-  const futureStroke = '#C4C4C8'
-  const markers = model.axisMarkers || []
+  const pastEnd = Math.max(0, Math.min(nowT, 1))
+  const pastRatePath = steppedRatePath(0, pastEnd)
+  const futureRatePath = steppedRatePath(pastEnd, 1)
+  const usePath = useLinePath()
+  const useArea = usePath ? `${usePath} L ${xAt(1)} ${baseY} L ${xAt(0)} ${baseY} Z` : ''
+  const ratePastFill = pastRatePath
+    ? `${pastRatePath} L ${xAt(pastEnd)} ${baseY} L ${xAt(0)} ${baseY} Z`
+    : ''
+  const nowX = xAt(nowT)
+  const nowY = yRate(model.dailyReturnPct)
+  const nowFill = delayed ? '#9A5B0C' : '#AB9FF2'
 
   return (
     <div className={styles.chartStage}>
@@ -155,60 +140,48 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
           role="img"
           aria-hidden
         >
-          {usePastFill ? (
-            <path d={usePastFill} fill="rgba(24, 24, 27, 0.16)" stroke="none" />
-          ) : null}
-          {useForecastFill ? (
-            <path d={useForecastFill} fill="rgba(24, 24, 27, 0.09)" stroke="none" />
-          ) : null}
+          {useArea ? <path d={useArea} fill="#C9C5BB" stroke="none" /> : null}
           {ratePastFill ? (
-            <path d={ratePastFill} fill="rgba(171, 159, 242, 0.28)" stroke="none" />
+            <path d={ratePastFill} fill="rgba(171, 159, 242, 0.22)" stroke="none" />
           ) : null}
           {pastRatePath ? (
             <path
               d={pastRatePath}
               fill="none"
-              stroke={pastStroke}
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
+              stroke="#18181B"
+              strokeWidth="2.4"
+              strokeLinejoin="miter"
+              strokeLinecap="butt"
             />
           ) : null}
           {futureRatePath ? (
             <path
               d={futureRatePath}
               fill="none"
-              stroke={futureStroke}
-              strokeWidth="2"
+              stroke="#9A968F"
+              strokeWidth="2.2"
               strokeDasharray="4 4"
-              strokeLinejoin="round"
-              strokeLinecap="round"
+              strokeLinejoin="miter"
+              strokeLinecap="butt"
             />
           ) : null}
-          {markers.map((m) => (
-            <line
-              key={`${m.kind}-${m.label}`}
-              x1={xAt(m.t)}
-              x2={xAt(m.t)}
-              y1={padY}
-              y2={padY + innerH}
-              stroke="#C4C4C8"
-              strokeWidth="1"
-              strokeDasharray="2 3"
-              opacity="0.9"
-            />
-          ))}
           <line
             x1={nowX}
             x2={nowX}
-            y1={padY}
-            y2={padY + innerH}
-            stroke={delayed ? '#9A5B0C' : '#AB9FF2'}
+            y1={padTop}
+            y2={baseY}
+            stroke={nowFill}
             strokeWidth="1.25"
             strokeDasharray="3 3"
-            opacity="0.75"
           />
-          <circle cx={nowX} cy={nowY} r="5" fill={strokeNow} />
+          <circle
+            cx={nowX}
+            cy={nowY}
+            r="6"
+            fill={nowFill}
+            stroke="#FFFFFF"
+            strokeWidth="2.5"
+          />
         </svg>
       </div>
       <div className={styles.axisRow} aria-hidden>
@@ -246,36 +219,24 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const days = [...model.history].sort((a, b) => a.atMs - b.atMs)
   if (days.length < 2) return null
   const w = 320
-  const h = 136
-  const padX = 8
-  const padY = 12
-  const innerW = w - padX * 2
-  const innerH = h - padY * 2
+  const h = 160
+  const padX = 0
+  const padTop = 10
+  const padBottom = 4
+  const plotH = h - padTop - padBottom
   const rates = days.map((d) => d.cycleReturnPct)
-  const uses = days.map((d) => d.usePct)
-  const minR = Math.min(...rates) - 0.1
-  const maxR = Math.max(...rates) + 0.1
-  const spanR = Math.max(0.2, maxR - minR)
-  const minU = Math.min(...uses)
-  const maxU = Math.max(...uses)
-  const spanU = Math.max(1, maxU - minU)
-  const xAt = (i: number) => padX + (i / Math.max(1, days.length - 1)) * innerW
-  const yRate = (rate: number) => padY + (1 - (rate - minR) / spanR) * innerH
-  // Same rate axis: map use into [minR, rate) so the grey area stays under the line.
-  const yUseAt = (i: number) => {
-    const rate = days[i].cycleReturnPct
-    const t = Math.max(0, Math.min(1, (days[i].usePct - minU) / spanU))
-    const headroom = Math.max(0.04, (rate - minR) * 0.18)
-    const top = Math.max(minR, rate - headroom)
-    return yRate(minR + t * (top - minR))
-  }
+  const chartTop = thirtyDayChartTopPct(rates)
+  const xAt = (i: number) => padX + (i / Math.max(1, days.length - 1)) * w
+  const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
+  const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
+  const baseY = padTop + plotH
   let rateLine = `M ${xAt(0)} ${yRate(days[0].cycleReturnPct)}`
-  let useLine = `M ${xAt(0)} ${yUseAt(0)}`
+  let useLine = `M ${xAt(0)} ${yUse(days[0].usePct)}`
   for (let i = 1; i < days.length; i++) {
     rateLine += ` L ${xAt(i)} ${yRate(days[i].cycleReturnPct)}`
-    useLine += ` L ${xAt(i)} ${yUseAt(i)}`
+    useLine += ` L ${xAt(i)} ${yUse(days[i].usePct)}`
   }
-  const useArea = `${useLine} L ${xAt(days.length - 1)} ${padY + innerH} L ${xAt(0)} ${padY + innerH} Z`
+  const useArea = `${useLine} L ${xAt(days.length - 1)} ${baseY} L ${xAt(0)} ${baseY} Z`
   const first = days[0]
   const mid = days[Math.floor(days.length / 2)]
   const last = days[days.length - 1]
@@ -296,12 +257,12 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
           role="img"
           aria-hidden
         >
-          <path d={useArea} fill="rgba(24, 24, 27, 0.14)" stroke="none" />
+          <path d={useArea} fill="rgba(201, 197, 187, 0.5)" stroke="none" />
           <path
             d={rateLine}
             fill="none"
             stroke="#18181B"
-            strokeWidth="2"
+            strokeWidth="2.2"
             strokeLinejoin="round"
             strokeLinecap="round"
           />
@@ -310,6 +271,8 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
             cy={yRate(last.cycleReturnPct)}
             r="5"
             fill="#AB9FF2"
+            stroke="#FFFFFF"
+            strokeWidth="2"
           />
         </svg>
       </div>

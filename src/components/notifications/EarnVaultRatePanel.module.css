@@ -191,14 +191,16 @@
   display: flex;
   justify-content: space-between;
   flex: 0 0 auto;
+  height: 20px;
+  align-items: flex-start;
   font-size: 11px;
   font-weight: 500;
-  color: #a1a1aa;
+  color: #8a8a92;
   font-variant-numeric: tabular-nums;
 }
 
 .axisNow {
-  color: #52525b;
+  color: #18181b;
   font-weight: 700;
 }
 
@@ -240,7 +242,7 @@
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: rgba(24, 24, 27, 0.22);
+  background: #c9c5bb;
 }
 
 /* Fixed track — labels sit under 09:00 / 15:00 SAST markers (local clock). */
