@@ -1,7 +1,7 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
   width: 100%;
 }
 
@@ -131,7 +131,7 @@
 .panelBody {
   display: flex;
   flex-direction: column;
-  min-height: 280px;
+  min-height: 236px;
 }
 
 .chart {
@@ -233,6 +233,17 @@
   color: #a1a1aa;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.earnLine {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: #5e5e66;
+  font-variant-numeric: tabular-nums;
 }
 
 .details {

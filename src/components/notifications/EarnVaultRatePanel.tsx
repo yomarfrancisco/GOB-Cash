@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import { getFirebaseApp } from '@/lib/firebase'
 import {
-  apyEquivalentPct,
   buildRatePanelModel,
   earnOnBase,
   formatApproxUsd,
@@ -12,7 +11,6 @@ import {
   formatEstimateBaseLabel,
   formatEstimateBaseLabelZar,
   formatRatePct,
-  formatTodayCountdown,
   type RatePanelHistoryDay,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
@@ -22,7 +20,6 @@ import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
 import {
   CYCLE_TARGET_HOURS,
   formatCycleDuration,
-  formatHoursShort,
   type CycleRiskModel,
 } from '@/lib/vault/cycleRisk'
 import { useCycleRisk } from '@/hooks/useCycleRisk'
@@ -468,7 +465,6 @@ export function EarnVaultRatePanel({
       ? fxRates.rates.USD
       : 0
 
-  const countdown = formatTodayCountdown(model, nowMs)
   const earn24 = earnOnBase(model.estimateBaseUsdc, model.dailyReturnPct)
   const earn30 =
     model.total30dPct != null
@@ -486,9 +482,12 @@ export function EarnVaultRatePanel({
       : phantomSaLocale
         ? formatApproxZar(usdToZar(earn30, liveUsdPerZar))
         : formatApproxUsd(earn30)
-  const apy = apyEquivalentPct(model.dailyReturnPct)
   const lastCycleLabel =
     cycle.lastCycleHours != null ? formatCycleDuration(cycle.lastCycleHours) : '—'
+  const maturesBy = lowerFirst(cycle.maturesLabel || 'tomorrow 09:00')
+  const todayEarnLine = `${baseLabel}: ${earn24Label} by ${maturesBy}`
+  const days30EarnLine =
+    earn30Label != null ? `${baseLabel} over the last 30 days: ${earn30Label}` : null
 
   return (
     <div className={styles.wrap}>
@@ -550,20 +549,6 @@ export function EarnVaultRatePanel({
                 ) : null}
               </div>
               <TodayChart model={model} delayed={model.delayed} />
-              <div className={styles.chartFoot}>
-                <span>
-                  Vault use:{' '}
-                  <span className={styles.chartFootStrong}>{model.vaultInUsePct}%</span>
-                </span>
-                {countdown ? (
-                  <span>
-                    {countdown.text}
-                    <span className={styles.chartFootStrong}>{countdown.strong}</span>
-                  </span>
-                ) : (
-                  <span />
-                )}
-              </div>
             </>
           ) : null}
 
@@ -576,14 +561,6 @@ export function EarnVaultRatePanel({
                 </p>
               </div>
               <Days30Chart model={model} />
-              <div className={styles.chartFoot}>
-                <span>
-                  {model.bestDayPct != null ? `Best day ${formatRatePct(model.bestDayPct)}` : ''}
-                </span>
-                <span>
-                  {model.lowestDayPct != null ? `Lowest ${formatRatePct(model.lowestDayPct)}` : ''}
-                </span>
-              </div>
             </>
           ) : null}
 
@@ -595,133 +572,83 @@ export function EarnVaultRatePanel({
                 <p className={styles.statSub}>{cycle.subtitle}</p>
               </div>
               <CycleChart cycle={cycle} />
-              <div className={styles.chartFoot}>
-                <span>
-                  {cycle.averageHours != null
-                    ? `30-day average ${formatHoursShort(cycle.averageHours)}`
-                    : ''}
-                </span>
-                <span>
-                  On time {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
-                </span>
-              </div>
             </>
           ) : null}
         </div>
       </section>
 
-      <section className={styles.details} aria-label="Vault details">
-        <h2 className={styles.detailsTitle}>Details</h2>
+      {tab === 'today' ? (
+        <p className={styles.earnLine}>{todayEarnLine}</p>
+      ) : null}
 
-        {tab === 'cycle' ? (
-          <>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Last cycle</span>
-              <span className={styles.rowValue}>{lastCycleLabel}</span>
-            </div>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Matures</span>
-              <span
-                className={[
-                  styles.rowValue,
-                  cycle.maturesLate ? styles.maturesLate : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                {cycle.maturesLabel}
-              </span>
-            </div>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>On time (30 days)</span>
-              <span className={styles.rowValue}>
-                {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
-              </span>
-            </div>
-            <div className={styles.row}>
-              <span className={styles.riskLabel}>
-                Delivery risk
-                <button
-                  type="button"
-                  className={styles.infoBtn}
-                  aria-label="Delivery risk details"
-                  onClick={() =>
-                    onOpenDeliveryRisk?.({
-                      delayed: model.delayed,
-                      hoursLate: model.hoursLate,
-                    })
-                  }
-                >
-                  <span className={styles.infoGlyph} aria-hidden>
-                    i
-                  </span>
-                </button>
-              </span>
+      {tab === '30d' && days30EarnLine ? (
+        <p className={styles.earnLine}>{days30EarnLine}</p>
+      ) : null}
+
+      {tab === 'cycle' ? (
+        <section className={styles.details} aria-label="Vault details">
+          <h2 className={styles.detailsTitle}>Details</h2>
+          <div className={styles.row}>
+            <span className={styles.rowLabel}>Matures</span>
+            <span
+              className={[
+                styles.rowValue,
+                cycle.maturesLate ? styles.maturesLate : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            >
+              {cycle.maturesLabel}
+            </span>
+          </div>
+          <div className={styles.row}>
+            <span className={styles.rowLabel}>On time (30 days)</span>
+            <span className={styles.rowValue}>
+              {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
+            </span>
+          </div>
+          <div className={styles.row}>
+            <span className={styles.riskLabel}>
+              Delivery risk
               <button
                 type="button"
-                className={styles.riskValueBtn}
+                className={styles.infoBtn}
+                aria-label="Delivery risk details"
                 onClick={() =>
                   onOpenDeliveryRisk?.({
                     delayed: model.delayed,
                     hoursLate: model.hoursLate,
                   })
                 }
-                aria-label={`Delivery risk ${cycle.levelLabel}`}
               >
-                <DeliveryRiskMiniBar risk={cycle.risk} />
-                {cycle.levelLabel}
+                <span className={styles.infoGlyph} aria-hidden>
+                  i
+                </span>
               </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>
-                {tab === 'today' ? 'Daily return' : '30-day return'}
-              </span>
-              <span className={styles.rowValue}>
-                {tab === 'today'
-                  ? formatRatePct(model.dailyReturnPct)
-                  : model.total30dPct != null
-                    ? formatRatePct(model.total30dPct)
-                    : '—'}
-              </span>
-            </div>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Matures</span>
-              <span
-                className={[
-                  styles.rowValue,
-                  cycle.maturesLate ? styles.maturesLate : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                {cycle.maturesLabel}
-              </span>
-            </div>
-            {tab === 'today' || earn30Label != null ? (
-              <div className={styles.row}>
-                <span className={styles.rowLabel}>
-                  {tab === 'today' ? `${baseLabel} · 24 h` : `${baseLabel} · 30 days`}
-                </span>
-                <span className={styles.rowValue}>
-                  {tab === 'today' ? earn24Label : earn30Label}
-                </span>
-              </div>
-            ) : null}
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>APY equivalent</span>
-              <span className={styles.rowValue}>≈ {formatNotePct(apy)}</span>
-            </div>
-          </>
-        )}
-      </section>
+            </span>
+            <button
+              type="button"
+              className={styles.riskValueBtn}
+              onClick={() =>
+                onOpenDeliveryRisk?.({
+                  delayed: model.delayed,
+                  hoursLate: model.hoursLate,
+                })
+              }
+              aria-label={`Delivery risk ${cycle.levelLabel}`}
+            >
+              <DeliveryRiskMiniBar risk={cycle.risk} />
+              {cycle.levelLabel}
+            </button>
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }
 
-function formatNotePct(pct: number): string {
-  const n = Math.round(pct * 10) / 10
-  return Number.isInteger(n) ? `${n}%` : `${n.toFixed(1)}%`
+function lowerFirst(s: string): string {
+  const t = String(s || '').trim()
+  if (!t) return t
+  return t.charAt(0).toLowerCase() + t.slice(1)
 }
