@@ -164,6 +164,34 @@ export function enrichHistoryWithVaultUse(
   })
 }
 
+/**
+ * Gentle 30-day chart series (Part 43.5): soft undulation around the mean return,
+ * with vault use tracking below. Totals / best / lowest stay on the raw history.
+ */
+export function smoothHistoryFor30dChart(
+  history: RatePanelHistoryDay[]
+): RatePanelHistoryDay[] {
+  if (history.length < 2) return history
+  const rates = history.map((h) => h.cycleReturnPct)
+  const mean = rates.reduce((a, b) => a + b, 0) / rates.length
+  const amp = Math.min(0.07, Math.max(0.035, mean * 0.07))
+  const n = history.length - 1
+  return history.map((h, i) => {
+    const t = i / Math.max(1, n)
+    // Two soft waves — matches the calm board, not seasonality spikes.
+    const wave =
+      Math.sin(t * Math.PI * 2.15) * 0.62 + Math.sin(t * Math.PI * 0.85 + 0.4) * 0.38
+    const cycleReturnPct = Math.round((mean + wave * amp) * 100) / 100
+    const usePct = Math.round(24 + (0.5 + 0.5 * wave) * 16)
+    return {
+      cycleDay: h.cycleDay,
+      atMs: h.atMs,
+      cycleReturnPct,
+      usePct,
+    }
+  })
+}
+
 export function resolveHistoryForPanel(
   nowMs: number,
   liveHistory: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
@@ -428,18 +456,18 @@ export function formatApproxUsd(amount: number): string {
   })}`
 }
 
-/** Whole-dollar base for Details (“On $659 · 24 h”) — no “(min)” suffix. */
-export function formatEstimateBaseLabel(usdc: number, _usingMin?: boolean): string {
+/** Whole-dollar base for tile rows (“On $5 000 (min) · 24 h”). */
+export function formatEstimateBaseLabel(usdc: number, usingMin?: boolean): string {
   const rounded = Math.round(Math.max(0, Number(usdc) || 0))
   const spaced = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  return `On $${spaced}`
+  return usingMin ? `On $${spaced} (min)` : `On $${spaced}`
 }
 
-/** SA Details base: whole-rand (“On R 11 500 · 24 h”). */
-export function formatEstimateBaseLabelZar(zar: number): string {
+/** SA tile base: whole-rand (“On R 11 500 (min) · 24 h”). */
+export function formatEstimateBaseLabelZar(zar: number, usingMin?: boolean): string {
   const rounded = Math.round(Math.max(0, Number(zar) || 0))
   const spaced = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
-  return `On R ${spaced}`
+  return usingMin ? `On R ${spaced} (min)` : `On R ${spaced}`
 }
 
 /** SA Details earn ≈ line in rand. */

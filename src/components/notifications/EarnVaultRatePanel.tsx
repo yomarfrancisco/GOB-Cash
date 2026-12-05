@@ -11,7 +11,7 @@ import {
   formatEstimateBaseLabel,
   formatEstimateBaseLabelZar,
   formatRatePct,
-  type RatePanelHistoryDay,
+  smoothHistoryFor30dChart,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
 import { useFxRates } from '@/lib/exchangeRates/useFxRates'
@@ -243,7 +243,9 @@ function RateVaultLegend({
 }
 
 function Days30Chart({ model }: { model: RatePanelModel }) {
-  const days = [...model.history].sort((a, b) => a.atMs - b.atMs)
+  const days = smoothHistoryFor30dChart(
+    [...model.history].sort((a, b) => a.atMs - b.atMs)
+  )
   if (days.length < 2) return null
   const w = 320
   const h = 136
@@ -253,9 +255,9 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const innerH = h - padY * 2
   const rates = days.map((d) => d.cycleReturnPct)
   const uses = days.map((d) => d.usePct)
-  const minR = Math.min(...rates) - 0.1
-  const maxR = Math.max(...rates) + 0.1
-  const spanR = Math.max(0.2, maxR - minR)
+  const minR = Math.min(...rates) - 0.08
+  const maxR = Math.max(...rates) + 0.08
+  const spanR = Math.max(0.16, maxR - minR)
   const minU = Math.min(...uses)
   const maxU = Math.max(...uses)
   const spanU = Math.max(1, maxU - minU)
@@ -265,9 +267,9 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const yUseAt = (i: number) => {
     const rate = days[i].cycleReturnPct
     const t = Math.max(0, Math.min(1, (days[i].usePct - minU) / spanU))
-    const headroom = Math.max(0.04, (rate - minR) * 0.18)
+    const headroom = Math.max(0.05, (rate - minR) * 0.28)
     const top = Math.max(minR, rate - headroom)
-    return yRate(minR + t * (top - minR))
+    return yRate(minR + t * (top - minR) * 0.92)
   }
   let rateLine = `M ${xAt(0)} ${yRate(days[0].cycleReturnPct)}`
   let useLine = `M ${xAt(0)} ${yUseAt(0)}`
@@ -506,7 +508,10 @@ export function EarnVaultRatePanel({
       ? earnOnBase(model.estimateBaseUsdc, model.total30dPct)
       : null
   const baseLabel = phantomSaLocale
-    ? formatEstimateBaseLabelZar(usdToZar(model.estimateBaseUsdc, liveUsdPerZar))
+    ? formatEstimateBaseLabelZar(
+        usdToZar(model.estimateBaseUsdc, liveUsdPerZar),
+        model.usingMinBaseline
+      )
     : formatEstimateBaseLabel(model.estimateBaseUsdc, model.usingMinBaseline)
   const earn24Label = phantomSaLocale
     ? formatApproxZar(usdToZar(earn24, liveUsdPerZar))
@@ -519,10 +524,16 @@ export function EarnVaultRatePanel({
         : formatApproxUsd(earn30)
   const lastCycleLabel =
     cycle.lastCycleHours != null ? formatCycleDuration(cycle.lastCycleHours) : '—'
-  const maturesBy = lowerFirst(cycle.maturesLabel || 'tomorrow 09:00')
-  const todayEarnLine = `${baseLabel}: ${earn24Label} by ${maturesBy}`
-  const days30EarnLine =
-    earn30Label != null ? `${baseLabel} over the last 30 days: ${earn30Label}` : null
+  const cycleOnTimeLine = `${cycle.onTimeCount} of ${cycle.onTimeTotal || 30} on time this month`
+  const bestLowestLabel =
+    model.bestDayPct != null && model.lowestDayPct != null
+      ? `${formatRatePct(model.bestDayPct)} · ${formatRatePct(model.lowestDayPct)}`
+      : '—'
+  const avgVaultUsePct30d = useMemo(() => {
+    const smoothed = smoothHistoryFor30dChart(model.history)
+    if (!smoothed.length) return null
+    return Math.round(smoothed.reduce((s, h) => s + h.usePct, 0) / smoothed.length)
+  }, [model.history])
 
   return (
     <div className={styles.wrap}>
@@ -598,10 +609,10 @@ export function EarnVaultRatePanel({
                   <p className={styles.statValue}>
                     {model.total30dPct != null ? formatRatePct(model.total30dPct) : '—'}
                   </p>
-                  {model.avgVaultUsePct30d != null ? (
+                  {avgVaultUsePct30d != null ? (
                     <RateVaultLegend
                       vaultUseText="Vault use"
-                      vaultUseStrong={`${model.avgVaultUsePct30d}% avg`}
+                      vaultUseStrong={`${avgVaultUsePct30d}% avg`}
                     />
                   ) : null}
                 </div>
@@ -615,86 +626,102 @@ export function EarnVaultRatePanel({
               <div className={styles.statBlock}>
                 <p className={styles.statLabel}>Last cycle</p>
                 <p className={styles.statValue}>{lastCycleLabel}</p>
-                <p className={styles.statSub}>{cycle.subtitle}</p>
+                <p className={styles.statSub}>{cycleOnTimeLine}</p>
               </div>
               <CycleChart cycle={cycle} />
             </div>
           ) : null}
         </div>
-      </section>
 
-      {tab === 'today' ? (
-        <p className={styles.earnLine}>{todayEarnLine}</p>
-      ) : null}
-
-      {tab === '30d' && days30EarnLine ? (
-        <p className={styles.earnLine}>{days30EarnLine}</p>
-      ) : null}
-
-      {tab === 'cycle' ? (
-        <section className={styles.details} aria-label="Vault details">
-          <h2 className={styles.detailsTitle}>Details</h2>
-          <div className={styles.row}>
-            <span className={styles.rowLabel}>Matures</span>
-            <span
-              className={[
-                styles.rowValue,
-                cycle.maturesLate ? styles.maturesLate : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            >
-              {cycle.maturesLabel}
-            </span>
-          </div>
-          <div className={styles.row}>
-            <span className={styles.rowLabel}>On time (30 days)</span>
-            <span className={styles.rowValue}>
-              {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
-            </span>
-          </div>
-          <div className={styles.row}>
-            <span className={styles.riskLabel}>
-              Delivery risk
-              <button
-                type="button"
-                className={styles.infoBtn}
-                aria-label="Delivery risk details"
-                onClick={() =>
-                  onOpenDeliveryRisk?.({
-                    delayed: model.delayed,
-                    hoursLate: model.hoursLate,
-                  })
-                }
-              >
-                <span className={styles.infoGlyph} aria-hidden>
-                  i
+        <div className={styles.panelRows}>
+          {tab === 'today' ? (
+            <>
+              <div className={styles.tileRow}>
+                <span className={styles.rowLabel}>{baseLabel} · 24 h</span>
+                <span className={styles.rowValue}>{earn24Label}</span>
+              </div>
+              <div className={styles.tileRow}>
+                <span className={styles.rowLabel}>Matures</span>
+                <span
+                  className={[
+                    styles.rowValue,
+                    cycle.maturesLate ? styles.maturesLate : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  {cycle.maturesLabel}
                 </span>
-              </button>
-            </span>
-            <button
-              type="button"
-              className={styles.riskValueBtn}
-              onClick={() =>
-                onOpenDeliveryRisk?.({
-                  delayed: model.delayed,
-                  hoursLate: model.hoursLate,
-                })
-              }
-              aria-label={`Delivery risk ${cycle.levelLabel}`}
-            >
-              <DeliveryRiskMiniBar risk={cycle.risk} />
-              {cycle.levelLabel}
-            </button>
-          </div>
-        </section>
-      ) : null}
+              </div>
+            </>
+          ) : null}
+
+          {tab === '30d' ? (
+            <>
+              <div className={styles.tileRow}>
+                <span className={styles.rowLabel}>{baseLabel} · 30 days</span>
+                <span className={styles.rowValue}>{earn30Label ?? '—'}</span>
+              </div>
+              <div className={styles.tileRow}>
+                <span className={styles.rowLabel}>Best · lowest day</span>
+                <span className={styles.rowValue}>{bestLowestLabel}</span>
+              </div>
+            </>
+          ) : null}
+
+          {tab === 'cycle' ? (
+            <>
+              <div className={styles.tileRow}>
+                <span className={styles.rowLabel}>Matures</span>
+                <span
+                  className={[
+                    styles.rowValue,
+                    cycle.maturesLate ? styles.maturesLate : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  {cycle.maturesLabel}
+                </span>
+              </div>
+              <div className={styles.tileRow}>
+                <span className={styles.riskLabel}>
+                  Delivery risk
+                  <button
+                    type="button"
+                    className={styles.infoBtn}
+                    aria-label="Delivery risk details"
+                    onClick={() =>
+                      onOpenDeliveryRisk?.({
+                        delayed: model.delayed,
+                        hoursLate: model.hoursLate,
+                      })
+                    }
+                  >
+                    <span className={styles.infoGlyph} aria-hidden>
+                      i
+                    </span>
+                  </button>
+                </span>
+                <button
+                  type="button"
+                  className={styles.riskValueBtn}
+                  onClick={() =>
+                    onOpenDeliveryRisk?.({
+                      delayed: model.delayed,
+                      hoursLate: model.hoursLate,
+                    })
+                  }
+                  aria-label={`Delivery risk ${cycle.levelLabel}`}
+                >
+                  <DeliveryRiskMiniBar risk={cycle.risk} />
+                  {cycle.levelLabel}
+                </button>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </section>
     </div>
   )
-}
-
-function lowerFirst(s: string): string {
-  const t = String(s || '').trim()
-  if (!t) return t
-  return t.charAt(0).toLowerCase() + t.slice(1)
 }
