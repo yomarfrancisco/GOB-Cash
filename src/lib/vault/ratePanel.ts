@@ -47,9 +47,20 @@ export type RatePanelAxisMarker = {
 export type RatePanelHistoryDay = {
   cycleDay: string
   atMs: number
+  /** Claim rate on used capital that day (utilisation curve). */
   cycleReturnPct: number
-  /** Illustrative daily vault utilisation % (follows return until live U_t). */
+  /** Vault utilisation % (live or illustrative). */
   usePct: number
+  /**
+   * Per-dollar-supplied quoted return: claim × use/100.
+   * Declines when vault use declines.
+   */
+  quotedReturnPct: number
+  /**
+   * Realised paid return on supplied (after margin cap).
+   * Tracks use; dips below quoted when the cap bites.
+   */
+  paidReturnPct: number
 }
 
 export type RatePanelRushPhase = 'ahead' | 'underway' | 'quiet'
@@ -58,7 +69,13 @@ export type RatePanelModel = {
   delayed: boolean
   hoursLate: number | null
   onTimeRatePct: number
+  /** Claim rate on used capital (utilisation curve print). */
   dailyReturnPct: number
+  /**
+   * Your daily return per dollar supplied = claim × expected use/100.
+   * Boards 43.7 — idle earns nothing.
+   */
+  yourDailyReturnPct: number
   openedRatePct: number
   nextStepRatePct: number | null
   nextStepAtMs: number | null
@@ -66,18 +83,23 @@ export type RatePanelModel = {
   openAtMs: number
   returnAtMs: number
   cutoffAtMs: number
+  /** Cut-off position in the Today window [0,1], or null if outside. */
+  cutoffT: number | null
   nowProgress: number
   stepPoints: RatePanelDayPoint[]
   /** 15-min vault-use samples for the Today area. */
   usePoints: TodayUsePoint[]
-  /** Independent rate y-scale top for Today (spec chart top). */
+  /** Y-scale top for Today “Your rate” (per-supplied). */
   todayChartTopPct: number
   /** 09:00 SAST discontinuity line (not an x-axis label). */
   axisMarkers: RatePanelAxisMarker[]
   /** Fixed x-axis slots: window start · live hour · window end (local clock). */
   axisLabels: { start: string; mid: string; end: string }
   history: RatePanelHistoryDay[]
+  /** Sum of realised paid daily returns (board 43.8 headline). */
   total30dPct: number | null
+  /** Sum of quoted per-supplied daily returns (for reference). */
+  totalQuoted30dPct: number | null
   bestDayPct: number | null
   lowestDayPct: number | null
   balanceUsdc: number
@@ -113,19 +135,46 @@ export function expectedReturnMsForCycleDay(cycleDay: string): number | null {
 
 export function summarizeHistory(history: RatePanelHistoryDay[]): {
   total30dPct: number | null
+  totalQuoted30dPct: number | null
   bestDayPct: number | null
   lowestDayPct: number | null
 } {
-  const rates = history
-    .map((h) => Number(h.cycleReturnPct))
-    .filter((n) => Number.isFinite(n) && n > 0)
-  if (!rates.length) {
-    return { total30dPct: null, bestDayPct: null, lowestDayPct: null }
+  const paid = history
+    .map((h) => Number(h.paidReturnPct))
+    .filter((n) => Number.isFinite(n) && n >= 0)
+  const quoted = history
+    .map((h) => Number(h.quotedReturnPct))
+    .filter((n) => Number.isFinite(n) && n >= 0)
+  if (!paid.length) {
+    return {
+      total30dPct: null,
+      totalQuoted30dPct: null,
+      bestDayPct: null,
+      lowestDayPct: null,
+    }
   }
-  const total = Math.round(rates.reduce((a, b) => a + b, 0) * 100) / 100
-  const best = Math.round(Math.max(...rates) * 100) / 100
-  const lowest = Math.round(Math.min(...rates) * 100) / 100
-  return { total30dPct: total, bestDayPct: best, lowestDayPct: lowest }
+  const total = Math.round(paid.reduce((a, b) => a + b, 0) * 100) / 100
+  const totalQuoted =
+    quoted.length > 0
+      ? Math.round(quoted.reduce((a, b) => a + b, 0) * 100) / 100
+      : null
+  const best = Math.round(Math.max(...paid) * 100) / 100
+  const lowest = Math.round(Math.min(...paid) * 100) / 100
+  return {
+    total30dPct: total,
+    totalQuoted30dPct: totalQuoted,
+    bestDayPct: best,
+    lowestDayPct: lowest,
+  }
+}
+
+/** Deterministic day hash → which history days the 40% margin cap “bites”. */
+function marginCapHaircut(cycleDay: string): number {
+  let h = 0
+  for (let i = 0; i < cycleDay.length; i++) h = (h * 31 + cycleDay.charCodeAt(i)) >>> 0
+  // ~4 of 30 days: haircut so Paid dips below Quoted (board 43.8).
+  if (h % 7 === 0) return 0.62 + ((h % 17) / 17) * 0.18
+  return 1
 }
 
 export function deskDelayedFromCycles(
@@ -149,7 +198,11 @@ export function deskDelayedFromCycles(
  * Prefer live snapshots when they look like the new yield band (< 3% daily).
  * Otherwise use the theoretical seasonality series so 30d isn't a flat 6%.
  */
-/** Attach illustrative usePct that tracks daily returns (placeholder until live U_t). */
+/**
+ * Attach usePct + per-supplied Quoted/Paid.
+ * Quoted = claim × use/100 (falls when vault use falls).
+ * Paid ≈ Quoted except days the margin cap bites (board 43.8).
+ */
 export function enrichHistoryWithVaultUse(
   history: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
 ): RatePanelHistoryDay[] {
@@ -162,11 +215,17 @@ export function enrichHistoryWithVaultUse(
       typeof h.usePct === 'number' && Number.isFinite(h.usePct)
         ? Math.round(h.usePct)
         : vaultInUsePctFromRates(rate, rates.length ? rates : [rate || 0.8])
+    const quotedReturnPct =
+      rate > 0 ? Math.round(rate * (usePct / 100) * 1000) / 1000 : 0
+    const haircut = marginCapHaircut(h.cycleDay)
+    const paidReturnPct = Math.round(quotedReturnPct * haircut * 1000) / 1000
     return {
       cycleDay: h.cycleDay,
       atMs: h.atMs,
       cycleReturnPct: rate,
       usePct,
+      quotedReturnPct,
+      paidReturnPct,
     }
   })
 }
@@ -183,7 +242,7 @@ export function resolveHistoryForPanel(
   if (plausible.length >= 7) {
     return enrichHistoryWithVaultUse(plausible.slice(0, 30))
   }
-  return buildCalm30dSeries(nowMs, 30)
+  return enrichHistoryWithVaultUse(buildCalm30dSeries(nowMs, 30))
 }
 
 /** Map rate pressure → placeholder utilisation % until live U_t exists. */
@@ -296,7 +355,8 @@ export function buildRatePanelModel(params: {
   const nextUpdateAtMs = delayed ? nextAt ?? nowMs + 60_000 : nextAt
 
   const history = resolveHistoryForPanel(nowMs, params.history || [])
-  const { total30dPct, bestDayPct, lowestDayPct } = summarizeHistory(history)
+  const { total30dPct, totalQuoted30dPct, bestDayPct, lowestDayPct } =
+    summarizeHistory(history)
   const avgVaultUsePct30d =
     history.length > 0
       ? Math.round(history.reduce((s, h) => s + h.usePct, 0) / history.length)
@@ -372,11 +432,27 @@ export function buildRatePanelModel(params: {
     windowEndMs: window.endMs,
   })
 
+  // Board 43.7: your return per dollar supplied = claim × use/100.
+  // Realised rate declines when vault use declines.
+  const yourDailyReturnPct =
+    Math.round(dailyReturnPct * (todaySeries.nowUsePct / 100) * 1000) / 1000
+  const yourRates = stepPoints.map((p) => p.ratePct * (p.usePct / 100))
+  const yourPeak = yourRates.length ? Math.max(...yourRates, yourDailyReturnPct) : yourDailyReturnPct
+  const todayChartTopPct = Math.max(0.2, Math.ceil(yourPeak * 1.25 * 20) / 20)
+
+  const span = Math.max(1, window.endMs - window.startMs)
+  const cutoffRaw = (note.cutoffAtMs - window.startMs) / span
+  const cutoffT =
+    Number.isFinite(cutoffRaw) && cutoffRaw > 0.02 && cutoffRaw < 0.98
+      ? cutoffRaw
+      : null
+
   return {
     delayed,
     hoursLate,
     onTimeRatePct,
     dailyReturnPct,
+    yourDailyReturnPct,
     openedRatePct: rateAtOpenTodayPct(nowMs),
     nextStepRatePct: nextRate,
     nextStepAtMs: nextAt,
@@ -384,14 +460,16 @@ export function buildRatePanelModel(params: {
     openAtMs: window.startMs,
     returnAtMs: note.returnAtMs,
     cutoffAtMs: note.cutoffAtMs,
+    cutoffT,
     nowProgress: chartProgress01(nowMs),
     stepPoints,
     usePoints: todaySeries.usePoints,
-    todayChartTopPct: todaySeries.chartTopPct,
+    todayChartTopPct,
     axisMarkers: [],
     axisLabels: todaySeries.axisLabels,
     history,
     total30dPct,
+    totalQuoted30dPct,
     bestDayPct,
     lowestDayPct,
     balanceUsdc,

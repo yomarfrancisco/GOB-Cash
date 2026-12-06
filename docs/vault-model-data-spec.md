@@ -1,6 +1,7 @@
 # Vault pricing & risk — data specification
 
 **Audience:** engineers, product, and vault MCP agents.  
+**Facility definition (product / return / clock / risk):** [`docs/vault-facility-definition.md`](./vault-facility-definition.md) — wins over conflicting copy.  
 **Principle:** PAGA’s own logs are the spine. Free public sources fill benchmarks, calendars, FX, peg, network health, and sovereign/bank context. Do **not** show “Sample data” badges in the UI. Until a series has enough history, charts fall back quietly to the demand / AR(1) models in `rateChartSeries.ts`.
 
 **Canonical collections** live in Firestore unless noted. MCP tools that expose them are listed per row.

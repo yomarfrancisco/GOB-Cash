@@ -219,6 +219,7 @@
 }
 
 .legendRate,
+.legendQuoted,
 .legendForecast {
   display: inline-flex;
   align-items: center;
@@ -238,11 +239,31 @@
   background: #18181b;
 }
 
+.legendQuotedLine {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px dashed #b0b0b6;
+}
+
 .legendForecastSwatch {
   width: 10px;
   height: 10px;
   border-radius: 2px;
   background: #c9c5bb;
+}
+
+.cutoffMark {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 0 2px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #8a8a92;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* Fixed track — labels sit under 09:00 / 15:00 SAST markers (local clock). */
