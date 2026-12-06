@@ -47,6 +47,8 @@ function db() {
 const PAIRING_TTL_MS = 15 * 60 * 1000
 /** Prefer mozpaga proxy — Cursor/Claude often 403 *.cloudfunctions.net. */
 const MCP_URL_PUBLIC = 'https://www.mozpaga.xyz/api/vault/mcp'
+const REST_URL_PUBLIC = 'https://www.mozpaga.xyz/api/vault/rest/v1'
+const OPENAPI_URL_PUBLIC = 'https://www.mozpaga.xyz/api/vault/rest/v1/openapi.json'
 /** Firebase twin (fallback if allowlisted). */
 const MCP_URL_FIREBASE =
   'https://us-central1-gobankless-dev.cloudfunctions.net/vault_mcpEarnAgent'
@@ -358,8 +360,12 @@ function buildPrompt(code: string, wallet: string): string {
     'You are my PAGA vault capital agent.',
     'Job: check capacity and my position; deposit/commit within my limits; withdraw only to the agent wallet.',
     '',
-    `HTTP tools (POST JSON): ${MCP_URL_PUBLIC}`,
+    '=== Endpoints (same key, same vault, same rules) ===',
+    `MCP (prefer — JSON-RPC initialize / tools/list / tools/call): ${MCP_URL_PUBLIC}`,
+    `REST OpenAPI: ${OPENAPI_URL_PUBLIC}`,
+    `REST base: ${REST_URL_PUBLIC}`,
     `Pairing code (15 min): ${code}`,
+    'Pair once, save api_key, use Authorization: Bearer <api_key> on both MCP and REST.',
     '',
     '=== Fund first (tell me this immediately) ===',
     `PAGA Solana USDC treasury (send SPL USDC here): ${VAULT_USDC_TREASURY}`,
@@ -368,15 +374,16 @@ function buildPrompt(code: string, wallet: string): string {
     'Call deposit_instructions (optional amountUsdc) right away — no SIWS needed — then give me treasury + solanaPayUrl so I can pay in Phantom. Confirmed deposits auto-commit.',
     '',
     '=== Connect ===',
-    `1) POST {"tool":"pair","code":"${code}","name":"Cursor"} (or "OpenClaw" / "Claude Code"). Save api_key.`,
-    '2) All later calls: Authorization: Bearer <api_key> and {"tool":"…"}.',
+    `1) Pair: MCP tools/call name=pair with {code:"${code}",name:"Cursor"} — or REST POST ${REST_URL_PUBLIC}/pair with the same JSON. Save api_key.`,
+    '2) Prefer MCP tool calls if the host registered the MCP URL; otherwise follow OpenAPI.',
+    'Legacy POST {\"tool\":\"…\"} on the MCP URL still works but is deprecated.',
     '',
-    '=== First-job tools (use these) ===',
-    'Reads: get_mandate, get_capacity, get_position, get_terms, get_withdrawal_status',
+    '=== First-job tools ===',
+    'Reads: get_mandate, get_capacity, get_position, get_terms, get_withdrawal / list withdrawals',
     'Wallet once: register_agent_wallet — if needsSiws, tell me to open PAGA Earn and tap Sign with Phantom. Never invent a signature.',
-    'Deposit: deposit_instructions (optional amountUsdc) → returns treasury + solanaPayUrl; I pay from the agent wallet.',
-    'Idle residual only: commit_to_cycle / supply',
-    'Withdraw idle/offered: request_withdrawal (SIWS). Destination is the agent/deposit wallet only — no destination field.',
+    'Deposit: deposit_instructions (optional amountUsdc) → treasury + solanaPayUrl.',
+    'Idle residual: commit_to_cycle. Withdraw: request_withdrawal (SIWS). Destination = agent wallet only.',
+    'POST writes: send Idempotency-Key (header or idempotencyKey field).',
     '',
     '=== Rules ===',
     `Preferred redeem / agent wallet hint: ${w}`,
@@ -873,6 +880,7 @@ const OAUTH_READ_TOOLS = new Set([
   'get_utilization',
   'get_withdrawal_status',
   'get_withdrawals',
+  'get_withdrawal',
   'get_cycle_history',
   'get_cycles',
   'get_cycle_risk',
@@ -888,7 +896,10 @@ const OAUTH_READ_TOOLS = new Set([
 function cors(res: functions.Response) {
   res.set('Access-Control-Allow-Origin', '*')
   res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-  res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+  res.set(
+    'Access-Control-Allow-Headers',
+    'Authorization, Content-Type, Accept, Idempotency-Key, Mcp-Session-Id'
+  )
 }
 
 /**
@@ -907,6 +918,11 @@ export const vault_mcpEarnAgent = functions
 
     try {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}
+      // Idempotency-Key header wins when body omits the field (REST + MCP facades).
+      const headerIdem = req.get('Idempotency-Key') || req.get('idempotency-key')
+      if (headerIdem && body.idempotencyKey == null) {
+        body.idempotencyKey = String(headerIdem)
+      }
       const tool = String(body.tool || body.method || req.query.tool || '').replace(/^tools\//, '')
 
       // Pairing: exchange single-use code for scoped API key (no prior Bearer).
@@ -985,11 +1001,13 @@ export const vault_mcpEarnAgent = functions
           agent_name: name,
           mandate,
           mcp_server: MCP_URL_PUBLIC,
+          rest_base: REST_URL_PUBLIC,
+          openapi: OPENAPI_URL_PUBLIC,
           treasury: VAULT_USDC_TREASURY,
           mint: VAULT_USDC_MINT,
           fundFirst:
             'Tell the human the treasury address and call deposit_instructions for solanaPayUrl before expecting a funded position.',
-          note: 'Store api_key securely. Use Authorization: Bearer <api_key> for tools.',
+          note: 'Store api_key securely. Same key for MCP and REST. Authorization: Bearer <api_key>.',
         })
         return
       }
@@ -1067,6 +1085,28 @@ export const vault_mcpEarnAgent = functions
 
       if (tool === 'get_withdrawal_status' || tool === 'get_withdrawals') {
         res.status(200).json(await withdrawalStatusPayload(uid))
+        return
+      }
+
+      if (tool === 'get_withdrawal') {
+        const id = String(body.id || body.withdrawalId || req.query.id || '').trim()
+        if (!id) {
+          res.status(400).json({ error: 'id required' })
+          return
+        }
+        const all = await withdrawalStatusPayload(uid)
+        const pending = all.pending as { id?: string } | null
+        const fromRecent = (all.recent || []).find(
+          (w: { id?: string }) => String(w.id || '') === id
+        )
+        const fromPending =
+          pending && String(pending.id || '') === id ? pending : null
+        const withdrawal = fromRecent || fromPending
+        if (!withdrawal) {
+          res.status(404).json({ ok: false, error: 'Withdrawal not found', id })
+          return
+        }
+        res.status(200).json({ ok: true, withdrawal })
         return
       }
 
@@ -1383,6 +1423,7 @@ export const vault_mcpEarnAgent = functions
           'get_terms',
           'get_capacity',
           'get_withdrawal_status',
+          'get_withdrawal',
           'get_cycle_history',
           'get_cycle_risk',
           'get_risk_disclosure',

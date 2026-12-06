@@ -124,8 +124,11 @@ Do not shorten this to “delivery risk” alone — that reads as operational d
 
 ## 6. Agency surface
 
-- MCP tools for capacity, position, terms, cycles, float series, market risk.
-- Writes: pairing + mandate + **SIWS**.
+- **One facility, two transports** (same Bearer key, same handlers):
+  - MCP: `https://www.mozpaga.xyz/api/vault/mcp` (JSON-RPC `initialize` / `tools/list` / `tools/call`; legacy `{tool}` deprecated alias)
+  - REST: `https://www.mozpaga.xyz/api/vault/rest/v1` + `openapi.json`
+- Copy prompt lists MCP URL + OpenAPI URL — no duplicated curl encyclopedias.
+- Writes: pairing + mandate + **SIWS**; **`Idempotency-Key`** on POST writes; withdrawals addressable by id.
 - Destination for withdrawals: deposit / agent wallet only.
 
 ---

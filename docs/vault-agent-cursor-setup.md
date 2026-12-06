@@ -3,70 +3,58 @@
 **Job:** check capacity and your position; deposit/commit within your limits; withdraw only to the agent wallet.
 
 **Facility definition:** [`docs/vault-facility-definition.md`](./vault-facility-definition.md) (return rule, clock, risk line).  
-**Data model (pricing / risk feeds):** [`docs/vault-model-data-spec.md`](./vault-model-data-spec.md). Agents: MCP `get_data_catalog`, `get_float_series`, `get_market_risk`.
+**Data model (pricing / risk feeds):** [`docs/vault-model-data-spec.md`](./vault-model-data-spec.md).
 
-Always prefer **`https://www.mozpaga.xyz/api/vault/mcp`**. Do not call `*.cloudfunctions.net` first — many agent hosts return **403**.
+**Same key, same vault, same rules** — two transports:
+
+| Transport | URL |
+|---|---|
+| **MCP** (prefer) | `https://www.mozpaga.xyz/api/vault/mcp` — JSON-RPC `initialize` / `tools/list` / `tools/call` |
+| **REST OpenAPI** | `https://www.mozpaga.xyz/api/vault/rest/v1/openapi.json` |
+| **REST base** | `https://www.mozpaga.xyz/api/vault/rest/v1` |
+
+Do not call `*.cloudfunctions.net` first — many agent hosts return **403**.
+
+Legacy `POST { "tool": "…" }` on the MCP URL still works but is **deprecated**.
 
 ## In the app
 
 1. Open **Earn / vault** (ghost).
 2. Tap the FAB → **Copy prompt**.
-3. Paste into Cursor, OpenClaw, or Claude Code.
+3. Paste into Cursor, OpenClaw, or Claude Code. Register the MCP URL if the host supports MCP servers; otherwise follow OpenAPI.
 
-## Cursor happy path (manual)
+## Connect (once)
 
-Use a small USDC amount (e.g. **10–25**) under your mandate max.
+Pairing code is in the Copy prompt (15 min).
+
+**MCP**
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pair","arguments":{"code":"ABCD-EFGH","name":"Cursor"}}}
+```
+
+**REST**
 
 ```bash
-BASE=https://www.mozpaga.xyz/api/vault/mcp
-CODE=ABCD-EFGH   # from Copy prompt
-NAME=Cursor
-
-# 1) Pair
-curl -sS -X POST "$BASE" -H 'content-type: application/json' \
-  -d "{\"tool\":\"pair\",\"code\":\"$CODE\",\"name\":\"$NAME\"}"
-# → save api_key
-
-KEY=paga_…
-
-# 2) Reads
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"get_mandate"}'
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"get_capacity"}'
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"get_position"}'
-
-# 3) Register agent wallet (SIWS)
-# First call returns needsSiws + challenge.message — sign with the Solana agent wallet, then:
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"register_agent_wallet","address":"<AGENT_PUBKEY>","message":"<challenge.message>","signature":"<base58>"}'
-
-# 4) Deposit intent (no SIWS) → tell human treasury + pay solanaPayUrl in Phantom (auto-commits on confirm)
-# Treasury is also in the Copy prompt, GET /, pair, get_mandate, and get_terms.
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"deposit_instructions","amountUsdc":10}'
-
-# 5) Confirm position, then withdraw idle (SIWS again if challenged)
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"get_position"}'
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"request_withdrawal","amountUsdc":10,"idempotencyKey":"demo-withdraw-1"}'
-curl -sS -X POST "$BASE" -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"tool":"get_withdrawal_status"}'
+curl -sS -X POST https://www.mozpaga.xyz/api/vault/rest/v1/pair \
+  -H 'content-type: application/json' \
+  -d '{"code":"ABCD-EFGH","name":"Cursor"}'
 ```
+
+Save `api_key`. All later calls: `Authorization: Bearer <api_key>`.
+
+## Writes
+
+Send **`Idempotency-Key`** on every POST write (header preferred; `idempotencyKey` in JSON also accepted).
+
+Withdrawals: `POST /rest/v1/withdrawals` then `GET /rest/v1/withdrawals/{id}` (or MCP `get_withdrawal` with `{id}`).
 
 ## SIWS / Sign with Phantom
 
-When the agent proposes a write, PAGA stores a **pending SIWS** challenge on your vault agent.
+When a write returns `needsSiws`:
 
-1. Cursor says: open PAGA Earn → **Sign with Phantom**
-2. On Earn, the sheet opens → Phantom’s sign prompt appears in the browser
-3. After you approve, PAGA completes the action (register wallet, deposit intent, withdraw, …)
-
-No pasting signatures into Cursor. Use desktop Chrome/Brave with the Phantom extension, or Phantom’s in-app browser.
-
-Until a wallet is registered, Bearer-only writes are allowed (transition). Prefer registering first so withdraws stay tied to the agent wallet.
+1. Open PAGA Earn → **Sign with Phantom**
+2. Do not invent or paste signatures into chat
 
 ## What not to do
 
