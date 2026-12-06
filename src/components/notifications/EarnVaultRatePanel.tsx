@@ -14,7 +14,6 @@ import {
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
 import { thirtyDayChartTopPct } from '@/lib/vault/rateChartSeries'
-import { DELIVERY_NOTE } from '@/lib/vault/deliveryNote'
 import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { usdToZar } from '@/lib/mznZar'
 import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
@@ -84,6 +83,7 @@ function mapHistory(raw: unknown): {
     ...recent,
     ...(obj.opportunity ? [obj.opportunity] : []),
   ]
+  // External USDC fill — used only to lift residual above bank base (never replace it).
   const liveUseSamples: FloatSample[] = []
   for (const s of Array.isArray(obj.floatSeries) ? obj.floatSeries : []) {
     const atMs = Number(s.atMs)
@@ -111,7 +111,7 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const padTop = 10
   const padBottom = 4
   const plotH = h - padTop - padBottom
-  const chartTop = model.todayChartTopPct || 0.6
+  const chartTop = model.todayChartTopPct || 1.3
   const xAt = (t: number) => padX + t * w
   const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
   const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
@@ -119,18 +119,15 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const rates = model.stepPoints
   const uses = model.usePoints?.length ? model.usePoints : model.stepPoints
   const baseY = padTop + plotH
-  // Board 43.7: line is your rate (claim × use/100) — declines when use declines.
-  const yourPct = (p: { ratePct: number; usePct: number }) =>
-    p.ratePct * (p.usePct / 100)
 
   const steppedRatePath = (fromT: number, toT: number) => {
     const seg = rates.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
     if (seg.length < 1) return ''
-    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yRate(yourPct(seg[0]))}`
+    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yRate(seg[0].ratePct)}`
     for (let i = 1; i < seg.length; i++) {
       const prev = seg[i - 1]
       const cur = seg[i]
-      d += ` L ${xAt(cur.t)} ${yRate(yourPct(prev))} L ${xAt(cur.t)} ${yRate(yourPct(cur))}`
+      d += ` L ${xAt(cur.t)} ${yRate(prev.ratePct)} L ${xAt(cur.t)} ${yRate(cur.ratePct)}`
     }
     return d
   }
@@ -153,10 +150,8 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
     ? `${pastRatePath} L ${xAt(pastEnd)} ${baseY} L ${xAt(0)} ${baseY} Z`
     : ''
   const nowX = xAt(nowT)
-  const nowY = yRate(model.yourDailyReturnPct)
+  const nowY = yRate(model.dailyReturnPct)
   const nowFill = delayed ? '#9A5B0C' : '#AB9FF2'
-  const cutoffT = model.cutoffT
-  const cutoffX = cutoffT != null ? xAt(cutoffT) : null
 
   return (
     <div className={styles.chartStage}>
@@ -193,16 +188,6 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
               strokeLinecap="butt"
             />
           ) : null}
-          {cutoffX != null ? (
-            <line
-              x1={cutoffX}
-              x2={cutoffX}
-              y1={padTop}
-              y2={baseY}
-              stroke="#C4C4C8"
-              strokeWidth="1.1"
-            />
-          ) : null}
           <line
             x1={nowX}
             x2={nowX}
@@ -221,15 +206,6 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
             strokeWidth="2.5"
           />
         </svg>
-        {cutoffT != null ? (
-          <span
-            className={styles.cutoffMark}
-            style={{ left: `${cutoffT * 100}%` }}
-            aria-hidden
-          >
-            15:00 cut-off
-          </span>
-        ) : null}
       </div>
       <div className={styles.axisRow} aria-hidden>
         <span>{model.axisLabels.start}</span>
@@ -241,11 +217,9 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
 }
 
 function RateVaultLegend({
-  rateLabel = 'Your rate',
   vaultUseText,
   vaultUseStrong,
 }: {
-  rateLabel?: string
   vaultUseText: string
   vaultUseStrong: string
 }) {
@@ -253,35 +227,11 @@ function RateVaultLegend({
     <div className={styles.chartLegend} aria-hidden>
       <span className={styles.legendRate}>
         <span className={styles.legendRateLine} />
-        {rateLabel}
+        Rate
       </span>
       <span className={styles.legendForecast}>
         <span className={styles.legendForecastSwatch} />
         {vaultUseText}{' '}
-        <span className={styles.legendUsePct}>{vaultUseStrong}</span>
-      </span>
-    </div>
-  )
-}
-
-function PaidQuotedLegend({
-  vaultUseStrong,
-}: {
-  vaultUseStrong: string
-}) {
-  return (
-    <div className={styles.chartLegend} aria-hidden>
-      <span className={styles.legendRate}>
-        <span className={styles.legendRateLine} />
-        Paid
-      </span>
-      <span className={styles.legendQuoted}>
-        <span className={styles.legendQuotedLine} />
-        Quoted
-      </span>
-      <span className={styles.legendForecast}>
-        <span className={styles.legendForecastSwatch} />
-        Vault use{' '}
         <span className={styles.legendUsePct}>{vaultUseStrong}</span>
       </span>
     </div>
@@ -297,19 +247,16 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const padTop = 10
   const padBottom = 4
   const plotH = h - padTop - padBottom
-  // Board 43.8: Paid (solid) vs Quoted (dashed) on per-supplied scale.
-  const rates = days.flatMap((d) => [d.paidReturnPct, d.quotedReturnPct])
+  const rates = days.map((d) => d.cycleReturnPct)
   const chartTop = thirtyDayChartTopPct(rates)
   const xAt = (i: number) => padX + (i / Math.max(1, days.length - 1)) * w
   const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
   const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
   const baseY = padTop + plotH
-  let paidLine = `M ${xAt(0)} ${yRate(days[0].paidReturnPct)}`
-  let quotedLine = `M ${xAt(0)} ${yRate(days[0].quotedReturnPct)}`
+  let rateLine = `M ${xAt(0)} ${yRate(days[0].cycleReturnPct)}`
   let useLine = `M ${xAt(0)} ${yUse(days[0].usePct)}`
   for (let i = 1; i < days.length; i++) {
-    paidLine += ` L ${xAt(i)} ${yRate(days[i].paidReturnPct)}`
-    quotedLine += ` L ${xAt(i)} ${yRate(days[i].quotedReturnPct)}`
+    rateLine += ` L ${xAt(i)} ${yRate(days[i].cycleReturnPct)}`
     useLine += ` L ${xAt(i)} ${yUse(days[i].usePct)}`
   }
   const useArea = `${useLine} L ${xAt(days.length - 1)} ${baseY} L ${xAt(0)} ${baseY} Z`
@@ -335,16 +282,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
         >
           <path d={useArea} fill="rgba(201, 197, 187, 0.5)" stroke="none" />
           <path
-            d={quotedLine}
-            fill="none"
-            stroke="#B0B0B6"
-            strokeWidth="1.8"
-            strokeDasharray="4 3.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-          <path
-            d={paidLine}
+            d={rateLine}
             fill="none"
             stroke="#18181B"
             strokeWidth="2.2"
@@ -353,7 +291,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
           />
           <circle
             cx={xAt(days.length - 1)}
-            cy={yRate(last.paidReturnPct)}
+            cy={yRate(last.cycleReturnPct)}
             r="5"
             fill="#AB9FF2"
             stroke="#FFFFFF"
@@ -557,8 +495,7 @@ export function EarnVaultRatePanel({
       ? fxRates.rates.USD
       : 0
 
-  // Board 43.7 / 43.8: earn on per-supplied realised rates (idle earns nothing).
-  const earn24 = earnOnBase(model.estimateBaseUsdc, model.yourDailyReturnPct)
+  const earn24 = earnOnBase(model.estimateBaseUsdc, model.dailyReturnPct)
   const earn30 =
     model.total30dPct != null
       ? earnOnBase(model.estimateBaseUsdc, model.total30dPct)
@@ -580,7 +517,6 @@ export function EarnVaultRatePanel({
         : formatApproxUsd(earn30)
   const lastCycleLabel =
     cycle.lastCycleHours != null ? formatCycleDuration(cycle.lastCycleHours) : '—'
-  const joinByLabel = `By ${String(DELIVERY_NOTE.cutoffTime.hour).padStart(2, '0')}:${String(DELIVERY_NOTE.cutoffTime.minute).padStart(2, '0')}`
 
   return (
     <div className={styles.wrap}>
@@ -630,18 +566,17 @@ export function EarnVaultRatePanel({
           {tab === 'today' ? (
             <div className={styles.tabPane}>
               <div className={styles.statBlock}>
-                <p className={styles.statLabel}>Your daily return</p>
+                <p className={styles.statLabel}>Daily return</p>
                 <div className={styles.statValueRow}>
-                  <p className={styles.statValue}>{formatRatePct(model.yourDailyReturnPct)}</p>
+                  <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
                   <RateVaultLegend
-                    rateLabel="Your rate"
                     vaultUseText="Vault use"
-                    vaultUseStrong={`${model.expectedCycleUsePct}%`}
+                    vaultUseStrong={`${model.vaultInUsePct}%`}
                   />
                 </div>
                 {model.delayed ? (
                   <p className={styles.lateLine}>
-                    Claim {formatRatePct(model.dailyReturnPct)} on used · deliveries late.
+                    Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.
                   </p>
                 ) : null}
               </div>
@@ -652,13 +587,14 @@ export function EarnVaultRatePanel({
           {tab === '30d' ? (
             <div className={styles.tabPane}>
               <div className={styles.statBlock}>
-                <p className={styles.statLabel}>Paid, last 30 days</p>
+                <p className={styles.statLabel}>Last 30 days</p>
                 <div className={styles.statValueRow}>
                   <p className={styles.statValue}>
                     {model.total30dPct != null ? formatRatePct(model.total30dPct) : '—'}
                   </p>
                   {model.avgVaultUsePct30d != null ? (
-                    <PaidQuotedLegend
+                    <RateVaultLegend
+                      vaultUseText="Vault use"
                       vaultUseStrong={`${model.avgVaultUsePct30d}% avg`}
                     />
                   ) : null}
@@ -673,11 +609,7 @@ export function EarnVaultRatePanel({
               <div className={styles.statBlock}>
                 <p className={styles.statLabel}>Last cycle</p>
                 <p className={styles.statValue}>{lastCycleLabel}</p>
-                <p className={styles.statSub}>
-                  {cycle.onTimeTotal > 0
-                    ? `${cycle.onTimeCount} of ${cycle.onTimeTotal} on time this month`
-                    : cycle.subtitle}
-                </p>
+                <p className={styles.statSub}>{cycle.subtitle}</p>
               </div>
               <CycleChart cycle={cycle} />
             </div>
@@ -709,10 +641,6 @@ export function EarnVaultRatePanel({
         <section className={styles.details} aria-label="Vault details">
           <h2 className={styles.detailsTitle}>Details</h2>
           <div className={styles.row}>
-            <span className={styles.rowLabel}>Join today&apos;s cycle</span>
-            <span className={styles.rowValue}>{joinByLabel}</span>
-          </div>
-          <div className={styles.row}>
             <span className={styles.rowLabel}>Matures</span>
             <span
               className={[
@@ -723,6 +651,12 @@ export function EarnVaultRatePanel({
                 .join(' ')}
             >
               {cycle.maturesLabel}
+            </span>
+          </div>
+          <div className={styles.row}>
+            <span className={styles.rowLabel}>On time (30 days)</span>
+            <span className={styles.rowValue}>
+              {cycle.onTimeCount} of {cycle.onTimeTotal || 30}
             </span>
           </div>
           <div className={styles.row}>

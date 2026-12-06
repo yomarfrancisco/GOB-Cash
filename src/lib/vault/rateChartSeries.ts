@@ -1,7 +1,11 @@
 /**
  * Today + 30-day vault rate chart series (Part 43 boards 43.4 / 43.5).
- * Past vault-use prefers live float snapshots; future uses the demand forecast.
- * Spec: docs/vault-model-data-spec.md
+ *
+ * Vault use on the chart = bank-float base (demand curve) + optional residual
+ * filled by external USDC. Empty external book must never zero the print —
+ * the desk already runs on bank-committed USD.
+ *
+ * Spec: docs/vault-model-data-spec.md, docs/vault-facility-definition.md
  */
 import { sastParts, sastToUtcMs } from '@/lib/routing/routingTime'
 import { formatLocalHm, rollingChartWindow } from '@/lib/vault/liquidityRateCurve'
@@ -27,16 +31,7 @@ export type TodayChartSeries = {
   usePoints: TodayUsePoint[]
   nowT: number
   nowRatePct: number
-  /** Opportunity use at now (demand floor; never collapses to empty external book). */
   nowUsePct: number
-  /**
-   * Expected vault intensity over today's cycle (demand curve average).
-   * Headline “Your daily return” uses this — bank float keeps the desk running
-   * even when external USDC use is 0.
-   */
-  expectedCycleUsePct: number
-  /** Live external USDC book use when a fresh sample exists; else null. */
-  externalUsePct: number | null
   chartTopPct: number
   axisLabels: { start: string; mid: string; end: string }
   windowStartMs: number
@@ -124,8 +119,8 @@ export function todayChartTopPct(rates: number[]): number {
   return Math.max(1.3, Math.round(peak * 1.15 * 100) / 100)
 }
 
-/** Nearest live sample at or before atMs; null if none in window. */
-function liveUseAt(
+/** Nearest live external-USDC use sample at or before atMs; null if stale/missing. */
+function liveExternalUseAt(
   atMs: number,
   live: Array<{ atMs: number; usePct: number }> | undefined
 ): number | null {
@@ -136,34 +131,30 @@ function liveUseAt(
     if (!best || s.atMs > best.atMs) best = s
   }
   if (!best) return null
-  // Ignore samples older than 45 minutes for a given slot.
   if (atMs - best.atMs > 45 * 60_000) return null
   return Math.max(0, Math.min(100, best.usePct))
 }
 
 /**
- * Expected corridor intensity for the cycle (SAST open→return day).
- * This is the internal opportunity path: the desk already runs on bank-committed
- * USD even when the external USDC vault book is idle.
+ * Chart vault use:
+ *   bankBase (demand curve) + residual capacity × external USDC fill.
+ * External fill of 0 → bank base only (desk still runs). External fill of 100%
+ * of residual → full utilisation. USDC never replaces the bank base.
  */
-export function expectedCycleUsePctFromDemand(): number {
-  let sum = 0
-  let n = 0
-  // Quarter-hours 09:00–09:00 next (24h cycle), demand curve only.
-  for (let i = 0; i < 96; i++) {
-    const hourFloat = 9 + i * 0.25
-    sum += vaultUseDemandPct(hourFloat)
-    n += 1
-  }
-  return Math.round(sum / Math.max(1, n))
+export function combineBankBaseAndExternalUse(
+  bankBasePct: number,
+  externalUsePct: number | null
+): number {
+  const base = Math.max(0, Math.min(100, bankBasePct))
+  if (externalUsePct == null || !(externalUsePct > 0)) return base
+  const residual = Math.max(0, 100 - base)
+  const lift = residual * (Math.min(100, externalUsePct) / 100)
+  return Math.min(100, Math.round((base + lift) * 10) / 10)
 }
 
 /**
  * Half-hour rates + 15-min vault-use over ±12 h centred on now.
- *
- * Use path = max(live external USDC use, demand forecast). Live external use can
- * be 0 while banks still fund the corridor; the demand curve is that internal
- * opportunity cost and must never collapse the Today print to 0%.
+ * Base path = bank demand. Live float snapshots only lift residual capacity.
  */
 export function buildTodayChartSeries(
   nowMs: number,
@@ -182,12 +173,12 @@ export function buildTodayChartSeries(
   const useAt = (atMs: number): number => {
     const sp = sastParts(atMs)
     const hourFloat = sp.hour + sp.minute / 60 + sp.second / 3600
-    const forecast = vaultUseDemandPct(hourFloat)
-    if (atMs > nowMs + 30_000) return forecast
-    const live = liveUseAt(atMs, sortedLive)
-    if (live == null) return forecast
-    // Floor on demand: empty external book ≠ idle corridor.
-    return Math.max(live, forecast)
+    const bankBase = vaultUseDemandPct(hourFloat)
+    if (atMs > nowMs + 30_000) {
+      // Forward: bank opportunity only (external fill unknown).
+      return bankBase
+    }
+    return combineBankBaseAndExternalUse(bankBase, liveExternalUseAt(atMs, sortedLive))
   }
 
   const ratePoints: TodayRatePoint[] = []
@@ -219,8 +210,6 @@ export function buildTodayChartSeries(
   let nowRate = rateWithForwardPremium(nowUse, rushUse, (rushAt - nowMs) / HOUR_MS)
   if (delayed) nowRate += LIQUIDITY_LATE_BUMP_PCT
   nowRate = Math.round(nowRate * 100) / 100
-  const externalNow = liveUseAt(nowMs, sortedLive)
-  const expectedCycleUsePct = expectedCycleUsePctFromDemand()
 
   return {
     ratePoints,
@@ -228,8 +217,6 @@ export function buildTodayChartSeries(
     nowT,
     nowRatePct: nowRate,
     nowUsePct: Math.round(nowUse),
-    expectedCycleUsePct,
-    externalUsePct: externalNow == null ? null : Math.round(externalNow),
     chartTopPct: todayChartTopPct(ratePoints.map((p) => p.ratePct)),
     axisLabels: {
       start: formatLocalHm(window.startMs),

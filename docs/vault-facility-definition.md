@@ -66,26 +66,28 @@ Forward premium is part of the **quoted** path; it is earned only insofar as cap
 
 ---
 
-## 2. UI basis: used vs supplied (settled — boards 43.7–43.9)
+## 2. UI basis: chart structure + bank vs external float
 
-**Idle USDC earns nothing.** Headline numbers and earn lines are **per dollar supplied**, not the claim rate on used capital alone.
+**Chart UI structure** matches the rate tile at commit `5d5fbcb`: Daily return + Rate / Vault use legend, single rate line over use area, earn footnotes — not Paid/Quoted dual lines or per-supplied “Your rate” overlays.
 
-**Settled presentation (boards 43.7–43.9):**
+### Bank base vs external USDC (settled)
 
-| Surface | Rule |
+| Layer | Role |
 |---|---|
-| **Today headline** | **Your daily return** = `quotedClaimRate × E[use]` where `E[use]` is **cycle demand intensity** (internal opportunity). Never use live external USDC book use alone — that can be 0% while banks already fund the corridor. |
-| **Today chart** | Your rate over Vault use area (use path = `max(live external, demand forecast)` so an empty external book cannot flatten the print); thin **15:00 cut-off** marker; dashed path after Now / cut-off = rate for joining tomorrow’s cycle. |
-| **Today earnings line** | `supplied × yourDailyReturn` → “Your $X earns ≈ $Y by tomorrow 09:00”. |
-| **Internal vs external float** | Desk intensity is bank-committed USD (internal). Agent USDC is **external** float on the same facility. Spot external use = 0 does **not** mean the opportunity rate is 0. |
-| **30 days headline** | **Paid, last 30 days** = sum of realised per-supplied daily returns (after margin-cap days). |
-| **30 days chart** | Solid **Paid** on top of faint dashed **Quoted** (`claim × use`). They match most days and split when the cap bites. Vault-use area underneath. |
-| **30 days earn line** | `$X held for 30 days would have earned ≈ $Y` from the Paid total. |
-| **Cycle Details** | **Join today’s cycle · By 15:00**, then **Matures · Tomorrow 09:00**, then Delivery risk — cut-off and maturity stated once, together. |
+| **Bank float (base)** | Demand / utilisation curve on the chart. The desk already runs on bank-committed USD. This is the **base vault commit** — never zeroed by an empty external book. |
+| **External USDC** | Residual capacity only. Providers **increase** vault use above the bank base; they do not replace it. With a fixed supply target, the facility can run without USDC in theory. |
 
-The structural **40% supplier share** remains in settle math (§1). Boards 43.7–43.9 show the **utilisation haircut** (idle earns 0) first; Paid vs Quoted shows when the **margin cap** reduces realised below the quoted per-supplied path. Exact illustrative % values until live reward / float data replaces mocks.
+**Chart use formula:**
 
-**If useFrac is unknown:** use forecast vault-use or live `vaultInUsePct` — never silent `useFrac = 1`.
+```text
+usePct = bankBase + (100 − bankBase) × (externalFill / 100)
+```
+
+`externalFill = 0` → print stays on bank base. Live float snapshots (`e9a455a`) feed `externalFill` only as a residual lift, never as a substitute for the base path.
+
+**Settle** still pays only on **used external** capital under the 40% vault-margin share (§1). The graph is the **facility opportunity path**, not a live external P&L tick.
+
+**Idle external USDC** earns nothing in settle; that does not imply a 0% chart rate while banks fund the corridor.
 
 ---
 
