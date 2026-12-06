@@ -27,7 +27,16 @@ export type TodayChartSeries = {
   usePoints: TodayUsePoint[]
   nowT: number
   nowRatePct: number
+  /** Opportunity use at now (demand floor; never collapses to empty external book). */
   nowUsePct: number
+  /**
+   * Expected vault intensity over today's cycle (demand curve average).
+   * Headline “Your daily return” uses this — bank float keeps the desk running
+   * even when external USDC use is 0.
+   */
+  expectedCycleUsePct: number
+  /** Live external USDC book use when a fresh sample exists; else null. */
+  externalUsePct: number | null
   chartTopPct: number
   axisLabels: { start: string; mid: string; end: string }
   windowStartMs: number
@@ -133,8 +142,28 @@ function liveUseAt(
 }
 
 /**
+ * Expected corridor intensity for the cycle (SAST open→return day).
+ * This is the internal opportunity path: the desk already runs on bank-committed
+ * USD even when the external USDC vault book is idle.
+ */
+export function expectedCycleUsePctFromDemand(): number {
+  let sum = 0
+  let n = 0
+  // Quarter-hours 09:00–09:00 next (24h cycle), demand curve only.
+  for (let i = 0; i < 96; i++) {
+    const hourFloat = 9 + i * 0.25
+    sum += vaultUseDemandPct(hourFloat)
+    n += 1
+  }
+  return Math.round(sum / Math.max(1, n))
+}
+
+/**
  * Half-hour rates + 15-min vault-use over ±12 h centred on now.
- * Past: live float samples when present. Future: demand forecast.
+ *
+ * Use path = max(live external USDC use, demand forecast). Live external use can
+ * be 0 while banks still fund the corridor; the demand curve is that internal
+ * opportunity cost and must never collapse the Today print to 0%.
  */
 export function buildTodayChartSeries(
   nowMs: number,
@@ -155,7 +184,10 @@ export function buildTodayChartSeries(
     const hourFloat = sp.hour + sp.minute / 60 + sp.second / 3600
     const forecast = vaultUseDemandPct(hourFloat)
     if (atMs > nowMs + 30_000) return forecast
-    return liveUseAt(atMs, sortedLive) ?? forecast
+    const live = liveUseAt(atMs, sortedLive)
+    if (live == null) return forecast
+    // Floor on demand: empty external book ≠ idle corridor.
+    return Math.max(live, forecast)
   }
 
   const ratePoints: TodayRatePoint[] = []
@@ -187,6 +219,8 @@ export function buildTodayChartSeries(
   let nowRate = rateWithForwardPremium(nowUse, rushUse, (rushAt - nowMs) / HOUR_MS)
   if (delayed) nowRate += LIQUIDITY_LATE_BUMP_PCT
   nowRate = Math.round(nowRate * 100) / 100
+  const externalNow = liveUseAt(nowMs, sortedLive)
+  const expectedCycleUsePct = expectedCycleUsePctFromDemand()
 
   return {
     ratePoints,
@@ -194,6 +228,8 @@ export function buildTodayChartSeries(
     nowT,
     nowRatePct: nowRate,
     nowUsePct: Math.round(nowUse),
+    expectedCycleUsePct,
+    externalUsePct: externalNow == null ? null : Math.round(externalNow),
     chartTopPct: todayChartTopPct(ratePoints.map((p) => p.ratePct)),
     axisLabels: {
       start: formatLocalHm(window.startMs),

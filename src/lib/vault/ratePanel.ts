@@ -72,10 +72,13 @@ export type RatePanelModel = {
   /** Claim rate on used capital (utilisation curve print). */
   dailyReturnPct: number
   /**
-   * Your daily return per dollar supplied = claim × expected use/100.
-   * Boards 43.7 — idle earns nothing.
+   * Your daily return per dollar supplied = claim × expectedCycleUse/100.
+   * Expected use is the demand/opportunity path (bank float), never spot-0
+   * from an empty external USDC book.
    */
   yourDailyReturnPct: number
+  /** Cycle-average demand intensity used for the Today headline. */
+  expectedCycleUsePct: number
   openedRatePct: number
   nextStepRatePct: number | null
   nextStepAtMs: number | null
@@ -432,10 +435,11 @@ export function buildRatePanelModel(params: {
     windowEndMs: window.endMs,
   })
 
-  // Board 43.7: your return per dollar supplied = claim × use/100.
-  // Realised rate declines when vault use declines.
+  // Board 43.7: per-supplied return uses expected cycle intensity (demand curve),
+  // not live external USDC use — banks already commit USD; empty external ≠ 0%.
+  const expectedCycleUsePct = todaySeries.expectedCycleUsePct
   const yourDailyReturnPct =
-    Math.round(dailyReturnPct * (todaySeries.nowUsePct / 100) * 1000) / 1000
+    Math.round(dailyReturnPct * (expectedCycleUsePct / 100) * 1000) / 1000
   const yourRates = stepPoints.map((p) => p.ratePct * (p.usePct / 100))
   const yourPeak = yourRates.length ? Math.max(...yourRates, yourDailyReturnPct) : yourDailyReturnPct
   const todayChartTopPct = Math.max(0.2, Math.ceil(yourPeak * 1.25 * 20) / 20)
@@ -453,6 +457,7 @@ export function buildRatePanelModel(params: {
     onTimeRatePct,
     dailyReturnPct,
     yourDailyReturnPct,
+    expectedCycleUsePct,
     openedRatePct: rateAtOpenTodayPct(nowMs),
     nextStepRatePct: nextRate,
     nextStepAtMs: nextAt,

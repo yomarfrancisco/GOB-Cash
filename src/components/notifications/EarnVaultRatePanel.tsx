@@ -636,7 +636,7 @@ export function EarnVaultRatePanel({
                   <RateVaultLegend
                     rateLabel="Your rate"
                     vaultUseText="Vault use"
-                    vaultUseStrong={`${model.vaultInUsePct}%`}
+                    vaultUseStrong={`${model.expectedCycleUsePct}%`}
                   />
                 </div>
                 {model.delayed ? (

@@ -74,9 +74,10 @@ Forward premium is part of the **quoted** path; it is earned only insofar as cap
 
 | Surface | Rule |
 |---|---|
-| **Today headline** | **Your daily return** = `quotedClaimRate × useFrac` (e.g. 0.81% × 46% → ~0.37%). Labelled “Your daily return”, not the raw claim. The chart line (**Your rate**) tracks the same product and **declines when vault use declines**. |
-| **Today chart** | Your rate over Vault use area; thin **15:00 cut-off** marker; dashed path after Now / cut-off = rate for joining tomorrow’s cycle. |
+| **Today headline** | **Your daily return** = `quotedClaimRate × E[use]` where `E[use]` is **cycle demand intensity** (internal opportunity). Never use live external USDC book use alone — that can be 0% while banks already fund the corridor. |
+| **Today chart** | Your rate over Vault use area (use path = `max(live external, demand forecast)` so an empty external book cannot flatten the print); thin **15:00 cut-off** marker; dashed path after Now / cut-off = rate for joining tomorrow’s cycle. |
 | **Today earnings line** | `supplied × yourDailyReturn` → “Your $X earns ≈ $Y by tomorrow 09:00”. |
+| **Internal vs external float** | Desk intensity is bank-committed USD (internal). Agent USDC is **external** float on the same facility. Spot external use = 0 does **not** mean the opportunity rate is 0. |
 | **30 days headline** | **Paid, last 30 days** = sum of realised per-supplied daily returns (after margin-cap days). |
 | **30 days chart** | Solid **Paid** on top of faint dashed **Quoted** (`claim × use`). They match most days and split when the cap bites. Vault-use area underneath. |
 | **30 days earn line** | `$X held for 30 days would have earned ≈ $Y` from the Paid total. |
