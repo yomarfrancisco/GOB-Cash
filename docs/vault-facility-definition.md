@@ -141,8 +141,8 @@ Do not shorten this to “delivery risk” alone — that reads as operational d
 
 ## 8. Follow-ups (tracked)
 
-1. **Live Paid series** — replace illustrative margin-cap haircuts with realised provider payouts / supplied once reward snapshots exist.  
-2. **MCP `get_terms`** — sync to this file’s return rule and clock (per-supplied UI + 09:00/15:00/09:00).  
+1. **External residual metric** — when live float can express “share of residual capacity filled by USDC” directly, prefer that over proxying with book `vaultInUsePct`.  
+2. **MCP `get_terms`** — sync to this file’s return rule, clock, and bank-base vs external residual.  
 3. **External pricing doc** — remove “no cut-off”; state 40% share + downside sharing; counsel claim sentence.
 
 ---
