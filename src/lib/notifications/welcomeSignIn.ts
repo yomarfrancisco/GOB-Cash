@@ -8,7 +8,7 @@ import { useActivityStore } from '@/store/activity'
 import type { ActivityItem } from '@/store/activity'
 import { useNotificationStore } from '@/store/notifications'
 
-/** Bumped when the Day-1 fund card copy/layout changes. */
+/** Bumped when the Day-1 fund card identity changes (not live copy). */
 export const WELCOME_PAGA_EVENT_ID = 'welcome-fund-mzn-v5'
 
 /** Moza NIB (13 digits). */
@@ -18,7 +18,7 @@ export const FUND_MZN_BANK = 'Moza Banco'
 
 /** Short dropdown copy — keep ≤2 lines in the top toast. */
 export const WELCOME_PAGA_DROPDOWN_BODY =
-  'Send MZN to Moza. Up to R100,000 liquid instantly.'
+  'Send MZN to Moza Banco. First R100 000 instant; rest within 18 h.'
 
 export function firstNameFromUser(params: {
   displayName?: string | null
@@ -47,22 +47,22 @@ export function firstNameFromUser(params: {
 
 export function buildFundMznDeskSentence(firstName: string): string {
   void firstName
-  return 'The first R100,000 a day is instant. The rest is ready by 09:00.'
+  return 'Fastest way in today, at live Mt/R. R100\u00a0000 is instant; the rest within 18\u00a0h.'
 }
 
 export function buildFundMznDeskSentencePt(firstName: string): string {
   void firstName
-  return 'Os primeiros R100.000 por dia são instantâneos. O resto fica pronto às 09:00.'
+  return 'A via mais rápida hoje, a taxa Mt/R. R100\u00a0000 é instantâneo; o resto em 18\u00a0h.'
 }
 
 /** @deprecated Prefer buildFundMznDeskSentence(firstName). */
 export const FUND_MZN_DESK_SENTENCE = buildFundMznDeskSentence('there')
 
 export const FUND_MZN_NOTE =
-  'Most funds are liquid by 09:00 the next day. Some routes take up to 2 banking days.'
+  'Always use the reference. First time, we\u2019ll ask where to pay you.'
 
 export const FUND_MZN_NOTE_PT =
-  'A maior parte fica líquida até às 09:00 do dia seguinte; algumas rotas levam até 2 dias úteis.'
+  'Use sempre a referência. Na primeira vez, pedimos onde pagar.'
 
 function welcomeDoneStorageKey(uid: string): string {
   return `welcome-paga-done:${uid}`
@@ -145,7 +145,7 @@ export function buildWelcomePagaDeskPayload(params: {
   })
   void firstName
   return {
-    title: 'Send MZN here.',
+    title: `Send MZN to ${FUND_MZN_BANK}.`,
     deskSentence: buildFundMznDeskSentence(firstName),
     deskLedgerRows: [
       {

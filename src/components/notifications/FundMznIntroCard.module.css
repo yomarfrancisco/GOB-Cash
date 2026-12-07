@@ -165,6 +165,34 @@
   color: var(--desk-muted, #5e5e66);
 }
 
+.bankLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bankTile {
+  width: 24px;
+  height: 24px;
+  border-radius: 28%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.bankName {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #18181b;
+  min-width: 0;
+}
+
 .fundTile {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;

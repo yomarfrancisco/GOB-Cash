@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 /** Bold the figures and status words that matter in desk copy. */
 const FIGURE_RE =
-  /(R[\d][\d\s,.]*|[\d][\d\s,.]*\s*MZN(?:\s+gross)?|Mt\/R\s*[\d.]+|COST\s*[\d.]+|spread\s*[\d.]+|\bpending\b|\bsettled\b|\bexecuted\b)/gi
+  /(R[\d][\d\s\u00a0,.]*|[\d]+(?:[.,][\d]+)?\s*Mt\/R|[\d][\d\s\u00a0,.]*\s*MZN(?:\s+gross)?|Mt\/R\s*[\d.]+|COST\s*[\d.]+|spread\s*[\d.]+|\bpending\b|\bsettled\b|\bexecuted\b)/gi
 
 export function highlightDeskText(text: string, className?: string): ReactNode[] {
   const nodes: ReactNode[] = []

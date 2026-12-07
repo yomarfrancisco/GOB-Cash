@@ -24,11 +24,9 @@ describe('welcomeSignIn', () => {
       userEmail: 'ops@example.com',
       displayName: 'Ygor Francisco',
     })
-    assert.equal(payload.title, 'Send MZN here.')
-    assert.equal(
-      payload.deskSentence,
-      'The first R100,000 a day is instant. The rest is ready by 09:00.'
-    )
+    assert.equal(payload.title, 'Send MZN to Moza Banco.')
+    assert.match(payload.deskSentence, /instant/i)
+    assert.match(payload.deskSentence, /18/)
     assert.doesNotMatch(payload.deskSentence, /dollar|USD|24 hours/i)
     assert.equal(payload.dropdownBody, WELCOME_PAGA_DROPDOWN_BODY)
     assert.ok(payload.dropdownBody.length < 90)
@@ -43,6 +41,7 @@ describe('welcomeSignIn', () => {
     assert.equal(payload.deskLedgerRows[3]?.copyable, true)
     assert.equal(payload.deskNote, FUND_MZN_NOTE)
     assert.equal(payload.deskNoteAlt, FUND_MZN_NOTE_PT)
+    assert.match(payload.deskNote, /Always use the reference/)
     assert.equal(payload.fundAccountNumber, FUND_MZN_ACCOUNT_NUMBER)
     assert.equal(payload.paymentReference, 'WOLFMOZA20261101123')
   })

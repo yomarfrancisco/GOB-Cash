@@ -104,6 +104,11 @@ import {
   fundIntroTitle,
   type FundIntroLocale,
 } from '@/components/notifications/FundMznIntroCard'
+import {
+  FUND_MZN_ACCOUNTS,
+  indexForFundAccountNumber,
+} from '@/lib/notifications/fundMznAccounts'
+import { DAILY_LIQUID_ZAR_CAP } from '@/lib/fx/transitDayClock'
 import { SpeakerAvatar } from '@/components/notifications/SpeakerAvatar'
 import { TypewriterText } from '@/components/desk/TypewriterText'
 import { highlightDeskText } from '@/lib/desk/highlightDeskText'
@@ -615,6 +620,17 @@ function ActivityItemCard({
   const [proposalState, setProposalState] = useState<'idle' | 'accepting' | 'discarding'>('idle')
   const [startNextState, setStartNextState] = useState<'idle' | 'loading'>('idle')
   const [fundLocale, setFundLocale] = useState<FundIntroLocale>('en')
+  const [fundAccountIdx, setFundAccountIdx] = useState(() =>
+    indexForFundAccountNumber(item.fundAccountNumber)
+  )
+  const hasPayoutAccount = (profile.linkedBanks?.length || 0) > 0
+  const inboundBank = FUND_MZN_ACCOUNTS[fundAccountIdx] || FUND_MZN_ACCOUNTS[0]
+  const fundIntroOpts = {
+    bankFull: inboundBank.bankFull,
+    sellMznPerZar: liveSellMznPerZar,
+    instantCapZar: DAILY_LIQUID_ZAR_CAP,
+    claimFastest: FUND_MZN_ACCOUNTS.length > 1,
+  }
   const actionsUnlocked = entranceSettled !== false
   const showDownload = actionsUnlocked && canDownloadProof(item)
   const showStartNextRun = actionsUnlocked && !lockDeskActions && item.startNextRun === true
@@ -673,7 +689,7 @@ function ActivityItemCard({
     : null
   const title =
     isFundIntro || isFundWire
-      ? fundIntroTitle(fundLocale, item)
+      ? fundIntroTitle(fundLocale, item, fundIntroOpts)
       : isPaidOut
         ? paidOutDisplayTitle(item)
         : isMznReceived
@@ -946,7 +962,7 @@ function ActivityItemCard({
   }
 
   const displaySentence = isFundIntro || isFundWire
-    ? fundIntroLine(fundLocale, item)
+    ? fundIntroLine(fundLocale, item, fundIntroOpts)
     : isPaidOut
       ? paidOutDisplaySentence(item, {
           isFirstPaidOut: isFirstPaidOutMessage(item, paidOutItems),
@@ -1139,6 +1155,11 @@ function ActivityItemCard({
                         liveSellMznPerZar={liveSellMznPerZar}
                         showInlinePayoutForm={showInlinePayoutForm}
                         cumulativeBankPayoutZar={cumulativeBankPayoutZar}
+                        fundAccountIdx={isFundIntro || isFundWire ? fundAccountIdx : undefined}
+                        onFundAccountIdxChange={
+                          isFundIntro || isFundWire ? setFundAccountIdx : undefined
+                        }
+                        hasPayoutAccount={hasPayoutAccount}
                       />
                     )
                   : null
@@ -1149,6 +1170,11 @@ function ActivityItemCard({
                         liveSellMznPerZar={liveSellMznPerZar}
                         showInlinePayoutForm={showInlinePayoutForm}
                         cumulativeBankPayoutZar={cumulativeBankPayoutZar}
+                        fundAccountIdx={isFundIntro || isFundWire ? fundAccountIdx : undefined}
+                        onFundAccountIdxChange={
+                          isFundIntro || isFundWire ? setFundAccountIdx : undefined
+                        }
+                        hasPayoutAccount={hasPayoutAccount}
                       />
                     )
                   : null)}

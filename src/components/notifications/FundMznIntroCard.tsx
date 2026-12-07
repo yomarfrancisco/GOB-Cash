@@ -6,35 +6,32 @@ import type { ActivityItem } from '@/store/activity'
 import {
   buildFundPaymentReference,
   FUND_MZN_ACCOUNTS,
+  fundAccountBrandTileSrc,
   indexForFundAccountNumber,
+  type FundMznAccount,
 } from '@/lib/notifications/fundMznAccounts'
-import { MZN_PER_ZAR, sellMznPerZar, zarToMzn } from '@/lib/mznZar'
+import {
+  fundIntroLine,
+  fundIntroPrimaryLabel,
+  fundIntroTitle,
+  formatFundIntroInstantCap,
+  resolveWireAmounts,
+  type FundIntroCopyOpts,
+  type FundIntroLocale,
+} from '@/lib/notifications/fundIntroCopy'
 import {
   formatDeskMajorMzn,
   formatDeskMinorZar,
 } from '@/lib/desk/deskMoneyFormat'
 import styles from './FundMznIntroCard.module.css'
 
-export type FundIntroLocale = 'en' | 'pt'
-
-const COPY = {
-  en: {
-    accountLabel: 'NIB',
-    refPrefix: 'ref:',
-    note: 'Always use the reference. The first time, we\u2019ll ask for your South African bank account. After that, payouts are automatic.',
-    copied: 'Copied',
-    copyAccount: 'Copy NIB',
-    copyReference: 'Copy reference',
-  },
-  pt: {
-    accountLabel: 'NIB',
-    refPrefix: 'ref:',
-    note: 'Use sempre a referência. Na primeira vez pedimos a sua conta bancária sul-africana. Depois disso, os pagamentos são automáticos.',
-    copied: 'Copiado',
-    copyAccount: 'Copiar NIB',
-    copyReference: 'Copiar referência',
-  },
-} as const
+export type { FundIntroLocale, FundIntroCopyOpts }
+export {
+  fundIntroLine,
+  fundIntroPrimaryLabel,
+  fundIntroTitle,
+  formatFundIntroInstantCap,
+}
 
 async function copyText(value: string): Promise<boolean> {
   try {
@@ -45,43 +42,51 @@ async function copyText(value: string): Promise<boolean> {
   }
 }
 
-function resolveWireAmounts(
-  item: ActivityItem,
-  sellMznPerZarProp: number | null
-): { zar: number; mzn: number } {
-  const liveSell =
-    typeof sellMznPerZarProp === 'number' && sellMznPerZarProp > 0
-      ? sellMznPerZar(sellMznPerZarProp)
-      : sellMznPerZar(MZN_PER_ZAR)
-  const zar =
-    typeof item.fundTargetZar === 'number' && item.fundTargetZar > 0
-      ? item.fundTargetZar
-      : typeof item.amount?.value === 'number'
-        ? item.amount.value
-        : 0
-  const mzn =
-    typeof item.fundTargetMzn === 'number' && item.fundTargetMzn > 0
-      ? item.fundTargetMzn
-      : zarToMzn(zar, liveSell)
-  return { zar, mzn }
-}
+const COPY = {
+  en: {
+    accountLabel: 'NIB',
+    refPrefix: 'ref:',
+    noteFirst: 'Always use the reference. First time, we\u2019ll ask where to pay you.',
+    noteSaved: 'Always use the reference.',
+    copied: 'Copied',
+    copyAccount: 'Copy NIB',
+    copyReference: 'Copy reference',
+  },
+  pt: {
+    accountLabel: 'NIB',
+    refPrefix: 'ref:',
+    noteFirst: 'Use sempre a referência. Na primeira vez, pedimos onde pagar.',
+    noteSaved: 'Use sempre a referência.',
+    copied: 'Copiado',
+    copyAccount: 'Copiar NIB',
+    copyReference: 'Copiar referência',
+  },
+} as const
 
 export function FundMznIntroCard({
   item,
   locale: localeProp = 'en',
   onLocaleChange,
   sellMznPerZar: sellMznPerZarProp = null,
+  accountIdx: accountIdxProp,
+  onAccountIdxChange,
+  hasPayoutAccount = false,
 }: {
   item: ActivityItem
   locale?: FundIntroLocale
   onLocaleChange?: (locale: FundIntroLocale) => void
   sellMznPerZar?: number | null
+  accountIdx?: number
+  onAccountIdxChange?: (idx: number) => void
+  hasPayoutAccount?: boolean
 }) {
   const isWire = item.routingAction === 'fund_wire'
   const [locale, setLocale] = useState<FundIntroLocale>(localeProp)
-  const [accountIdx, setAccountIdx] = useState(() =>
+  const [internalIdx, setInternalIdx] = useState(() =>
     indexForFundAccountNumber(item.fundAccountNumber)
   )
+  const controlled = typeof accountIdxProp === 'number'
+  const accountIdx = controlled ? accountIdxProp : internalIdx
   const [copiedKey, setCopiedKey] = useState<'account' | 'reference' | null>(null)
 
   useEffect(() => {
@@ -93,10 +98,9 @@ export function FundMznIntroCard({
   void sellMznPerZarProp
 
   const copy = COPY[locale]
-  const selected = FUND_MZN_ACCOUNTS[accountIdx] || FUND_MZN_ACCOUNTS[0]
+  const selected: FundMznAccount = FUND_MZN_ACCOUNTS[accountIdx] || FUND_MZN_ACCOUNTS[0]
   const account = selected.nib
   const recipient = selected.recipient
-  const bank = selected.bankShort
   const [referencesById] = useState(() => {
     const map: Record<string, string> = {}
     for (const a of FUND_MZN_ACCOUNTS) {
@@ -115,8 +119,13 @@ export function FundMznIntroCard({
 
   const { zar: wireZar, mzn: wireMzn } = resolveWireAmounts(item, sellMznPerZarProp)
 
+  const setAccountIdx = (next: number) => {
+    if (controlled) onAccountIdxChange?.(next)
+    else setInternalIdx(next)
+  }
+
   const cycleAccount = () => {
-    setAccountIdx((i) => (i + 1) % FUND_MZN_ACCOUNTS.length)
+    setAccountIdx((accountIdx + 1) % FUND_MZN_ACCOUNTS.length)
     setCopiedKey(null)
   }
 
@@ -124,6 +133,9 @@ export function FundMznIntroCard({
     setCopiedKey(key)
     window.setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1500)
   }
+
+  const note = hasPayoutAccount ? copy.noteSaved : copy.noteFirst
+  const tileSrc = fundAccountBrandTileSrc(selected)
 
   return (
     <div className={styles.root}>
@@ -156,7 +168,17 @@ export function FundMznIntroCard({
         role="button"
         tabIndex={0}
       >
-        <h3 className={styles.watchTitle}>{bank}</h3>
+        <div className={styles.bankLabel}>
+          <img
+            className={styles.bankTile}
+            src={tileSrc}
+            alt=""
+            width={24}
+            height={24}
+            draggable={false}
+          />
+          <span className={styles.bankName}>{selected.bankFull}</span>
+        </div>
         <div className={styles.transferPanel}>
           <div className={styles.transferBlock}>
             <div className={styles.transferLabel}>{copy.accountLabel}</div>
@@ -203,38 +225,7 @@ export function FundMznIntroCard({
         </div>
       </section>
 
-      <p className={styles.note}>{copy.note}</p>
+      <p className={styles.note}>{note}</p>
     </div>
   )
-}
-
-export function fundIntroPrimaryLabel(locale: FundIntroLocale, watching: boolean): string {
-  if (locale === 'pt') return watching ? 'A acompanhar a transferência' : 'Já enviei'
-  return watching ? 'Watching for your transfer' : "I've sent it"
-}
-
-export function fundIntroTitle(locale: FundIntroLocale, item?: ActivityItem): string {
-  if (item?.routingAction === 'fund_wire') {
-    const { mzn } = resolveWireAmounts(item, null)
-    if (mzn > 0) {
-      return locale === 'pt'
-        ? `Envie ${formatDeskMajorMzn(mzn)}.`
-        : `Send ${formatDeskMajorMzn(mzn)}.`
-    }
-  }
-  return locale === 'pt' ? 'Envie MZN aqui.' : 'Send MZN here.'
-}
-
-export function fundIntroLine(locale: FundIntroLocale, item?: ActivityItem): string {
-  if (item?.routingAction === 'fund_wire') {
-    const { zar } = resolveWireAmounts(item, null)
-    if (zar > 0) {
-      return locale === 'pt'
-        ? `Recebe cerca de ${formatDeskMinorZar(zar)}.`
-        : `You get about ${formatDeskMinorZar(zar)}.`
-    }
-  }
-  return locale === 'pt'
-    ? 'Os primeiros R100.000 por dia são instantâneos.'
-    : 'The first R100,000 a day is instant.'
 }

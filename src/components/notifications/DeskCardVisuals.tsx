@@ -181,6 +181,9 @@ export function DeskCardVisuals({
   liveSellMznPerZar = null,
   showInlinePayoutForm = false,
   cumulativeBankPayoutZar = null,
+  fundAccountIdx,
+  onFundAccountIdxChange,
+  hasPayoutAccount = false,
 }: {
   item: ActivityItem
   fundLocale?: FundIntroLocale
@@ -188,6 +191,9 @@ export function DeskCardVisuals({
   liveSellMznPerZar?: number | null
   showInlinePayoutForm?: boolean
   cumulativeBankPayoutZar?: number | null
+  fundAccountIdx?: number
+  onFundAccountIdxChange?: (idx: number) => void
+  hasPayoutAccount?: boolean
 }) {
   const [changeAccountOpen, setChangeAccountOpen] = useState(false)
 
@@ -216,6 +222,9 @@ export function DeskCardVisuals({
         locale={fundLocale}
         onLocaleChange={onFundLocaleChange || (() => undefined)}
         sellMznPerZar={liveSellMznPerZar}
+        accountIdx={fundAccountIdx}
+        onAccountIdxChange={onFundAccountIdxChange}
+        hasPayoutAccount={hasPayoutAccount}
       />
     )
   }

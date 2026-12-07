@@ -7,9 +7,16 @@ export type FundMznAccount = {
   id: 'MOZA' | 'FNB' | 'BIM' | 'STANDARD'
   bankShort: string
   bankFull: string
+  /** Part 49.2 brand-tile file stem under /assets/banks/bank-{key}.png */
+  tileKey: 'moza' | 'fnb' | 'bim' | 'standard' | 'generic'
   recipient: string
   nib: string
   refCode: string
+}
+
+export function fundAccountBrandTileSrc(account: Pick<FundMznAccount, 'tileKey'>): string {
+  const key = account.tileKey || 'generic'
+  return `/assets/banks/bank-${key}.png`
 }
 
 export const FUND_MZN_ACCOUNTS: FundMznAccount[] = [
@@ -17,6 +24,7 @@ export const FUND_MZN_ACCOUNTS: FundMznAccount[] = [
     id: 'MOZA',
     bankShort: 'MOZA',
     bankFull: 'Moza Banco',
+    tileKey: 'moza',
     recipient: 'WOLF DIGITAL, LDA.',
     nib: '4841111710001',
     refCode: 'MOZA',
@@ -25,6 +33,7 @@ export const FUND_MZN_ACCOUNTS: FundMznAccount[] = [
     id: 'FNB',
     bankShort: 'FNB',
     bankFull: 'FNB Mozambique',
+    tileKey: 'fnb',
     recipient: 'BRICS AI, EI',
     nib: '001400004829002310141',
     refCode: 'FNB',
@@ -33,6 +42,7 @@ export const FUND_MZN_ACCOUNTS: FundMznAccount[] = [
     id: 'BIM',
     bankShort: 'BIM',
     bankFull: 'Millennium BIM',
+    tileKey: 'bim',
     recipient: 'YGOR OMAR FRANCISCO',
     nib: '000100000125482294457',
     refCode: 'BIM',
@@ -41,6 +51,7 @@ export const FUND_MZN_ACCOUNTS: FundMznAccount[] = [
     id: 'STANDARD',
     bankShort: 'Standard',
     bankFull: 'Standard Bank',
+    tileKey: 'standard',
     recipient: 'GESTAO DA IND NAC DE VIDROS LDA',
     nib: '000301170437590101592',
     refCode: 'STD',
