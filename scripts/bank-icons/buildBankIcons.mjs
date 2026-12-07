@@ -83,12 +83,11 @@ const ICONS = {
     </g>`
   ),
 
-  // Moza Banco — white zigzag / double-chevron M
+  // Moza Banco — white right-pointing chevron (official mark)
   moza: TILE(
     '#D9291C',
     `<g fill="#FFFFFF">
-      <path d="M-280 40 L0 -280 L280 40 L160 40 L0 -140 L-160 40 Z"/>
-      <path d="M-280 280 L0 -40 L280 280 L160 280 L0 80 L-160 280 Z"/>
+      <path d="M-255 -320 L265 0 L-255 320 L-255 150 L85 0 L-255 -150 Z"/>
     </g>`
   ),
 
@@ -114,22 +113,66 @@ const ICONS = {
   ),
 }
 
+const MARKS_DIR = path.join(__dirname, 'marks')
+
+/** Prefer an official mark PNG when present (composited on brand tile). */
+async function rasterFromOfficialMark(name, fill) {
+  const markPath = path.join(MARKS_DIR, `${name}-mark.png`)
+  if (!fs.existsSync(markPath)) return null
+
+  const master = 1024
+  const r = Math.round(master * 0.28)
+  const markTarget = Math.round(master * 0.64)
+  const markMeta = await sharp(markPath).metadata()
+  const mw = markMeta.width || markTarget
+  const mh = markMeta.height || markTarget
+  const scale = markTarget / Math.max(mw, mh)
+  const nw = Math.max(1, Math.round(mw * scale))
+  const nh = Math.max(1, Math.round(mh * scale))
+  const ox = Math.round((master - nw) / 2)
+  const oy = Math.round((master - nh) / 2)
+
+  const markBuf = await sharp(markPath).resize(nw, nh).ensureAlpha().png().toBuffer()
+  const tileSvg = Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${master}" height="${master}" viewBox="0 0 ${master} ${master}">
+  <rect width="${master}" height="${master}" rx="${r}" ry="${r}" fill="${fill}"/>
+</svg>`)
+
+  return sharp(tileSvg)
+    .composite([{ input: markBuf, left: ox, top: oy }])
+    .png()
+    .toBuffer()
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true })
   const manifest = []
+  const fills = {
+    absa: '#A90C2B',
+    fnb: '#F7941D',
+    nedbank: '#1B613F',
+    standard: '#0A408C',
+    bim: '#CD0067',
+    moza: '#D9291C',
+    bci: '#003B71',
+    generic: '#3F3F46',
+  }
 
   for (const [name, svg] of Object.entries(ICONS)) {
     const svgPath = path.join(OUT, `bank-${name}.svg`)
     fs.writeFileSync(svgPath, svg, 'utf8')
 
+    const official = await rasterFromOfficialMark(name, fills[name] || '#3F3F46')
+    const masterBuf = official || Buffer.from(svg)
+
     for (const size of SIZES) {
-      await sharp(Buffer.from(svg))
+      await sharp(masterBuf)
         .resize(size, size, { fit: 'fill' })
         .png()
         .toFile(path.join(OUT, `bank-${name}-${size}.png`))
     }
 
-    await sharp(Buffer.from(svg))
+    await sharp(masterBuf)
       .resize(256, 256, { fit: 'fill' })
       .png()
       .toFile(path.join(OUT, `bank-${name}.png`))
@@ -139,8 +182,9 @@ async function main() {
       svg: `/assets/banks/bank-${name}.svg`,
       png: `/assets/banks/bank-${name}.png`,
       sizes: Object.fromEntries(SIZES.map((s) => [s, `/assets/banks/bank-${name}-${s}.png`])),
+      markSource: official ? 'official-png' : 'svg',
     })
-    console.log('ok', name)
+    console.log('ok', name, official ? '(official mark)' : '(svg)')
   }
 
   fs.writeFileSync(

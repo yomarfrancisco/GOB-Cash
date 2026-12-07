@@ -2,7 +2,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
   <rect width="1024" height="1024" rx="287" ry="287" fill="#D9291C"/>
   <g transform="translate(512 512)"><g fill="#FFFFFF">
-      <path d="M-280 40 L0 -280 L280 40 L160 40 L0 -140 L-160 40 Z"/>
-      <path d="M-280 280 L0 -40 L280 280 L160 280 L0 80 L-160 280 Z"/>
+      <path d="M-255 -320 L265 0 L-255 320 L-255 150 L85 0 L-255 -150 Z"/>
     </g></g>
 </svg>
