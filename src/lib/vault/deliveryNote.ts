@@ -177,6 +177,35 @@ export function noteCycleWindow(atMs: number): {
   }
 }
 
+/**
+ * Corridor ops cycle currently running (for Cycle tab elapsed / live bar).
+ * Independent of the 15:00 funding cut-off: after cut-off, new money joins
+ * tomorrow, but today's bank-float corridor day is still in progress until
+ * return at 09:00. Do not report 0 h just because join closed.
+ */
+export function noteLiveOpsCycleWindow(atMs: number): {
+  cycleDay: Ymd
+  openAtMs: number
+  cutoffAtMs: number
+  returnAtMs: number
+  /** True when new funding already rolls to the next cycle. */
+  joinClosed: boolean
+} {
+  const p = sastParts(atMs)
+  const today = ymdFromParts(p)
+  const openToday = openMsOn(today)
+  // Before today's open → still in yesterday's ops cycle (return = today 09:00).
+  const cycleDay = atMs < openToday ? addCalendarDays(today, -1) : today
+  const cutoffAtMs = cutoffMsOn(cycleDay)
+  return {
+    cycleDay,
+    openAtMs: openMsOn(cycleDay),
+    cutoffAtMs,
+    returnAtMs: returnMsOn(addCalendarDays(cycleDay, 1)),
+    joinClosed: atMs >= cutoffAtMs,
+  }
+}
+
 /** Absolute return clock for prose: "09:00 SAST (07:00 GMT)". */
 export function formatReturnAbsolute(returnAtMs?: number): string {
   const h = returnAtMs != null ? sastParts(returnAtMs).hour : DELIVERY_NOTE.returnTime.hour

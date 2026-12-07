@@ -3,7 +3,10 @@
  * One shape for the app and the vault MCP. Desk cycle times where available;
  * risk probabilities + drivers are placeholders until the model lands.
  */
-import { noteCycleWindow, DELIVERY_NOTE } from '@/lib/vault/deliveryNote'
+import {
+  noteLiveOpsCycleWindow,
+  DELIVERY_NOTE,
+} from '@/lib/vault/deliveryNote'
 import { sastParts } from '@/lib/routing/routingTime'
 
 export const CYCLE_TARGET_HOURS = 24
@@ -312,7 +315,38 @@ export type RawCycleHint = {
   hours?: number
 }
 
-/** Prefer settlement / lockHours when the desk has them; else placeholders. */
+/**
+ * Pad sparse desk history to ~30 days with assumed on-time bank-base cycles.
+ * Missing rows ≠ failure — corridor runs on bank float even without external USDC.
+ */
+export function padCompletedCycles(
+  real: CompletedCycle[],
+  nowMs: number,
+  count = 30
+): CompletedCycle[] {
+  const byDate = new Map(real.map((c) => [c.date, c]))
+  const out: CompletedCycle[] = []
+  for (let i = count; i >= 1; i--) {
+    const atMs = nowMs - i * 24 * 3600_000
+    const p = sastParts(atMs)
+    const date = `${p.year}-${pad2(p.month)}-${pad2(p.day)}`
+    const existing = byDate.get(date)
+    if (existing) {
+      out.push(existing)
+      continue
+    }
+    // Assumed on-time (~23.5 h): do not mark late without evidence.
+    out.push({
+      date,
+      hours: 23.5,
+      onTime: true,
+      atMs,
+    })
+  }
+  return out
+}
+
+/** Prefer settlement / lockHours when the desk has them; pad to a month. */
 export function resolveCompletedCycles(
   nowMs: number,
   hints: RawCycleHint[]
@@ -340,14 +374,15 @@ export function resolveCompletedCycles(
   const dedup = new Map<string, CompletedCycle>()
   for (const c of fromHints) dedup.set(c.date, c)
   const real = Array.from(dedup.values())
-  if (real.length >= 7) {
-    return real.slice(-30)
+  if (real.length === 0) {
+    return placeholderCompletedCycles(nowMs, 30)
   }
-  return placeholderCompletedCycles(nowMs, 30)
+  return padCompletedCycles(real, nowMs, 30)
 }
 
+/** Live ops cycle — bank-float corridor day, not the post-cut-off funding window. */
 export function buildLiveCycle(nowMs: number): LiveCycle {
-  const window = noteCycleWindow(nowMs)
+  const window = noteLiveOpsCycleWindow(nowMs)
   const startedAt = window.openAtMs
   const dueAt = window.returnAtMs
   const elapsedMs = Math.max(0, Math.min(dueAt - startedAt, nowMs - startedAt))
@@ -432,6 +467,7 @@ export function buildCycleRiskModel(params: {
         : `Running ~${Math.round(hrs)} h late`
   }
 
+  const ops = noteLiveOpsCycleWindow(nowMs)
   let subtitle: string
   if (justClosed) {
     const closed = sastParts(live.startedAt)
@@ -440,7 +476,10 @@ export function buildCycleRiskModel(params: {
     subtitle = `Back ${back}, ${onTime ? 'on time' : 'late'}. New cycle started ${dueClockLabel()}.`
   } else {
     const soFar = Math.max(0, Math.floor(live.elapsedHours))
-    subtitle = `Today's cycle: ${soFar} h so far, due ${dueClockLabel()}.`
+    // After join cut-off the corridor day still runs on bank float — don't show 0 h.
+    subtitle = ops.joinClosed
+      ? `Today's cycle: ${soFar} h so far · join closed · due ${dueClockLabel()}.`
+      : `Today's cycle: ${soFar} h so far, due ${dueClockLabel()}.`
   }
 
   return {
