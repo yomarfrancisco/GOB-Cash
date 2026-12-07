@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T21:27:22.948Z",
+  "generatedAt": "2026-12-07T21:43:46.110Z",
   "icons": [
     {
       "name": "absa",
@@ -14,7 +14,8 @@
         "256": "/assets/banks/bank-absa-256.png",
         "512": "/assets/banks/bank-absa-512.png",
         "1024": "/assets/banks/bank-absa-1024.png"
-      }
+      },
+      "markSource": "svg"
     },
     {
       "name": "fnb",
@@ -29,7 +30,8 @@
         "256": "/assets/banks/bank-fnb-256.png",
         "512": "/assets/banks/bank-fnb-512.png",
         "1024": "/assets/banks/bank-fnb-1024.png"
-      }
+      },
+      "markSource": "svg"
     },
     {
       "name": "nedbank",
@@ -44,7 +46,8 @@
         "256": "/assets/banks/bank-nedbank-256.png",
         "512": "/assets/banks/bank-nedbank-512.png",
         "1024": "/assets/banks/bank-nedbank-1024.png"
-      }
+      },
+      "markSource": "svg"
     },
     {
       "name": "standard",
@@ -59,7 +62,8 @@
         "256": "/assets/banks/bank-standard-256.png",
         "512": "/assets/banks/bank-standard-512.png",
         "1024": "/assets/banks/bank-standard-1024.png"
-      }
+      },
+      "markSource": "svg"
     },
     {
       "name": "bim",
@@ -74,7 +78,8 @@
         "256": "/assets/banks/bank-bim-256.png",
         "512": "/assets/banks/bank-bim-512.png",
         "1024": "/assets/banks/bank-bim-1024.png"
-      }
+      },
+      "markSource": "svg"
     },
     {
       "name": "moza",
@@ -89,7 +94,8 @@
         "256": "/assets/banks/bank-moza-256.png",
         "512": "/assets/banks/bank-moza-512.png",
         "1024": "/assets/banks/bank-moza-1024.png"
-      }
+      },
+      "markSource": "official-png"
     },
     {
       "name": "bci",
@@ -104,7 +110,8 @@
         "256": "/assets/banks/bank-bci-256.png",
         "512": "/assets/banks/bank-bci-512.png",
         "1024": "/assets/banks/bank-bci-1024.png"
-      }
+      },
+      "markSource": "svg"
     },
     {
       "name": "generic",
@@ -119,7 +126,8 @@
         "256": "/assets/banks/bank-generic-256.png",
         "512": "/assets/banks/bank-generic-512.png",
         "1024": "/assets/banks/bank-generic-1024.png"
-      }
+      },
+      "markSource": "svg"
     }
   ]
 }
