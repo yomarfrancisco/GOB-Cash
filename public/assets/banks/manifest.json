@@ -1,0 +1,125 @@
+{
+  "generatedAt": "2026-12-07T21:27:22.948Z",
+  "icons": [
+    {
+      "name": "absa",
+      "svg": "/assets/banks/bank-absa.svg",
+      "png": "/assets/banks/bank-absa.png",
+      "sizes": {
+        "28": "/assets/banks/bank-absa-28.png",
+        "40": "/assets/banks/bank-absa-40.png",
+        "56": "/assets/banks/bank-absa-56.png",
+        "84": "/assets/banks/bank-absa-84.png",
+        "120": "/assets/banks/bank-absa-120.png",
+        "256": "/assets/banks/bank-absa-256.png",
+        "512": "/assets/banks/bank-absa-512.png",
+        "1024": "/assets/banks/bank-absa-1024.png"
+      }
+    },
+    {
+      "name": "fnb",
+      "svg": "/assets/banks/bank-fnb.svg",
+      "png": "/assets/banks/bank-fnb.png",
+      "sizes": {
+        "28": "/assets/banks/bank-fnb-28.png",
+        "40": "/assets/banks/bank-fnb-40.png",
+        "56": "/assets/banks/bank-fnb-56.png",
+        "84": "/assets/banks/bank-fnb-84.png",
+        "120": "/assets/banks/bank-fnb-120.png",
+        "256": "/assets/banks/bank-fnb-256.png",
+        "512": "/assets/banks/bank-fnb-512.png",
+        "1024": "/assets/banks/bank-fnb-1024.png"
+      }
+    },
+    {
+      "name": "nedbank",
+      "svg": "/assets/banks/bank-nedbank.svg",
+      "png": "/assets/banks/bank-nedbank.png",
+      "sizes": {
+        "28": "/assets/banks/bank-nedbank-28.png",
+        "40": "/assets/banks/bank-nedbank-40.png",
+        "56": "/assets/banks/bank-nedbank-56.png",
+        "84": "/assets/banks/bank-nedbank-84.png",
+        "120": "/assets/banks/bank-nedbank-120.png",
+        "256": "/assets/banks/bank-nedbank-256.png",
+        "512": "/assets/banks/bank-nedbank-512.png",
+        "1024": "/assets/banks/bank-nedbank-1024.png"
+      }
+    },
+    {
+      "name": "standard",
+      "svg": "/assets/banks/bank-standard.svg",
+      "png": "/assets/banks/bank-standard.png",
+      "sizes": {
+        "28": "/assets/banks/bank-standard-28.png",
+        "40": "/assets/banks/bank-standard-40.png",
+        "56": "/assets/banks/bank-standard-56.png",
+        "84": "/assets/banks/bank-standard-84.png",
+        "120": "/assets/banks/bank-standard-120.png",
+        "256": "/assets/banks/bank-standard-256.png",
+        "512": "/assets/banks/bank-standard-512.png",
+        "1024": "/assets/banks/bank-standard-1024.png"
+      }
+    },
+    {
+      "name": "bim",
+      "svg": "/assets/banks/bank-bim.svg",
+      "png": "/assets/banks/bank-bim.png",
+      "sizes": {
+        "28": "/assets/banks/bank-bim-28.png",
+        "40": "/assets/banks/bank-bim-40.png",
+        "56": "/assets/banks/bank-bim-56.png",
+        "84": "/assets/banks/bank-bim-84.png",
+        "120": "/assets/banks/bank-bim-120.png",
+        "256": "/assets/banks/bank-bim-256.png",
+        "512": "/assets/banks/bank-bim-512.png",
+        "1024": "/assets/banks/bank-bim-1024.png"
+      }
+    },
+    {
+      "name": "moza",
+      "svg": "/assets/banks/bank-moza.svg",
+      "png": "/assets/banks/bank-moza.png",
+      "sizes": {
+        "28": "/assets/banks/bank-moza-28.png",
+        "40": "/assets/banks/bank-moza-40.png",
+        "56": "/assets/banks/bank-moza-56.png",
+        "84": "/assets/banks/bank-moza-84.png",
+        "120": "/assets/banks/bank-moza-120.png",
+        "256": "/assets/banks/bank-moza-256.png",
+        "512": "/assets/banks/bank-moza-512.png",
+        "1024": "/assets/banks/bank-moza-1024.png"
+      }
+    },
+    {
+      "name": "bci",
+      "svg": "/assets/banks/bank-bci.svg",
+      "png": "/assets/banks/bank-bci.png",
+      "sizes": {
+        "28": "/assets/banks/bank-bci-28.png",
+        "40": "/assets/banks/bank-bci-40.png",
+        "56": "/assets/banks/bank-bci-56.png",
+        "84": "/assets/banks/bank-bci-84.png",
+        "120": "/assets/banks/bank-bci-120.png",
+        "256": "/assets/banks/bank-bci-256.png",
+        "512": "/assets/banks/bank-bci-512.png",
+        "1024": "/assets/banks/bank-bci-1024.png"
+      }
+    },
+    {
+      "name": "generic",
+      "svg": "/assets/banks/bank-generic.svg",
+      "png": "/assets/banks/bank-generic.png",
+      "sizes": {
+        "28": "/assets/banks/bank-generic-28.png",
+        "40": "/assets/banks/bank-generic-40.png",
+        "56": "/assets/banks/bank-generic-56.png",
+        "84": "/assets/banks/bank-generic-84.png",
+        "120": "/assets/banks/bank-generic-120.png",
+        "256": "/assets/banks/bank-generic-256.png",
+        "512": "/assets/banks/bank-generic-512.png",
+        "1024": "/assets/banks/bank-generic-1024.png"
+      }
+    }
+  ]
+}

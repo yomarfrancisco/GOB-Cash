@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { bankTileForTitle } from './bankTiles'
 
 describe('bankTileForTitle', () => {
-  it('maps Bank · titles to neutral acronym tiles', () => {
+  it('maps Bank · titles to Part 49.2 brand tiles', () => {
     assert.equal(bankTileForTitle('Bank · FNB approved')?.id, 'FNB')
     assert.equal(bankTileForTitle('Bank · FNB MZ transfer')?.label, 'FNB MZ')
     assert.equal(bankTileForTitle('Bank · Capitec paid out')?.acronym, 'CAP')
@@ -12,10 +12,14 @@ describe('bankTileForTitle', () => {
     assert.equal(bankTileForTitle('Bank · BIM reply')?.acronym, 'BIM')
     assert.equal(bankTileForTitle('Bank · SBM reply')?.acronym, 'SBM')
     assert.equal(bankTileForTitle('Bank · Standard Bank reply')?.acronym, 'SBM')
+    assert.equal(bankTileForTitle('Bank · Nedbank reply')?.id, 'NEDBANK')
     assert.equal(bankTileForTitle('Bank · BCI reply')?.acronym, 'BCI')
     assert.equal(bankTileForTitle('Bank · ABSA reply')?.acronym, 'ABSA')
     assert.equal(bankTileForTitle('Bank · Vista Bank reply')?.acronym, 'VISTA')
-    assert.equal(bankTileForTitle('Bank · FNB approved')?.src, '/assets/ZAR_square.jpg')
+    assert.equal(bankTileForTitle('Bank · FNB approved')?.src, '/assets/banks/bank-fnb.png')
+    assert.equal(bankTileForTitle('Bank · ABSA reply')?.src, '/assets/banks/bank-absa.png')
+    assert.equal(bankTileForTitle('Bank · Standard Bank reply')?.src, '/assets/banks/bank-standard.png')
+    assert.equal(bankTileForTitle('Bank · Capitec paid out')?.src, '/assets/banks/bank-generic.png')
   })
 
   it('ignores desk step titles and liaison cards', () => {
