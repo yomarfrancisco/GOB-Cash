@@ -464,10 +464,12 @@ export default function AuthEntrySheet() {
               </form>
               <p className={styles.landingTerms}>
                 <strong className={styles.landingTermsLead}>
-                  Dollars that find a way through
-                </strong>
-                . PAGA agents get your payments through where banks and stablecoins stall, and
-                delivers within 18 hours.
+                  AI that delivers dollars where banks and stablecoins can&apos;t.
+                </strong>{' '}
+                Each payment settles within 18 hours.{' '}
+                <a href="/terms" className={styles.landingTermsLink}>
+                  Terms apply.
+                </a>
               </p>
             </div>
           )}

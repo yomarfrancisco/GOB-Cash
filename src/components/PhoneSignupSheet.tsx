@@ -198,8 +198,11 @@ export default function PhoneSignupSheet() {
             </form>
             {phoneSignupPhone && (
               <p className={styles.landingTerms}>
-                Sent to {formatPhoneDisplay(phoneSignupPhone)}. PAGA agents get your payments
-                through where banks and stablecoins stall, and delivers within 18 hours.{' '}
+                Sent to {formatPhoneDisplay(phoneSignupPhone)}.{' '}
+                <strong className={styles.landingTermsLead}>
+                  AI that delivers dollars where banks and stablecoins can&apos;t.
+                </strong>{' '}
+                Each payment settles within 18 hours.{' '}
                 <a href={TERMS_URL} className={styles.landingTermsLink}>
                   Terms apply.
                 </a>
