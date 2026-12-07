@@ -117,7 +117,6 @@ export default function PhoneSignupSheet() {
 
   if (!phoneSignupOpen) return null
 
-  const TERMS_URL = '/terms'
   const headlineId = 'phone-otp-headline'
 
   return (
@@ -202,10 +201,7 @@ export default function PhoneSignupSheet() {
                 <strong className={styles.landingTermsLead}>
                   AI that delivers dollars where banks and stablecoins can&apos;t.
                 </strong>{' '}
-                Each payment settles within 18 hours.{' '}
-                <a href={TERMS_URL} className={styles.landingTermsLink}>
-                  Terms apply.
-                </a>
+                Each payment settles within 18 hours.
               </p>
             )}
           </div>
