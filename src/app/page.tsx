@@ -653,10 +653,10 @@ function HomeContent() {
             onDismiss={() => setConvertNotificationState(null)}
           />
 
-          {/* Overlay: bottom glass only (top glass / G logo trial-hidden — restore TopGlassBar to revert) */}
+          {/* Overlay: Glass bars only */}
           <div className="overlay-glass">
             <div className="overlay-glass-inner">
-              {false && <TopGlassBar />}
+              <TopGlassBar />
               <BottomGlassBar currentPath="/" />
             </div>
           </div>
@@ -681,10 +681,24 @@ function HomeContent() {
 
           {/* Scrollable content */}
           <div ref={scrollContentRef} className="scroll-content">
-            <div className="content home-content home-content--no-top-chrome">
+            <div className="content home-content">
               {/* Card section with shared shell */}
               <div className="sectionShell">
-                {/* Card Stack — everything above cards trial-removed (spacer + top glass) */}
+                {/* Keep header/subtitle vertical space; hide copy so cards do not shift up. */}
+                <div className="frame-parent" aria-hidden>
+                  <div className="wallet-header">
+                    <h1 className="wallet-title" style={{ visibility: 'hidden' }}>
+                      Converted today
+                    </h1>
+                  </div>
+                  <div className="wallet-subtitle-container">
+                    <span className="wallet-subtitle" style={{ visibility: 'hidden' }}>
+                      0 MZN → 0 ZAR
+                    </span>
+                  </div>
+                </div>
+
+                {/* Card Stack */}
                 <CardStack 
                   ref={cardStackRef} 
                   onTopCardChange={(cardType: CardType) => {
@@ -731,8 +745,8 @@ function HomeContent() {
             </div>
           </div>
 
-          {/* Top fade trial-hidden with top glass */}
-          {false && <div className="content-fade-top" />}
+          {/* Top fade overlay - fades content behind top glass/logo */}
+          <div className="content-fade-top" />
 
           {/* Bottom fade overlay - fades content behind bottom glass nav */}
           <div className="content-fade-bottom" />

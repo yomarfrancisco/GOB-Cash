@@ -509,11 +509,6 @@ body {
   padding-top: 24px;
 }
 
-/* Trial: no top glass / G logo — cards start under safe area only (easy revert) */
-.content.home-content.home-content--no-top-chrome {
-  padding-top: max(12px, env(safe-area-inset-top, 0px));
-}
-
 /* Shared section shell - used by both card and map sections */
 .sectionShell {
   width: 100%;

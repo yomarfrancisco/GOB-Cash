@@ -527,17 +527,17 @@ export default function CardStackCard({
     }
 
     if (card.type === 'mzn') {
-      // Moz inventory quotes COST Mt/R (ZAR card keeps SELL).
+      // Moz inventory quotes COST / Buy Mt/R (ZAR card keeps Sell).
       return {
-        strong: `${costRate.toFixed(2)}Mt/R`,
-        label: '',
+        strong: 'Buy',
+        label: `${costRate.toFixed(2)}Mt/R`,
       }
     }
 
     if (card.type === 'savings') {
       return {
-        strong: `${sellRate.toFixed(2)}Mt/R`,
-        label: '',
+        strong: 'Sell',
+        label: `${sellRate.toFixed(2)}Mt/R`,
       }
     }
 
