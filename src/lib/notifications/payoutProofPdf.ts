@@ -69,33 +69,28 @@ async function loadBankTile(slug: string): Promise<string | null> {
   )
 }
 
+/**
+ * Open the PDF for viewing first (mobile users need to read it before share).
+ * Skip navigator.share — that jumps straight to the sheet with no preview.
+ */
 async function triggerDownload(blob: Blob, filename: string): Promise<void> {
-  const file = new File([blob], filename, { type: 'application/pdf' })
-  const canShareFile =
-    typeof navigator !== 'undefined' &&
-    typeof navigator.canShare === 'function' &&
-    typeof navigator.share === 'function' &&
-    navigator.canShare({ files: [file] })
-
-  if (canShareFile) {
-    try {
-      await navigator.share({ files: [file], title: filename })
-      return
-    } catch (error) {
-      if ((error as { name?: string } | null)?.name === 'AbortError') return
-    }
-  }
-
   const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.rel = 'noopener'
-  link.style.display = 'none'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  window.setTimeout(() => URL.revokeObjectURL(url), 2_000)
+  // Prefer a new tab/viewer so the document is visible before any send/share.
+  const opened = window.open(url, '_blank', 'noopener,noreferrer')
+  if (!opened) {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noopener'
+    // No download attr — let the browser show the PDF viewer.
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+  // Keep the blob alive long enough for the viewer to load.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  void filename
 }
 
 async function loadExtras(item: ActivityItem): Promise<{
@@ -403,16 +398,16 @@ export async function downloadPayoutProofPdf(
   // —— Header (fixed) ——
   {
     const y = HERO.headerTop
-    const lampSize = 16
+    const lampSize = 18
     if (lamp) doc.addImage(lamp, 'PNG', MARGIN, y, lampSize, lampSize)
     const titleLeft = MARGIN + lampSize + 3
     setFont(doc, 'bold', 18)
     doc.setTextColor(24, 24, 27)
-    doc.text('Proof of payment', titleLeft, y + 6)
+    doc.text('Proof of payment', titleLeft, y + 7)
 
     setFont(doc, 'normal', 9.5)
     doc.setTextColor(94, 94, 102)
-    const subY = y + 11.5
+    const subY = y + 12.5
     const pagaBit = `PAGA ${DOT} Mozambique `
     doc.text(pagaBit, titleLeft, subY)
     const arrowX = titleLeft + doc.getTextWidth(pagaBit) + 0.6
