@@ -99,7 +99,7 @@ function RouteTiles({ tiles }: { tiles: RouteTile[] }) {
       {tiles.map((tile, i) => (
         <span key={`${tile.key}-${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
           {i > 0 ? <span className={styles.routeChevron}>›</span> : null}
-          <img className={styles.routeTile} src={tile.src} alt="" width={24} height={24} />
+          <img className={styles.routeTile} src={tile.src} alt="" width={26} height={26} />
         </span>
       ))}
     </>
@@ -264,7 +264,7 @@ export function PayoutCompleteVisual({ item }: { item: ActivityItem }) {
           <span>Paid to</span>
           <span>
             {bankTile ? (
-              <img className={styles.routeTile} src={bankTile.src} alt="" width={24} height={24} />
+              <img className={styles.routeTile} src={bankTile.src} alt="" width={26} height={26} />
             ) : null}
             {bankTag}
           </span>
@@ -295,8 +295,8 @@ export function PayoutCompleteSentence({ item }: { item: ActivityItem }) {
   const doorH = Math.max(1, Math.round(Math.max(60_000, arriveAt - sentAt) / 3_600_000))
   return (
     <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>
-      From <CountryFlag src={FLAG_MZ} label="Mozambique" size={18} />{' '}
-      <strong>Mozambique</strong> to <CountryFlag src={FLAG_ZA} label="South Africa" size={18} />{' '}
+      From <CountryFlag src={FLAG_MZ} label="Mozambique" size={20} />{' '}
+      <strong>Mozambique</strong> to <CountryFlag src={FLAG_ZA} label="South Africa" size={20} />{' '}
       <strong>South Africa</strong> in under {doorH} h, inside the 24 h promise.
     </p>
   )

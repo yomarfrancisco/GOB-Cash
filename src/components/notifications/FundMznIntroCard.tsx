@@ -217,8 +217,8 @@ export function FundMznIntroCard({
             className={styles.bankTile}
             src={tileSrc}
             alt=""
-            width={26}
-            height={26}
+            width={28}
+            height={28}
             draggable={false}
           />
           <span className={styles.bankName}>{selected.bankFull}</span>
@@ -275,8 +275,8 @@ export function FundMznIntroCard({
             className={styles.smsIcon}
             src={SMS_ICON}
             alt=""
-            width={26}
-            height={26}
+            width={28}
+            height={28}
             draggable={false}
           />
           <p className={styles.note}>

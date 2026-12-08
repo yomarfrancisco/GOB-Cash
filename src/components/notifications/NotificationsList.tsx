@@ -1184,29 +1184,29 @@ function ActivityItemCard({
             className={styles.bankBrandTile}
             src={bankTile.src}
             alt=""
-            width={46}
-            height={46}
+            width={48}
+            height={48}
             data-bank={bankTile.id}
             aria-label={`${bankTile.label} bank`}
             draggable={false}
           />
         ) : deskAgent ? (
-          <SpeakerAvatar agent={deskAgent} size={46} />
+          <SpeakerAvatar agent={deskAgent} size={48} />
         ) : showUserPlaceholder ? (
           <Avatar
             avatarUrl={isCopied ? profile.avatarUrl : null}
             name={item.actor.name || profile.fullName}
             handle={profile.userHandle}
             email={profile.email}
-            size={46}
+            size={48}
             rounded={22}
           />
         ) : (
           <Image
             src={avatarUrl ?? ADMIN_AVATAR_PATH}
             alt={deskSpeaker?.name || item.actor.name || 'Payment agent'}
-            width={46}
-            height={46}
+            width={48}
+            height={48}
             className={styles.avatarImg}
             unoptimized
           />
@@ -1349,7 +1349,7 @@ function ActivityItemCard({
               <>
                 <div className={styles.activityBody}>
                   <p className={styles.payingSentence}>
-                    To <CountryFlag src={FLAG_ZA} label="South Africa" size={18} />{' '}
+                    To <CountryFlag src={FLAG_ZA} label="South Africa" size={20} />{' '}
                     <strong>South Africa</strong>, {payingDisplayBankTag(item)}.
                   </p>
                 </div>
@@ -1470,7 +1470,7 @@ function ActivityItemCard({
                 <div className={styles.activityUserReplyBody}>
                   {isLiquidNow ? (
                     <span className={styles.activityUserReplyWithTile}>
-                      <CountryFlag src={FLAG_ZA} label="South Africa" size={18} />
+                      <CountryFlag src={FLAG_ZA} label="South Africa" size={20} />
                       {(() => {
                         const tile = bankTileForBankName(
                           String(item.payoutBankTag || item.userReply || '').split(/\s+|·/)[0]
@@ -1480,8 +1480,8 @@ function ActivityItemCard({
                             className={styles.activityUserReplyTile}
                             src={tile.src}
                             alt=""
-                            width={20}
-                            height={20}
+                            width={22}
+                            height={22}
                             draggable={false}
                           />
                         ) : null
@@ -1735,7 +1735,7 @@ function ThinkingPlaceholder({ speaker }: { speaker?: DeskAgent | null }) {
   return (
     <article className={styles.activityItem} aria-live="polite">
       <div className={styles.activityAvatar}>
-        <SpeakerAvatar agent={agent} size={46} />
+        <SpeakerAvatar agent={agent} size={48} />
       </div>
       <div className={styles.activityContent}>
         <div className={styles.msgHeaderText}>

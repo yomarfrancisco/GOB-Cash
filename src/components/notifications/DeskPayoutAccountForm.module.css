@@ -24,7 +24,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--desk-chip, 14px);
+  font-size: var(--desk-chip, 15px);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -33,7 +33,7 @@
 
 .title {
   margin: 0;
-  font-size: var(--desk-title, 22px);
+  font-size: var(--desk-title, 23px);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -54,7 +54,7 @@
 }
 
 .label {
-  font-size: var(--desk-meta, 15px);
+  font-size: var(--desk-meta, 16px);
   font-weight: 600;
   color: var(--desk-ink, #18181b);
 }
@@ -67,7 +67,7 @@
   background: var(--desk-bg-card, #fffffe);
   padding: 11px 12px;
   font-family: inherit;
-  font-size: var(--desk-card-value, 16px);
+  font-size: var(--desk-card-value, 17px);
   color: var(--desk-ink, #18181b);
   outline: none;
   appearance: none;
@@ -98,8 +98,8 @@
 }
 
 .bankTile {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 0;
   object-fit: contain;
   flex-shrink: 0;
@@ -113,7 +113,7 @@
   background: transparent;
   padding: 3px 0;
   font-family: inherit;
-  font-size: var(--desk-card-value, 16px);
+  font-size: var(--desk-card-value, 17px);
   color: var(--desk-ink, #18181b);
   outline: none;
   appearance: none;
@@ -138,12 +138,12 @@
 }
 
 .autoTitle {
-  font-size: var(--desk-card-value, 16px);
+  font-size: var(--desk-card-value, 17px);
   font-weight: 700;
 }
 
 .autoSub {
-  font-size: var(--desk-meta, 15px);
+  font-size: var(--desk-meta, 16px);
   color: var(--desk-muted, #5e5e66);
 }
 
@@ -180,13 +180,13 @@
 
 .fieldError {
   margin: 0;
-  font-size: var(--desk-meta, 15px);
+  font-size: var(--desk-meta, 16px);
   color: #b42318;
 }
 
 .error {
   margin: 0;
-  font-size: var(--desk-meta, 15px);
+  font-size: var(--desk-meta, 16px);
   color: #b42318;
 }
 
@@ -202,7 +202,7 @@
   background: var(--desk-ink, #18181b);
   color: var(--desk-bg-page, #ffffff);
   font-family: inherit;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
 }

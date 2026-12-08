@@ -90,8 +90,8 @@ export function DeskPayoutAccountForm({ zarAmount }: { zarAmount: number }) {
                   className={styles.bankTile}
                   src={bankTile.src}
                   alt=""
-                  width={22}
-                  height={22}
+                  width={24}
+                  height={24}
                   draggable={false}
                 />
               ) : null}

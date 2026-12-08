@@ -19,7 +19,7 @@
 
 .watchTitle {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -47,7 +47,7 @@
 }
 
 .lane {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -57,7 +57,7 @@
 
 .amt {
   margin: 0;
-  font-size: 54px;
+  font-size: 55px;
   font-weight: 600;
   letter-spacing: 0.21px;
   font-variant-numeric: tabular-nums;
@@ -67,7 +67,7 @@
 
 .sub {
   margin-top: 6px;
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 400;
   letter-spacing: 0.01em;
   color: rgba(255, 255, 255, 0.78);
@@ -86,7 +86,7 @@
   border: 0;
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.09px;
   box-sizing: border-box;

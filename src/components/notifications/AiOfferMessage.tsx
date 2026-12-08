@@ -88,8 +88,8 @@ export function AiOfferMessage() {
         <Image
           src={agent.avatar}
           alt={agent.name}
-          width={46}
-          height={46}
+          width={48}
+          height={48}
           className={activity.avatarImg}
           unoptimized
         />

@@ -32,7 +32,7 @@
 }
 
 .corridorName {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--desk-ink, #18181b);
@@ -41,7 +41,7 @@
 
 .corridorArrow {
   flex-shrink: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1;
   color: rgba(98, 70, 140, 0.85);

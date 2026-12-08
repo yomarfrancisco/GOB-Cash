@@ -146,8 +146,8 @@ export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
               className={styles.routeTile}
               src={tile.src}
               alt=""
-              width={24}
-              height={24}
+              width={26}
+              height={26}
               draggable={false}
             />
           </span>
@@ -273,7 +273,7 @@ export function PaidOutSentence({
   void resolvePayInShortId(item, deskFeed)
   return (
     <p className={styles.sentence}>
-      In <CountryFlag src={FLAG_ZA} label="South Africa" size={18} /> <strong>South Africa</strong>,{' '}
+      In <CountryFlag src={FLAG_ZA} label="South Africa" size={20} /> <strong>South Africa</strong>,{' '}
       <strong>{bankTag}</strong>
       {elapsedLabel ? (
         <>

@@ -177,7 +177,7 @@ function RouteTiles({
       {tiles.map((tile, i) => (
         <span key={`${tile.key}-${i}`} className={styles.routeHop}>
           {i > 0 ? <span className={styles.routeChev}>›</span> : null}
-          <img className={styles.routeTile} src={tile.src} alt="" width={20} height={20} />
+          <img className={styles.routeTile} src={tile.src} alt="" width={22} height={22} />
         </span>
       ))}
     </span>
@@ -319,7 +319,7 @@ export function RoutingPlanSentence({
     return (
       <p className={styles.sentence}>
         From Mozambique to{' '}
-        <CountryFlag src={FLAG_ZA} label="South Africa" size={18} />{' '}
+        <CountryFlag src={FLAG_ZA} label="South Africa" size={20} />{' '}
         <strong>South Africa</strong>, ahead of {formatWhenFull(arriveAtMs)}.
       </p>
     )

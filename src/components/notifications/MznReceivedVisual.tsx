@@ -57,7 +57,7 @@ export function MznReceivedSentence({
   const rate = formatDeskRateMtPerZar(liveSell)
   return (
     <p className={styles.sentence}>
-      In <CountryFlag src={FLAG_MZ} label="Mozambique" size={18} /> <strong>Mozambique</strong>, at{' '}
+      In <CountryFlag src={FLAG_MZ} label="Mozambique" size={20} /> <strong>Mozambique</strong>, at{' '}
       <strong>{rate}</strong>. Converting to Rand now.
     </p>
   )
@@ -146,8 +146,8 @@ export function MznReceivedVisual({
             className={styles.bankTile}
             src={MOZA_TILE}
             alt=""
-            width={26}
-            height={26}
+            width={28}
+            height={28}
             draggable={false}
           />
           <span className={styles.bankName}>Moza Banco</span>

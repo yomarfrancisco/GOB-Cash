@@ -54,7 +54,7 @@ export function PayoutCelebrationLayer() {
             <span className={styles.dot} aria-hidden>
               ·
             </span>
-            <CountryFlag src={FLAG_ZA} label="South Africa" size={18} />
+            <CountryFlag src={FLAG_ZA} label="South Africa" size={20} />
             <span>
               {snap.bankShort}
               {mask}
