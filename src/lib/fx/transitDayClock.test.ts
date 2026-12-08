@@ -17,8 +17,10 @@ import {
   microDripMzn,
   mznCycleBarPercent,
   mznFastCycleArmed,
+  mznSettlementWindowBarPercent,
   mznToTransitZar,
   nextLiquidBankSendAtMs,
+  nextRoutingSettlementAtMs,
   nextSettleAt09hSastExclusive,
   randomMznDripCycleMs,
   remainingFiveSecondTicksUntil,
@@ -495,5 +497,31 @@ describe('transitDayClock', () => {
     })
     assert.equal(later?.kind, 'later')
     assert.match(String(later?.label || ''), /^Settled \w{3} \d{1,2} \w{3}$/)
+  })
+
+  it('picks the next unpaid routing-plan landsAt as the settlement clock', () => {
+    const now = sastToUtcMs(2026, 11, 10, 12, 0)
+    const legA = sastToUtcMs(2026, 11, 10, 15, 0)
+    const legB = sastToUtcMs(2026, 11, 11, 9, 0)
+    const next = nextRoutingSettlementAtMs({
+      nowMs: now,
+      settledLiquidZar: 100_000,
+      fullLiquidAtMs: legB,
+      legs: [
+        { amountZar: 100_000, landsAtMs: now - 3_600_000, channel: 'instant', confidence: 'now' },
+        { amountZar: 30_000, landsAtMs: legA, channel: 'card', confidence: 'reserved' },
+        { amountZar: 20_000, landsAtMs: legB, channel: 'card', confidence: 'estimated' },
+      ],
+    })
+    assert.equal(next, legA)
+
+    const mid = now + (legA - now) / 2
+    const pct = mznSettlementWindowBarPercent({
+      nowMs: mid,
+      sinceMs: now - 60_000,
+      settleAtMs: legA,
+      windowStartMs: now - 3_600_000,
+    })
+    assert.ok(pct > 40 && pct < 60)
   })
 })

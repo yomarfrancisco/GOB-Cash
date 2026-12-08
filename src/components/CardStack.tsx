@@ -15,6 +15,8 @@ import { useIsAdminUser } from '@/lib/restrictions'
 import type { FxRates } from '@/lib/exchangeRates/useFxRates'
 import { useTransitDayClock } from '@/lib/fx/useTransitDayClock'
 import {
+  mznSettlementWindowBarPercent,
+  nextRoutingSettlementAtMs,
   routingPlanDripCeilingZar,
   zarLiquidityJourneyBarPercent,
 } from '@/lib/fx/transitDayClock'
@@ -1015,13 +1017,55 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
       : 0
   const zarLiquidBarPercent =
     walletMzn > 0.005 ? zarJourneyBarPercent : zarLiquidSharePercent
-  // If next-open ZAR is fully apportioned (or journey bar is full), freeze MZN cycle.
-  const mznCyclePercent =
-    zarJourneyBarPercent >= 99.5 ||
-    (maxDripZar > 0.005 &&
-      transitClock.displayTransitZarOffset - transitCreditHold >= maxDripZar - 0.005)
-      ? 0
-      : transitClock.mznBarPercent
+
+  // MZN bar tracks the same settlement clock the Routing Manager posts (plan landsAt).
+  const activeRoutingPlan = useMemo(() => {
+    for (let i = activityItems.length - 1; i >= 0; i--) {
+      const item = activityItems[i]
+      if (
+        item?.routingPlan?.legs?.length &&
+        (item.routingAction === 'routing_plan' || item.routingPlan.legs.length > 0)
+      ) {
+        return item.routingPlan
+      }
+    }
+    return null
+  }, [activityItems])
+
+  const mznSettlementBarPercent = useMemo(() => {
+    if (!(walletMzn > 0.005)) return 0
+    const settledLiquidZar = Math.max(
+      zarLiquidMajor,
+      Number(activeRoutingPlan?.zarLiquid) || 0
+    )
+    const settleAtMs = nextRoutingSettlementAtMs({
+      nowMs: transitClock.nowMs,
+      legs: activeRoutingPlan?.legs || null,
+      fullLiquidAtMs: activeRoutingPlan?.fullLiquidAtMs ?? null,
+      settledLiquidZar,
+    })
+    // Window start = previous unpaid-leg boundary (or last open before settle).
+    let windowStartMs: number | null = null
+    const legs = [...(activeRoutingPlan?.legs || [])].sort(
+      (a, b) => (Number(a.landsAtMs) || 0) - (Number(b.landsAtMs) || 0)
+    )
+    for (const leg of legs) {
+      const lands = Number(leg.landsAtMs) || 0
+      if (lands > 0 && lands < settleAtMs) windowStartMs = lands
+    }
+    return mznSettlementWindowBarPercent({
+      nowMs: transitClock.nowMs,
+      sinceMs: mznSinceMs,
+      settleAtMs,
+      windowStartMs,
+    })
+  }, [
+    walletMzn,
+    zarLiquidMajor,
+    activeRoutingPlan,
+    transitClock.nowMs,
+    mznSinceMs,
+  ])
 
   return (
     <div 
@@ -1093,7 +1137,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
             isSpecialCard={isSpecialCard}
             timeBarPercent={
               card.type === 'mzn'
-                ? mznCyclePercent
+                ? mznSettlementBarPercent
                 : card.type === 'savings'
                   ? zarLiquidBarPercent
                   : card.type === 'earn' || card.type === 'vault'

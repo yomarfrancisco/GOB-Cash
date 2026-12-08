@@ -364,6 +364,88 @@ export function zarLiquidityJourneyBarPercent(params: {
   return Math.max(0, Math.min(100, (dripped / bound) * 100))
 }
 
+export type RoutingSettlementLeg = {
+  amountZar?: number | null
+  landsAtMs?: number | null
+  channel?: string | null
+  confidence?: string | null
+}
+
+/**
+ * Next settlement instant the Routing Manager cites on the desk
+ * (first unpaid plan leg's landsAt, else fullLiquidAt, else next 09:00 SAST).
+ */
+export function nextRoutingSettlementAtMs(params: {
+  nowMs: number
+  legs?: RoutingSettlementLeg[] | null
+  fullLiquidAtMs?: number | null
+  /** Already-liquid ZAR for this order (instant + landed). */
+  settledLiquidZar?: number | null
+}): number {
+  const nowMs = Number(params.nowMs) || Date.now()
+  const settled = Math.max(0, Number(params.settledLiquidZar) || 0)
+  const legs = Array.isArray(params.legs) ? [...params.legs] : []
+  legs.sort((a, b) => {
+    const aMs = typeof a.landsAtMs === 'number' && a.landsAtMs > 0 ? a.landsAtMs : Number.MAX_SAFE_INTEGER
+    const bMs = typeof b.landsAtMs === 'number' && b.landsAtMs > 0 ? b.landsAtMs : Number.MAX_SAFE_INTEGER
+    return aMs - bMs
+  })
+
+  let running = 0
+  let prevLands = 0
+  for (const leg of legs) {
+    const amt = Math.max(0, Number(leg.amountZar) || 0)
+    const instant = leg.channel === 'instant' || leg.confidence === 'now'
+    running += amt
+    const lands =
+      typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0 ? leg.landsAtMs : null
+    if (instant || settled + 0.02 >= running) {
+      if (lands != null) prevLands = lands
+      continue
+    }
+    // Next unpaid window — same target the RM labels ("Today · 15:00", etc.).
+    if (lands != null) return lands
+    break
+  }
+
+  if (typeof params.fullLiquidAtMs === 'number' && params.fullLiquidAtMs > 0) {
+    return params.fullLiquidAtMs
+  }
+  if (prevLands > nowMs) return prevLands
+  return nextSettleAt09hSastExclusive(nowMs)
+}
+
+/**
+ * MZN card bottom-right bar: wall-clock progress toward the RM settlement time
+ * (not the decorative 35s drip cycle).
+ */
+export function mznSettlementWindowBarPercent(params: {
+  nowMs: number
+  /** When this MZN episode / plan window started. */
+  sinceMs?: number | null
+  settleAtMs: number
+  /** Prior leg landing (or last 09:00) — start of this settlement window. */
+  windowStartMs?: number | null
+}): number {
+  const nowMs = Number(params.nowMs) || Date.now()
+  const settleAt = Number(params.settleAtMs) || 0
+  if (!(settleAt > 0)) return 0
+
+  const since =
+    typeof params.sinceMs === 'number' && params.sinceMs > 0 ? params.sinceMs : null
+  const windowStart =
+    typeof params.windowStartMs === 'number' && params.windowStartMs > 0
+      ? params.windowStartMs
+      : null
+
+  let start = windowStart ?? since ?? lastSettleAt09hSast(nowMs)
+  // Keep start before settle; if since is after the prior window, prefer since.
+  if (since != null && since < settleAt && since > start) start = since
+  if (!(settleAt > start)) return nowMs >= settleAt ? 100 : 0
+
+  return Math.max(0, Math.min(100, ((nowMs - start) / (settleAt - start)) * 100))
+}
+
 /**
  * Home-card drip ceiling for the journey to the *next* card liquidity open.
  *
