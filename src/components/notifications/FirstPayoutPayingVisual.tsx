@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ActivityItem } from '@/store/activity'
-import { formatDeskMajorZar } from '@/lib/desk/deskMoneyFormat'
+import { formatDeskMajorZar, parseDeskMoneyToken } from '@/lib/desk/deskMoneyFormat'
 import { bankTileForBankName } from '@/lib/activity/bankTiles'
 import {
   formatSentClock,
@@ -106,6 +106,14 @@ export function FirstPayoutPayingVisual({
         setPhase('done')
         markFirstPayoutRoutingDone(key)
         const copy = paidOutCelebrationCopy(item)
+        const mznPipe = item.deskPipes?.find((p) => p.tone === 'mzn' || p.id === 'mzn')
+        const residualMzn =
+          typeof item.mznResidual === 'number'
+            ? item.mznResidual
+            : parseDeskMoneyToken(mznPipe?.title) ?? 0
+        // First desk-cap slice of a larger fund → white takeover (not confetti).
+        const largeFundInstantSlice =
+          item.routingAction === 'payout_confirmed' && residualMzn > 0.005
         const started = startPayoutCelebration({
           payoutId: item.id,
           amountLabel: copy.amountLabel,
@@ -113,6 +121,7 @@ export function FirstPayoutPayingVisual({
           accountMask: copy.accountMask || payoutMask(item),
           elapsedLabel: copy.elapsedLabel,
           uid: getFirebaseAuth().currentUser?.uid ?? null,
+          largeFundInstantSlice,
         })
         if (!started) {
           markPayoutCelebrationFinished(item.id)

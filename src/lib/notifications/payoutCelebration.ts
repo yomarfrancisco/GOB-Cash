@@ -156,10 +156,15 @@ export type StartPayoutCelebrationInput = {
   accountMask: string
   elapsedLabel: string
   uid?: string | null
+  /**
+   * Board 54 — first desk-cap slice of a larger funding (residual still queued).
+   * Uses the white takeover even if a prior small payout already fired confetti.
+   */
+  largeFundInstantSlice?: boolean
 }
 
 /**
- * Start takeover (first ever) or confetti (later).
+ * Start takeover (first ever / first R100k of a large fund) or confetti (later).
  * Keeps the desk reveal hold through the animation + short beat, then releases.
  */
 export function startPayoutCelebration(input: StartPayoutCelebrationInput): boolean {
@@ -170,7 +175,8 @@ export function startPayoutCelebration(input: StartPayoutCelebrationInput): bool
 
   const reduced = prefersReducedMotion()
   const firstDone = hasCompletedFirstPayoutCelebration(input.uid)
-  const mode: PayoutCelebrationMode = firstDone ? 'confetti' : 'takeover'
+  const mode: PayoutCelebrationMode =
+    !firstDone || input.largeFundInstantSlice === true ? 'takeover' : 'confetti'
 
   holdDeskReveal()
 

@@ -461,14 +461,23 @@ async function publishPostPayoutRoutingPlan(params: {
     queueAheadZar: booking?.queueAheadZar ?? 0,
     payoutBankTag: params.bankTag,
   })
-  if (!routingPlan) return
+  if (!routingPlan) {
+    functions.logger.warn('[publishPostPayoutRoutingPlan] assembleRoutingPlan returned null', {
+      userId: params.userId,
+      fundedMzn: params.fundedMzn,
+      zarLiquid: params.zarLiquid,
+      mznResidual: params.mznResidual,
+    })
+    return
+  }
   const id = `routing-plan-${params.groupId}`.replace(/[^\w.-]+/g, '-').slice(0, 180)
+  // Title is overridden client-side by routingPlanDisplayTitle (e.g. "R … by Tue 09:00").
   await publishActivity(params.userId, id, {
     kind: CONVERSION_ROUTING_KIND,
-    title: 'Your routing plan',
+    title: `${fmtZarMajor(routingPlan.zarTotal)} by ${routingPlan.fullLiquidLabel}.`,
     body: routingPlan.sentence,
     deskSentence: routingPlan.sentence,
-    dropdownTitle: 'Routing plan',
+    dropdownTitle: 'When each part lands',
     dropdownBody: routingPlan.sentence,
     actorType: 'ai_manager',
     avatarKind: 'convert_zar',
@@ -586,33 +595,11 @@ export async function handleCashMznCredit(params: {
   const usedZar =
     usedKey === dayKey ? roundMajor(Number(zarData.dailyLiquidUsedZar || 0)) : 0
   const dailyLeft = roundMajor(Math.max(0, SUB_R100K_CAP - usedZar))
-  // Desk float covers up to R100k/user/day. Beyond that (before 15:00 SAST), draw vault float.
-  let vaultAugmentZar = 0
-  const shortfallZar = roundMajor(Math.max(0, wantZar - dailyLeft))
-  if (shortfallZar > 0.005) {
-    try {
-      const { drawVaultSameDayForZar } = await import('../vault/vaultSameDay')
-      const draw = await drawVaultSameDayForZar({
-        zarNeeded: shortfallZar,
-        beneficiaryUid: params.userId,
-        nowMs: atMs,
-      })
-      vaultAugmentZar = roundMajor(draw.zarFunded)
-      if (draw.skipped) {
-        functions.logger.info('[handleCashMznCredit] vault same-day skip', {
-          userId: params.userId,
-          skipped: draw.skipped,
-          shortfallZar,
-        })
-      }
-    } catch (err) {
-      functions.logger.warn('[handleCashMznCredit] vault same-day draw failed', {
-        userId: params.userId,
-        error: err instanceof Error ? err.message : String(err),
-      })
-    }
-  }
-  const instantTarget = roundMajor(Math.min(wantZar, dailyLeft + vaultAugmentZar))
+  // Board 54 — desk float only (≤ R100k/user/day). Residual MZN stays queued so
+  // Routing Manager can publish the multi-part plan after the instant slice pays.
+  // Vault same-day augment belongs on later liquidity opens, not first-fund credit
+  // (it was swallowing the residual and skipping the plan entirely).
+  const instantTarget = roundMajor(Math.min(wantZar, dailyLeft))
   const groupId = `first-payout-${params.creditKey}`.replace(/[^\w.-]+/g, '-').slice(0, 120)
 
   const finishDesk = async (args: {
@@ -716,22 +703,37 @@ export async function handleCashMznCredit(params: {
         userId: params.userId,
         proofNote: 'Payment confirmation',
       })
-      // Auto-payout used to return here and skip the Routing Manager plan for residual
-      // MZN. Still publish the plan when funds remain queued past today's instant slice.
-      if (args.mode !== 'full' && args.mznResidual > 0.005) {
-        await publishPostPayoutRoutingPlan({
+      // Board 54.2 — after the instant R100k slice pays, always publish the plan for
+      // whatever MZN remains queued (arrival card + "When each part lands").
+      if (args.mznResidual > 0.005) {
+        try {
+          await publishPostPayoutRoutingPlan({
+            userId: params.userId,
+            fundedMzn: totalMzn,
+            zarLiquid: args.zarAmount,
+            mznResidual: args.mznResidual,
+            sellRate,
+            groupId,
+            bankTag:
+              linked?.bankName && linked?.accountNumber
+                ? `${linked.bankName} ${maskAccount(linked.accountNumber)}`
+                : linked?.bankName
+                  ? String(linked.bankName)
+                  : null,
+          })
+        } catch (err) {
+          functions.logger.error('[handleCashMznCredit] routing plan publish failed', {
+            userId: params.userId,
+            groupId,
+            mznResidual: args.mznResidual,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        }
+      } else {
+        functions.logger.info('[handleCashMznCredit] no residual — skipping routing plan', {
           userId: params.userId,
-          fundedMzn: totalMzn,
-          zarLiquid: args.zarAmount,
-          mznResidual: args.mznResidual,
-          sellRate,
-          groupId,
-          bankTag:
-            linked?.bankName && linked?.accountNumber
-              ? `${linked.bankName} ${maskAccount(linked.accountNumber)}`
-              : linked?.bankName
-                ? String(linked.bankName)
-                : null,
+          mode: args.mode,
+          zarAmount: args.zarAmount,
         })
       }
       return
