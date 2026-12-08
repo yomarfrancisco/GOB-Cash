@@ -391,28 +391,28 @@ export async function downloadPayoutProofPdf(
   const HERO = {
     headerTop: MARGIN,
     /** Extra air under the title/corridor line before the Paid pill. */
-    headerH: 24,
-    pillTop: MARGIN + 24,
+    headerH: 34,
+    pillTop: MARGIN + 34,
     pillH: 7.5,
     /** Baseline for 32pt amount — keep ≥11mm below pill bottom. */
-    amountBaseline: MARGIN + 24 + 7.5 + 12,
-    amountBandBottom: MARGIN + 24 + 7.5 + 12 + 4,
-    sentenceTop: MARGIN + 24 + 7.5 + 12 + 8,
+    amountBaseline: MARGIN + 34 + 7.5 + 12,
+    amountBandBottom: MARGIN + 34 + 7.5 + 12 + 4,
+    sentenceTop: MARGIN + 34 + 7.5 + 12 + 8,
   } as const
 
   // —— Header (fixed) ——
   {
     const y = HERO.headerTop
-    const lampSize = 18 // 2x prior mark so it reads as the brand lockup
+    const lampSize = 16
     if (lamp) doc.addImage(lamp, 'PNG', MARGIN, y, lampSize, lampSize)
     const titleLeft = MARGIN + lampSize + 3
     setFont(doc, 'bold', 18)
     doc.setTextColor(24, 24, 27)
-    doc.text('Proof of payment', titleLeft, y + 7)
+    doc.text('Proof of payment', titleLeft, y + 6)
 
     setFont(doc, 'normal', 9.5)
     doc.setTextColor(94, 94, 102)
-    const subY = y + 12.5
+    const subY = y + 11.5
     const pagaBit = `PAGA ${DOT} Mozambique `
     doc.text(pagaBit, titleLeft, subY)
     const arrowX = titleLeft + doc.getTextWidth(pagaBit) + 0.6
