@@ -267,31 +267,31 @@ export function FundMznIntroCard({
             )}
           </button>
         </div>
-      </section>
 
-      <div className={styles.noteRow}>
-        {/* Finished SMS tile — shape/colour baked in; do not restyle. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          className={styles.smsIcon}
-          src={SMS_ICON}
-          alt=""
-          width={40}
-          height={40}
-          draggable={false}
-        />
-        <p className={styles.note}>
-          {maskedPhone ? (
-            <>
-              {copy.noteLead}{' '}
-              <strong className={styles.notePhone}>{maskedPhone}</strong>{' '}
-              {copy.noteTail}
-            </>
-          ) : (
-            copy.noteNoPhone
-          )}
-        </p>
-      </div>
+        <div className={styles.noteRow}>
+          {/* Finished SMS tile — shape/colour baked in; do not restyle. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className={styles.smsIcon}
+            src={SMS_ICON}
+            alt=""
+            width={40}
+            height={40}
+            draggable={false}
+          />
+          <p className={styles.note}>
+            {maskedPhone ? (
+              <>
+                {copy.noteLead}{' '}
+                <strong className={styles.notePhone}>{maskedPhone}</strong>{' '}
+                {copy.noteTail}
+              </>
+            ) : (
+              copy.noteNoPhone
+            )}
+          </p>
+        </div>
+      </section>
     </div>
   )
 }
