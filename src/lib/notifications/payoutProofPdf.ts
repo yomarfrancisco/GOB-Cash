@@ -383,62 +383,86 @@ export async function downloadPayoutProofPdf(
     doc.setFont('helvetica', 'normal')
   }
 
-  let y = MARGIN
+  /*
+   * Static hero band — absolute slots so skipped optional details below never
+   * collapse into header / Paid / amount. jsPDF baselines sit under glyphs, so
+   * the amount needs explicit clearance under the Paid pill for its ascent.
+   */
+  const HERO = {
+    headerTop: MARGIN,
+    headerH: 16,
+    pillTop: MARGIN + 16,
+    pillH: 7.5,
+    /** Baseline for 32pt amount — keep ≥11mm below pill bottom. */
+    amountBaseline: MARGIN + 16 + 7.5 + 12,
+    amountBandBottom: MARGIN + 16 + 7.5 + 12 + 4,
+    sentenceTop: MARGIN + 16 + 7.5 + 12 + 8,
+  } as const
 
-  // —— Header ——
-  if (lamp) doc.addImage(lamp, 'PNG', MARGIN, y, 9, 9)
-  setFont(doc, 'bold', 18)
-  doc.setTextColor(24, 24, 27)
-  doc.text('Proof of payment', MARGIN + 12, y + 4.5)
+  // —— Header (fixed) ——
+  {
+    const y = HERO.headerTop
+    if (lamp) doc.addImage(lamp, 'PNG', MARGIN, y, 9, 9)
+    setFont(doc, 'bold', 18)
+    doc.setTextColor(24, 24, 27)
+    doc.text('Proof of payment', MARGIN + 12, y + 4.5)
 
-  // Subtitle: "PAGA · Mozambique → South Africa" with drawn arrow (no Unicode →)
-  setFont(doc, 'normal', 9.5)
-  doc.setTextColor(94, 94, 102)
-  const subY = y + 9
-  const subLeft = MARGIN + 12
-  const pagaBit = `PAGA ${DOT} Mozambique `
-  doc.text(pagaBit, subLeft, subY)
-  const arrowX = subLeft + doc.getTextWidth(pagaBit) + 0.6
-  drawArrow(doc, arrowX, subY - 1.1, [94, 94, 102])
-  doc.text(' South Africa', arrowX + 4.2, subY)
+    setFont(doc, 'normal', 9.5)
+    doc.setTextColor(94, 94, 102)
+    const subY = y + 9
+    const subLeft = MARGIN + 12
+    const pagaBit = `PAGA ${DOT} Mozambique `
+    doc.text(pagaBit, subLeft, subY)
+    const arrowX = subLeft + doc.getTextWidth(pagaBit) + 0.6
+    drawArrow(doc, arrowX, subY - 1.1, [94, 94, 102])
+    doc.text(' South Africa', arrowX + 4.2, subY)
 
-  setFont(doc, 'normal', 9.5)
-  doc.setTextColor(94, 94, 102)
-  doc.text(`Document `, PAGE_W - MARGIN - doc.getTextWidth(fields.documentNo) - 18, y + 3.2)
-  setFont(doc, 'bold', 9.5)
-  doc.setTextColor(24, 24, 27)
-  doc.text(fields.documentNo, PAGE_W - MARGIN, y + 3.2, { align: 'right' })
-  setFont(doc, 'normal', 9.5)
-  doc.setTextColor(94, 94, 102)
-  doc.text(`Issued ${fields.issuedAtLabel}`, PAGE_W - MARGIN, y + 7.5, { align: 'right' })
-  y += 18
+    setFont(doc, 'normal', 9.5)
+    doc.setTextColor(94, 94, 102)
+    const docLabel = 'Document '
+    setFont(doc, 'bold', 9.5)
+    const docNoW = doc.getTextWidth(fields.documentNo)
+    setFont(doc, 'normal', 9.5)
+    const docLabelW = doc.getTextWidth(docLabel)
+    doc.text(docLabel, PAGE_W - MARGIN - docNoW - docLabelW, y + 3.2)
+    setFont(doc, 'bold', 9.5)
+    doc.setTextColor(24, 24, 27)
+    doc.text(fields.documentNo, PAGE_W - MARGIN, y + 3.2, { align: 'right' })
+    setFont(doc, 'normal', 9.5)
+    doc.setTextColor(94, 94, 102)
+    doc.text(`Issued ${fields.issuedAtLabel}`, PAGE_W - MARGIN, y + 7.5, {
+      align: 'right',
+    })
+  }
 
-  // —— Paid pill ——
-  setFont(doc, 'bold', 9.5)
-  const pillLabel = fields.statusLabel
-  const pillW = Math.max(22, doc.getTextWidth(pillLabel) + 14)
-  doc.setFillColor(221, 243, 232)
-  doc.roundedRect(MARGIN, y, pillW, 7.2, 3.6, 3.6, 'F')
-  // checkmark
-  doc.setDrawColor(47, 122, 85)
-  doc.setLineWidth(0.55)
-  doc.line(MARGIN + 3.2, y + 3.7, MARGIN + 4.6, y + 5.1)
-  doc.line(MARGIN + 4.6, y + 5.1, MARGIN + 7.2, y + 2.6)
-  doc.setTextColor(47, 122, 85)
-  doc.text(pillLabel, MARGIN + 9.5, y + 4.9)
-  y += 14
+  // —— Paid pill (fixed — always present on a proof) ——
+  {
+    const y = HERO.pillTop
+    setFont(doc, 'bold', 9.5)
+    const pillLabel = fields.statusLabel || 'Paid'
+    const pillW = Math.max(22, doc.getTextWidth(pillLabel) + 14)
+    doc.setFillColor(221, 243, 232)
+    doc.roundedRect(MARGIN, y, pillW, HERO.pillH, 3.6, 3.6, 'F')
+    doc.setDrawColor(47, 122, 85)
+    doc.setLineWidth(0.55)
+    doc.line(MARGIN + 3.2, y + 3.8, MARGIN + 4.6, y + 5.2)
+    doc.line(MARGIN + 4.6, y + 5.2, MARGIN + 7.2, y + 2.7)
+    doc.setTextColor(47, 122, 85)
+    doc.text(pillLabel, MARGIN + 9.5, y + 5.1)
+  }
 
-  // —— Hero amount ——
-  setFont(doc, 'bold', 32)
-  doc.setTextColor(24, 24, 27)
-  doc.text(fields.payoutAmountLabel, MARGIN, y)
-  y += 10
+  // —— Hero amount (fixed band under pill) ——
+  {
+    setFont(doc, 'bold', 32)
+    doc.setTextColor(24, 24, 27)
+    doc.text(fields.payoutAmountLabel, MARGIN, HERO.amountBaseline)
+  }
 
-  // —— Hero sentence with inline bank + flag tiles ——
-  y = drawInlineRow(
+  // —— Hero sentence (starts at reserved slot; may wrap downward) ——
+  let y = drawInlineRow(
     doc,
     MARGIN,
-    y,
+    HERO.sentenceTop,
     [
       { kind: 'text', text: 'paid to ', weight: 'normal' },
       { kind: 'text', text: fields.beneficiaryName, weight: 'bold' },
@@ -459,7 +483,8 @@ export async function downloadPayoutProofPdf(
     ],
     { maxWidth: PAGE_W - MARGIN * 2 }
   )
-  y += 8
+  // Body may skip optional rows, but never climb above the hero floor.
+  y = Math.max(y + 8, HERO.sentenceTop + 14)
 
   // —— From / To panels ——
   const gap = 4
