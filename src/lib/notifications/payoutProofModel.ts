@@ -289,9 +289,12 @@ export function buildPayoutProofFields(
     payinId,
     partNo,
     partTotal,
-    fxRateLabel: rate != null ? `${rate.toFixed(2).replace(/\.?0+$/, '')} Mt/R` : null,
-    feesLine: 'Included — no extra fee',
-    payoutMethod: 'EFT to linked SA account',
+    fxRateLabel:
+      rate != null
+        ? `R 1 = Mt ${rate.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}`
+        : null,
+    feesLine: 'Included in the rate',
+    payoutMethod: 'Real-time clearing (RTC)',
     bankConfirmationRef,
     parts,
     verifyPath,

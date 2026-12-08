@@ -16,6 +16,9 @@ import {
 const PAGE_W = 210
 const PAGE_H = 297
 const MARGIN = 16
+const FONT = 'DMSans'
+/** WinAnsi-safe middot used in bank ··last4 lines. */
+const DOT = '\u00B7'
 
 async function fetchAsDataUrl(path: string): Promise<string | null> {
   try {
@@ -34,17 +37,36 @@ async function fetchAsDataUrl(path: string): Promise<string | null> {
   }
 }
 
+async function fetchAsBase64(path: string): Promise<string | null> {
+  try {
+    const url = path.startsWith('http') ? path : `${window.location.origin}${path}`
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const buf = await res.arrayBuffer()
+    let binary = ''
+    const bytes = new Uint8Array(buf)
+    const chunk = 0x8000
+    for (let i = 0; i < bytes.length; i += chunk) {
+      const slice = bytes.subarray(i, Math.min(i + chunk, bytes.length))
+      for (let j = 0; j < slice.length; j++) {
+        binary += String.fromCharCode(slice[j]!)
+      }
+    }
+    return btoa(binary)
+  } catch {
+    return null
+  }
+}
+
 async function loadBankTile(slug: string): Promise<string | null> {
   const primary = payoutProofBankTileSrc(slug)
   const img = await fetchAsDataUrl(primary)
   if (img) return img
-  return fetchAsDataUrl(`/assets/banks/bank-${slug}.png`).then(async (fallback) => {
-    if (fallback) return fallback
-    return (
-      (await fetchAsDataUrl('/assets/banks/bank-generic-512.png')) ||
-      (await fetchAsDataUrl('/assets/banks/bank-generic.png'))
-    )
-  })
+  return (
+    (await fetchAsDataUrl(`/assets/banks/bank-${slug}.png`)) ||
+    (await fetchAsDataUrl('/assets/banks/bank-generic-512.png')) ||
+    (await fetchAsDataUrl('/assets/banks/bank-generic.png'))
+  )
 }
 
 async function triggerDownload(blob: Blob, filename: string): Promise<void> {
@@ -119,13 +141,11 @@ async function loadExtras(item: ActivityItem): Promise<{
     ])
     const profile = userSnap.data() || {}
     payerName =
-      (typeof profile.fullName === 'string' && profile.fullName.trim()) ||
-      payerName
+      (typeof profile.fullName === 'string' && profile.fullName.trim()) || payerName
 
     const zar = zarSnap.data() || {}
     const details = (zar.firstPayoutDetails || {}) as {
       accountHolderName?: string
-      bankName?: string
     }
     beneficiaryName =
       (typeof details.accountHolderName === 'string' && details.accountHolderName.trim()) ||
@@ -163,7 +183,6 @@ async function loadExtras(item: ActivityItem): Promise<{
       }
     }
 
-    // Activity may carry the bank confirmation once ops/ingest starts writing it.
     const fromItem = (item as { bankConfirmationRef?: string }).bankConfirmationRef
     if (!bankConfirmationRef && typeof fromItem === 'string' && fromItem.trim()) {
       bankConfirmationRef = fromItem.trim()
@@ -217,38 +236,115 @@ async function publishPublicProof(fields: PayoutProofFields): Promise<void> {
   }
 }
 
-function drawPanel(
-  doc: jsPDF,
-  x: number,
-  y: number,
-  w: number,
-  h: number
-) {
+async function installFonts(doc: jsPDF): Promise<boolean> {
+  const [regular, bold] = await Promise.all([
+    fetchAsBase64('/fonts/DMSans-Regular.ttf'),
+    fetchAsBase64('/fonts/DMSans-Bold.ttf'),
+  ])
+  if (!regular || !bold) return false
+  doc.addFileToVFS('DMSans-Regular.ttf', regular)
+  doc.addFont('DMSans-Regular.ttf', FONT, 'normal')
+  doc.addFileToVFS('DMSans-Bold.ttf', bold)
+  doc.addFont('DMSans-Bold.ttf', FONT, 'bold')
+  return true
+}
+
+function setFont(doc: jsPDF, weight: 'normal' | 'bold', size: number) {
+  doc.setFont(FONT, weight)
+  doc.setFontSize(size)
+}
+
+function drawPanel(doc: jsPDF, x: number, y: number, w: number, h: number) {
   doc.setFillColor(246, 245, 241)
   doc.roundedRect(x, y, w, h, 4, 4, 'F')
 }
 
-function drawKeyValue(
-  doc: jsPDF,
-  y: number,
-  label: string,
-  value: string,
-  opts?: { mono?: boolean }
-): number {
+/** Small right-pointing arrow (avoids Unicode → which Helvetica/latin subsets mangle). */
+function drawArrow(doc: jsPDF, x: number, y: number, color: [number, number, number]) {
+  doc.setDrawColor(...color)
+  doc.setFillColor(...color)
+  doc.setLineWidth(0.45)
+  doc.line(x, y, x + 3.2, y)
+  doc.triangle(x + 3.2, y, x + 2.1, y - 0.9, x + 2.1, y + 0.9, 'F')
+}
+
+function drawKeyValue(doc: jsPDF, y: number, label: string, value: string): number {
   const left = MARGIN
   const right = PAGE_W - MARGIN
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
+  setFont(doc, 'normal', 10)
   doc.setTextColor(94, 94, 102)
   doc.text(label, left, y)
-  doc.setFont('helvetica', 'bold')
+  setFont(doc, 'bold', 10)
   doc.setTextColor(24, 24, 27)
   doc.text(value, right, y, { align: 'right' })
-  void opts
   doc.setDrawColor(226, 222, 211)
   doc.setLineWidth(0.2)
-  doc.line(left, y + 3.2, right, y + 3.2)
-  return y + 8
+  doc.line(left, y + 3.4, right, y + 3.4)
+  return y + 8.5
+}
+
+type InlineChunk =
+  | { kind: 'text'; text: string; weight?: 'normal' | 'bold'; color?: [number, number, number] }
+  | { kind: 'image'; dataUrl: string; size: number }
+  | { kind: 'gap'; mm: number }
+
+/** Draw a single line of mixed text + images with proper spacing (no overlap). */
+function drawInlineRow(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  chunks: InlineChunk[],
+  opts?: { maxWidth?: number }
+): number {
+  const maxWidth = opts?.maxWidth ?? PAGE_W - MARGIN - x
+  let cursor = x
+  const startX = x
+  let lineY = y
+  const lineH = 5
+
+  const advance = (w: number) => {
+    if (cursor + w > startX + maxWidth && cursor > startX) {
+      cursor = startX
+      lineY += lineH
+    }
+    cursor += w
+  }
+
+  for (const chunk of chunks) {
+    if (chunk.kind === 'gap') {
+      advance(chunk.mm)
+      continue
+    }
+    if (chunk.kind === 'image') {
+      const size = chunk.size
+      if (cursor + size > startX + maxWidth && cursor > startX) {
+        cursor = startX
+        lineY += lineH
+      }
+      doc.addImage(chunk.dataUrl, 'PNG', cursor, lineY - size * 0.72, size, size)
+      cursor += size + 1.2
+      continue
+    }
+    setFont(doc, chunk.weight || 'normal', 11)
+    if (chunk.color) doc.setTextColor(...chunk.color)
+    else doc.setTextColor(24, 24, 27)
+    const words = chunk.text.split(/(\s+)/)
+    for (const word of words) {
+      if (!word) continue
+      const w = doc.getTextWidth(word)
+      if (cursor + w > startX + maxWidth && cursor > startX && !/^\s+$/.test(word)) {
+        cursor = startX
+        lineY += lineH
+      }
+      doc.text(word, cursor, lineY)
+      cursor += w
+    }
+  }
+  return lineY + 2
+}
+
+function bankLast4(fields: PayoutProofFields): string {
+  return `${fields.payoutBankName} ${DOT}${DOT}${fields.payoutAccountLast4}`
 }
 
 /**
@@ -265,14 +361,7 @@ export async function downloadPayoutProofPdf(
       : 'https://www.mozpaga.xyz'
   const fields = buildPayoutProofFields(item, feed, { ...extras, origin })
 
-  const [
-    lamp,
-    flagMz,
-    flagZa,
-    payinBank,
-    payoutBank,
-    qrDataUrl,
-  ] = await Promise.all([
+  const [lamp, flagMz, flagZa, payinBank, payoutBank, qrDataUrl] = await Promise.all([
     fetchAsDataUrl('/assets/icons/paga-proof-lamp.png'),
     fetchAsDataUrl('/assets/icons/flag-mz.png'),
     fetchAsDataUrl('/assets/icons/flag-za.png'),
@@ -287,112 +376,203 @@ export async function downloadPayoutProofPdf(
   ])
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
+  const fontsOk = await installFonts(doc)
+  if (!fontsOk) {
+    // Fallback still works, but warn — layout assumes DM Sans metrics.
+    console.warn('[PoP] DM Sans failed to load; using Helvetica')
+    doc.setFont('helvetica', 'normal')
+  }
+
   let y = MARGIN
 
-  // Header
+  // —— Header ——
   if (lamp) doc.addImage(lamp, 'PNG', MARGIN, y, 9, 9)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(16)
+  setFont(doc, 'bold', 18)
   doc.setTextColor(24, 24, 27)
-  doc.text('Proof of payment', MARGIN + 12, y + 4.2)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
+  doc.text('Proof of payment', MARGIN + 12, y + 4.5)
+
+  // Subtitle: "PAGA · Mozambique → South Africa" with drawn arrow (no Unicode →)
+  setFont(doc, 'normal', 9.5)
   doc.setTextColor(94, 94, 102)
-  doc.text('PAGA · Mozambique → South Africa', MARGIN + 12, y + 8.2)
-  doc.setFontSize(9)
-  doc.text(`Document ${fields.documentNo}`, PAGE_W - MARGIN, y + 3.5, { align: 'right' })
+  const subY = y + 9
+  const subLeft = MARGIN + 12
+  const pagaBit = `PAGA ${DOT} Mozambique `
+  doc.text(pagaBit, subLeft, subY)
+  const arrowX = subLeft + doc.getTextWidth(pagaBit) + 0.6
+  drawArrow(doc, arrowX, subY - 1.1, [94, 94, 102])
+  doc.text(' South Africa', arrowX + 4.2, subY)
+
+  setFont(doc, 'normal', 9.5)
+  doc.setTextColor(94, 94, 102)
+  doc.text(`Document `, PAGE_W - MARGIN - doc.getTextWidth(fields.documentNo) - 18, y + 3.2)
+  setFont(doc, 'bold', 9.5)
+  doc.setTextColor(24, 24, 27)
+  doc.text(fields.documentNo, PAGE_W - MARGIN, y + 3.2, { align: 'right' })
+  setFont(doc, 'normal', 9.5)
+  doc.setTextColor(94, 94, 102)
   doc.text(`Issued ${fields.issuedAtLabel}`, PAGE_W - MARGIN, y + 7.5, { align: 'right' })
-  y += 16
+  y += 18
 
-  // Status pill
+  // —— Paid pill ——
+  setFont(doc, 'bold', 9.5)
+  const pillLabel = fields.statusLabel
+  const pillW = Math.max(22, doc.getTextWidth(pillLabel) + 14)
   doc.setFillColor(221, 243, 232)
-  doc.roundedRect(MARGIN, y, 22, 7, 3.5, 3.5, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
+  doc.roundedRect(MARGIN, y, pillW, 7.2, 3.6, 3.6, 'F')
+  // checkmark
+  doc.setDrawColor(47, 122, 85)
+  doc.setLineWidth(0.55)
+  doc.line(MARGIN + 3.2, y + 3.7, MARGIN + 4.6, y + 5.1)
+  doc.line(MARGIN + 4.6, y + 5.1, MARGIN + 7.2, y + 2.6)
   doc.setTextColor(47, 122, 85)
-  doc.text(fields.statusLabel, MARGIN + 11, y + 4.6, { align: 'center' })
-  y += 12
+  doc.text(pillLabel, MARGIN + 9.5, y + 4.9)
+  y += 14
 
-  // Hero amount
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(28)
+  // —— Hero amount ——
+  setFont(doc, 'bold', 32)
   doc.setTextColor(24, 24, 27)
   doc.text(fields.payoutAmountLabel, MARGIN, y)
-  y += 8
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(11)
-  doc.setTextColor(24, 24, 27)
-  const hero =
-    `paid to ${fields.beneficiaryName} at ${fields.payoutBankName} ··${fields.payoutAccountLast4} in South Africa on ${fields.paidAtLabel}.`
-  const heroLines = doc.splitTextToSize(hero, PAGE_W - MARGIN * 2)
-  doc.text(heroLines, MARGIN, y)
-  if (payoutBank) {
-    doc.addImage(payoutBank, 'PNG', MARGIN + 38, y - 4.5, 5, 5)
-  }
-  y += heroLines.length * 5 + 6
+  y += 10
 
-  // From / To panels
-  const panelW = (PAGE_W - MARGIN * 2 - 4) / 2
-  const panelH = 36
-  drawPanel(doc, MARGIN, y, panelW, panelH)
-  drawPanel(doc, MARGIN + panelW + 4, y, panelW, panelH)
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
-  doc.setTextColor(94, 94, 102)
-  doc.text('FROM MOZAMBIQUE', MARGIN + 5, y + 6)
-  doc.text('TO SOUTH AFRICA', MARGIN + panelW + 9, y + 6)
-  if (flagMz) doc.addImage(flagMz, 'PNG', MARGIN + 38, y + 2.8, 3.5, 3.5)
-  if (flagZa) doc.addImage(flagZa, 'PNG', MARGIN + panelW + 42, y + 2.8, 3.5, 3.5)
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(14)
-  doc.setTextColor(24, 24, 27)
-  doc.text(fields.payinAmountLabel, MARGIN + 5, y + 14)
-  doc.text(fields.payoutAmountLabel, MARGIN + panelW + 9, y + 14)
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
-  doc.text(fields.payerName, MARGIN + 5, y + 20)
-  doc.text(fields.beneficiaryName, MARGIN + panelW + 9, y + 20)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(94, 94, 102)
-  doc.text(`into ${fields.payinBankName}`, MARGIN + 5, y + 25)
-  doc.text(
-    `into ${fields.payoutBankName} ··${fields.payoutAccountLast4}`,
-    MARGIN + panelW + 9,
-    y + 25
+  // —— Hero sentence with inline bank + flag tiles ——
+  y = drawInlineRow(
+    doc,
+    MARGIN,
+    y,
+    [
+      { kind: 'text', text: 'paid to ', weight: 'normal' },
+      { kind: 'text', text: fields.beneficiaryName, weight: 'bold' },
+      { kind: 'text', text: ' at ', weight: 'normal' },
+      ...(payoutBank
+        ? ([{ kind: 'image', dataUrl: payoutBank, size: 4.5 }] as InlineChunk[])
+        : []),
+      { kind: 'text', text: bankLast4(fields), weight: 'bold' },
+      { kind: 'text', text: ' in ', weight: 'normal' },
+      ...(flagZa ? ([{ kind: 'image', dataUrl: flagZa, size: 3.6 }] as InlineChunk[]) : []),
+      { kind: 'text', text: ' South Africa', weight: 'normal' },
+      {
+        kind: 'text',
+        text: ` on ${fields.paidAtLabel}.`,
+        weight: 'normal',
+        color: [94, 94, 102],
+      },
+    ],
+    { maxWidth: PAGE_W - MARGIN * 2 }
   )
-  doc.text(`Received ${fields.receivedAtLabel}`, MARGIN + 5, y + 30)
-  doc.text(`Paid ${fields.paidAtLabel}`, MARGIN + panelW + 9, y + 30)
-  if (payinBank) doc.addImage(payinBank, 'PNG', MARGIN + 28, y + 21.5, 4, 4)
-  if (payoutBank) doc.addImage(payoutBank, 'PNG', MARGIN + panelW + 32, y + 21.5, 4, 4)
-  y += panelH + 8
+  y += 8
 
-  // Route
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
+  // —— From / To panels ——
+  const gap = 4
+  const panelW = (PAGE_W - MARGIN * 2 - gap) / 2
+  const panelH = 40
+  drawPanel(doc, MARGIN, y, panelW, panelH)
+  drawPanel(doc, MARGIN + panelW + gap, y, panelW, panelH)
+
+  const drawCorridorPanel = (
+    px: number,
+    title: string,
+    flag: string | null,
+    amount: string,
+    name: string,
+    bankLine: string,
+    bankImg: string | null,
+    whenLine: string
+  ) => {
+    let cy = y + 6
+    if (flag) doc.addImage(flag, 'PNG', px + 5, cy - 2.8, 3.6, 3.6)
+    setFont(doc, 'bold', 8)
+    doc.setTextColor(94, 94, 102)
+    doc.text(title, px + (flag ? 10 : 5), cy)
+    cy += 8
+    setFont(doc, 'bold', 15)
+    doc.setTextColor(24, 24, 27)
+    doc.text(amount, px + 5, cy)
+    cy += 6.5
+    setFont(doc, 'bold', 9.5)
+    doc.text(name, px + 5, cy)
+    cy += 5.5
+    setFont(doc, 'normal', 9)
+    doc.setTextColor(94, 94, 102)
+    doc.text('into ', px + 5, cy)
+    let bx = px + 5 + doc.getTextWidth('into ')
+    if (bankImg) {
+      doc.addImage(bankImg, 'PNG', bx, cy - 3.2, 4, 4)
+      bx += 5.2
+    }
+    doc.text(bankLine, bx, cy)
+    cy += 5
+    doc.text(whenLine, px + 5, cy)
+  }
+
+  drawCorridorPanel(
+    MARGIN,
+    'FROM MOZAMBIQUE',
+    flagMz,
+    fields.payinAmountLabel,
+    fields.payerName,
+    fields.payinBankName,
+    payinBank,
+    `Received ${fields.receivedAtLabel}`
+  )
+  drawCorridorPanel(
+    MARGIN + panelW + gap,
+    'TO SOUTH AFRICA',
+    flagZa,
+    fields.payoutAmountLabel,
+    fields.beneficiaryName,
+    bankLast4(fields),
+    payoutBank,
+    `Paid ${fields.paidAtLabel}`
+  )
+  y += panelH + 10
+
+  // —— Route ——
+  setFont(doc, 'bold', 8)
   doc.setTextColor(94, 94, 102)
   doc.text('ROUTE', MARGIN, y)
-  if (payinBank) doc.addImage(payinBank, 'PNG', MARGIN + 16, y - 3.5, 5, 5)
-  if (payoutBank) doc.addImage(payoutBank, 'PNG', MARGIN + 23, y - 3.5, 5, 5)
-  if (fields.settlementTimeLabel) {
-    doc.setFont('helvetica', 'normal')
-    doc.text(
-      `Settled in ${fields.settlementTimeLabel}`,
-      PAGE_W - MARGIN,
-      y,
-      { align: 'right' }
-    )
+  let rx = MARGIN + 14
+  const routeY = y - 3.2
+  const routeBanks: Array<{ img: string | null; label: string }> = [
+    { img: payinBank, label: fields.payinBankName },
+    { img: payoutBank, label: fields.payoutBankName },
+  ]
+  for (let i = 0; i < routeBanks.length; i++) {
+    const b = routeBanks[i]!
+    if (b.img) {
+      doc.addImage(b.img, 'PNG', rx, routeY, 5, 5)
+      rx += 6.2
+    }
+    setFont(doc, 'bold', 9.5)
+    doc.setTextColor(24, 24, 27)
+    doc.text(b.label, rx, y)
+    rx += doc.getTextWidth(b.label) + 3
+    if (i < routeBanks.length - 1) {
+      drawArrow(doc, rx, y - 1.1, [138, 138, 146])
+      rx += 5.5
+    }
   }
-  y += 8
+  if (fields.settlementTimeLabel) {
+    setFont(doc, 'normal', 9.5)
+    doc.setTextColor(94, 94, 102)
+    const settled = `Settled in `
+    const boldBit = fields.settlementTimeLabel
+    setFont(doc, 'bold', 9.5)
+    const boldW = doc.getTextWidth(boldBit)
+    setFont(doc, 'normal', 9.5)
+    const settledW = doc.getTextWidth(settled)
+    const start = PAGE_W - MARGIN - settledW - boldW
+    doc.text(settled, start, y)
+    setFont(doc, 'bold', 9.5)
+    doc.setTextColor(24, 24, 27)
+    doc.text(boldBit, start + settledW, y)
+  }
+  y += 10
 
-  // Details
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
+  // —— Details ——
+  setFont(doc, 'bold', 8)
   doc.setTextColor(94, 94, 102)
   doc.text('DETAILS', MARGIN, y)
-  y += 6
+  y += 7
   if (fields.paymentReference) {
     y = drawKeyValue(doc, y, 'Payment reference', fields.paymentReference)
   }
@@ -401,13 +581,13 @@ export async function downloadPayoutProofPdf(
       doc,
       y,
       'Pay-in ID',
-      `# ${fields.payinId} · part ${fields.partNo} of ${fields.partTotal}`
+      `# ${fields.payinId} ${DOT} part ${fields.partNo} of ${fields.partTotal}`
     )
   }
   if (fields.fxRateLabel) {
     y = drawKeyValue(doc, y, 'Exchange rate', fields.fxRateLabel)
   }
-  y = drawKeyValue(doc, y, 'Fees', fields.feesLine)
+  y = drawKeyValue(doc, y, 'Fees', fields.feesLine.replace(/\u2014/g, '-'))
   y = drawKeyValue(doc, y, 'Payout method', fields.payoutMethod)
   if (fields.bankConfirmationRef) {
     y = drawKeyValue(
@@ -419,22 +599,16 @@ export async function downloadPayoutProofPdf(
   }
   y += 4
 
-  // Parts (multi only)
   if (fields.parts && fields.parts.length > 1) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8)
+    setFont(doc, 'bold', 8)
     doc.setTextColor(94, 94, 102)
-    doc.text(
-      `ALL PARTS OF PAY-IN # ${fields.payinId || fields.documentNo}`,
-      MARGIN,
-      y
-    )
-    y += 6
+    doc.text(`ALL PARTS OF PAY-IN # ${fields.payinId || fields.documentNo}`, MARGIN, y)
+    y += 7
     for (const part of fields.parts) {
       y = drawKeyValue(
         doc,
         y,
-        `Part ${part.no} · ${part.paidAtLabel}`,
+        `Part ${part.no} ${DOT} ${part.paidAtLabel}`,
         part.amountLabel
       )
     }
@@ -443,30 +617,28 @@ export async function downloadPayoutProofPdf(
     y += 2
   }
 
-  // Verify panel near footer
-  const verifyY = Math.max(y + 4, PAGE_H - 48)
-  drawPanel(doc, MARGIN, verifyY, PAGE_W - MARGIN * 2, 22)
-  if (qrDataUrl) doc.addImage(qrDataUrl, 'PNG', MARGIN + 3, verifyY + 3, 16, 16)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(10)
+  // —— Verify ——
+  const verifyH = 22
+  const verifyY = Math.min(Math.max(y + 6, PAGE_H - 52), PAGE_H - 52)
+  drawPanel(doc, MARGIN, verifyY, PAGE_W - MARGIN * 2, verifyH)
+  if (qrDataUrl) doc.addImage(qrDataUrl, 'PNG', MARGIN + 3.5, verifyY + 3, 16, 16)
+  setFont(doc, 'bold', 10.5)
   doc.setTextColor(24, 24, 27)
-  doc.text('Verify this document', MARGIN + 22, verifyY + 8)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
+  doc.text('Verify this document', MARGIN + 24, verifyY + 8)
+  setFont(doc, 'normal', 9)
   doc.setTextColor(94, 94, 102)
   const verifyLines = doc.splitTextToSize(
     `Scan the code or visit ${fields.verifyUrlDisplay}. The details shown there must match this page.`,
-    PAGE_W - MARGIN * 2 - 26
+    PAGE_W - MARGIN * 2 - 28
   )
-  doc.text(verifyLines, MARGIN + 22, verifyY + 13)
+  doc.text(verifyLines, MARGIN + 24, verifyY + 13)
 
-  // Footer
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
+  // —— Footer ——
+  setFont(doc, 'normal', 8)
   doc.setTextColor(138, 138, 146)
-  doc.text(fields.issuerLegalLine, MARGIN, PAGE_H - 14)
+  doc.text(fields.issuerLegalLine.replace(/\u00B7/g, DOT), MARGIN, PAGE_H - 14)
   const foot = doc.splitTextToSize(
-    `This document confirms that PAGA paid the amount above to the account shown. The receiving bank’s own records are final. Questions: ${fields.supportContact}.`,
+    `This document confirms that PAGA paid the amount above to the account shown. The receiving bank's own records are final. Questions: ${fields.supportContact}.`,
     PAGE_W - MARGIN * 2
   )
   doc.text(foot, MARGIN, PAGE_H - 10)
