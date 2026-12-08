@@ -8,8 +8,6 @@ Live product: [www.mozpaga.xyz](https://www.mozpaga.xyz)
 
 This repository is the production web app and Firebase Functions backend for **PAGA** — a continuous FX settlement product for closed-currency corridors (today: Mozambique ↔ South Africa), with a second desk for USDC earn / vault capital.
 
-> Legacy names like GoBankless / GOB-Cash refer to an earlier prototype. They are not the product running here.
-
 ## What this app is
 
 Mobile-first Next.js client plus Cloud Functions for:
@@ -23,7 +21,7 @@ Mobile-first Next.js client plus Cloud Functions for:
 
 - **Frontend:** Next.js 14 (App Router), TypeScript, vanilla CSS
 - **Backend:** Firebase Auth, Firestore, Cloud Functions
-- **Deploy:** Vercel (`www.mozpaga.xyz`) + Firebase (`gobankless-dev` project id — historical Firebase project name)
+- **Deploy:** Vercel (`www.mozpaga.xyz`) + Firebase Cloud Functions
 
 ## Quickstart
 
