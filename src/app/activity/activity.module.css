@@ -167,6 +167,13 @@
   background: var(--desk-pink, #f4a6c4);
 }
 
+/* Board 54 — soft grey pay-in id under plan / part titles. */
+.payInChip {
+  border-color: transparent;
+  background: #ececed;
+  color: #3a3a40;
+}
+
 .pendingChip {
   border: 1.5px dashed var(--desk-ink, #18181b);
   background: transparent;

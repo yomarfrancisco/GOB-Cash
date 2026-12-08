@@ -18,7 +18,7 @@ export const FUND_MZN_BANK = 'Moza Banco'
 
 /** Short dropdown copy — keep ≤2 lines in the top toast. */
 export const WELCOME_PAGA_DROPDOWN_BODY =
-  'Send MZN to Moza Banco. First R100 000 instant; rest within 18 h.'
+  'Send MZN to Moza Banco. First R100 000 instant; rest in daily parts, each within 18 h.'
 
 export function firstNameFromUser(params: {
   displayName?: string | null
@@ -47,12 +47,12 @@ export function firstNameFromUser(params: {
 
 export function buildFundMznDeskSentence(firstName: string): string {
   void firstName
-  return 'Fastest way in today, at live Mt/R. R100\u00a0000 is instant; the rest within 18\u00a0h.'
+  return 'Fastest way in today, at live Mt/R. R100\u00a0000 is instant; the rest in daily parts, each within 18\u00a0h.'
 }
 
 export function buildFundMznDeskSentencePt(firstName: string): string {
   void firstName
-  return 'A via mais rápida hoje, a taxa Mt/R. R100\u00a0000 é instantâneo; o resto em 18\u00a0h.'
+  return 'A via mais rápida hoje, a taxa Mt/R. R100\u00a0000 é instantâneo; o resto em partes diárias, cada uma em 18\u00a0h.'
 }
 
 /** @deprecated Prefer buildFundMznDeskSentence(firstName). */

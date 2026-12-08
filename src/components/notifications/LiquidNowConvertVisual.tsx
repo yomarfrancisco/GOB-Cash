@@ -161,7 +161,22 @@ export function liquidNowDisplaySentence(item: ActivityItem): string {
   if (mode === 'full' || !(mznResidual > 0.005)) {
     return 'All of it is in Rand, ready for South Africa. Where should we pay?'
   }
-  return `The rest lands by ${resolveRestLandsByLabel(item)}, ready for South Africa. Where should we pay?`
+  // Board 54.1 — daily parts; 18 h stays on the Send post only.
+  const fromDay = (() => {
+    const legs = item.routingPlan?.legs || []
+    const next = legs.find(
+      (leg) => leg.channel !== 'instant' && typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0
+    )
+    if (typeof next?.landsAtMs === 'number') {
+      return LAND_WEEKDAYS[sastParts(next.landsAtMs).weekday]
+    }
+    const label = resolveRestLandsByLabel(item)
+    const m = label.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/i)
+    return m ? m[1] : null
+  })()
+  return fromDay
+    ? `The rest follows daily from ${fromDay}. Where should we pay?`
+    : 'The rest follows daily. Where should we pay?'
 }
 
 function isLiquidNowSaved(item: ActivityItem): boolean {
@@ -183,19 +198,31 @@ export function LiquidNowSentence({ item }: { item: ActivityItem }) {
     )
   }
   const { mode, mznResidual } = resolveLiquidNowFigures(item)
-  const restBy =
-    mode === 'full' || !(mznResidual > 0.005) ? null : resolveRestLandsByLabel(item)
+  if (mode === 'full' || !(mznResidual > 0.005)) {
+    return (
+      <p className={styles.sentence}>
+        All of it is in Rand, ready for{' '}
+        <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
+        <strong>South Africa</strong>. Where should we pay?
+      </p>
+    )
+  }
+  const fromDay = (() => {
+    const legs = item.routingPlan?.legs || []
+    const next = legs.find(
+      (leg) => leg.channel !== 'instant' && typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0
+    )
+    if (typeof next?.landsAtMs === 'number') {
+      return LAND_WEEKDAYS[sastParts(next.landsAtMs).weekday]
+    }
+    const label = resolveRestLandsByLabel(item)
+    const m = label.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/i)
+    return m ? m[1] : null
+  })()
   return (
     <p className={styles.sentence}>
-      {restBy ? (
-        <>
-          The rest lands by <strong>{restBy}</strong>, ready for{' '}
-        </>
-      ) : (
-        <>All of it is in Rand, ready for </>
-      )}
-      <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
-      <strong>South Africa</strong>. Where should we pay?
+      The rest follows daily{fromDay ? <> from <strong>{fromDay}</strong></> : null}. Where should
+      we pay?
     </p>
   )
 }
@@ -241,8 +268,18 @@ export function LiquidNowConvertVisual({ item }: { item: ActivityItem }) {
       : mode === 'partial'
         ? `${formatDeskMajorMzn(mznNow)} · residual queued`
         : `${formatDeskMajorMzn(mznNow)} · waiting for liquidity`
+  const zarTotal =
+    typeof item.routingPlan?.zarTotal === 'number' && item.routingPlan.zarTotal > 0
+      ? item.routingPlan.zarTotal
+      : zarOut > 0 && fillPct > 0
+        ? zarOut / (fillPct / 100)
+        : 0
   const zarSub =
-    mode === 'none' ? 'nothing instant today · queued 09:00' : 'liquid · ready to pay out'
+    mode === 'none'
+      ? 'nothing instant today · queued 09:00'
+      : mode === 'partial' && zarTotal > 0.005
+        ? `${Math.round(fillPct)}% of ${formatDeskMajorZar(zarTotal)}`
+        : 'liquid · ready to pay out'
 
   return (
     <div

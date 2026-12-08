@@ -318,11 +318,26 @@ async function publishLiquidNow(params: {
       : null) ||
     (restByMs != null ? formatPlanWhenLabel(restByMs).replace(' · ', ' ') : null) ||
     'the next 09:00 open'
-  // Board 52.2 — country in the message; bank tiles stay on the card route stub.
+  // Board 54.1 — daily parts from first residual day; 18 h only on Send.
+  const firstResidualDay = (() => {
+    const legs = routingPlan?.legs || []
+    const next = legs.find(
+      (leg) => leg.channel !== 'instant' && typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0
+    )
+    if (next?.landsAtMs) {
+      const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      const shifted = new Date(next.landsAtMs + 2 * 60 * 60 * 1000)
+      return WEEKDAYS[shifted.getUTCDay()] || null
+    }
+    const m = String(restBy || '').match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/i)
+    return m ? m[1] : null
+  })()
   const body =
     mode === 'full' || !(params.mznResidual > 0.005)
       ? 'All of it is in Rand, ready for South Africa. Where should we pay?'
-      : `The rest lands by ${restBy}, ready for South Africa. Where should we pay?`
+      : firstResidualDay
+        ? `The rest follows daily from ${firstResidualDay}. Where should we pay?`
+        : `The rest follows daily. Where should we pay?`
   const wantZar = params.sellRate > 0 ? roundMajor(params.mznReceived / params.sellRate) : 0
   const fillPct =
     mode === 'full'
@@ -341,7 +356,11 @@ async function publishLiquidNow(params: {
         ? `${fmtMzn(params.mznConverted)} converted · ${residualLabel} queued`
         : `${fmtMzn(params.mznReceived)} in · waiting for liquidity`
   const zarSubtitle =
-    mode === 'none' ? 'nothing instant today · queued 09:00' : 'liquid · ready to pay out'
+    mode === 'none'
+      ? 'nothing instant today · queued 09:00'
+      : mode === 'partial' && wantZar > 0.005
+        ? `${fillPct}% of ${fmtZarMajor(wantZar)}`
+        : 'liquid · ready to pay out'
   const caption =
     mode === 'full'
       ? `${fmtMznMajor(params.mznReceived)} converted at ${rateLabel}. Full green bar: everything you sent is liquid.`

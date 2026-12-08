@@ -209,18 +209,43 @@ export function paidOutDisplaySentence(
   item: ActivityItem,
   opts?: { isFirstPaidOut?: boolean }
 ): string {
-  if (opts?.isFirstPaidOut === false) return ''
   const { bankTag, elapsedLabel } = resolvePaidOutFigures(item)
   if (bankTag && elapsedLabel) {
-    return `In South Africa, ${bankTag} — ${elapsedLabel} after it arrived. From now on we pay out automatically.`
+    const base = `In South Africa, ${bankTag}, ${elapsedLabel} after release.`
+    return opts?.isFirstPaidOut === false
+      ? base
+      : `${base.replace(' after release', ' after it arrived')} From now on we pay out automatically.`
   }
   if (bankTag) {
-    return `In South Africa, ${bankTag}. From now on we pay out automatically.`
+    return opts?.isFirstPaidOut === false
+      ? `In South Africa, ${bankTag}.`
+      : `In South Africa, ${bankTag}. From now on we pay out automatically.`
   }
   return item.deskSentence || item.body || ''
 }
 
-/** Board 52.6 — country flag + bank tag + real elapsed. */
+/** Part N of M among paid-out posts (board 54.4). */
+export function paidOutPartOrdinal(
+  item: ActivityItem,
+  paidOutItems?: ActivityItem[]
+): { index: number; total: number } | null {
+  if (!paidOutItems?.length) return null
+  const sorted = [...paidOutItems].sort((a, b) => {
+    const aMs = typeof a.createdAt === 'number' ? a.createdAt : 0
+    const bMs = typeof b.createdAt === 'number' ? b.createdAt : 0
+    if (aMs !== bMs) return aMs - bMs
+    return String(a.id).localeCompare(String(b.id))
+  })
+  const index = sorted.findIndex((row) => row.id === item.id) + 1
+  if (!(index > 0)) return null
+  const planLegs = sorted
+    .map((row) => row.routingPlan?.legs?.length || 0)
+    .reduce((max, n) => Math.max(max, n), 0)
+  const total = Math.max(sorted.length, planLegs, index)
+  return { index, total }
+}
+
+/** Board 52.6 / 54.4 — country flag + bank tag + real elapsed. */
 export function PaidOutSentence({
   item,
   isFirstPaidOut = true,
@@ -228,7 +253,6 @@ export function PaidOutSentence({
   item: ActivityItem
   isFirstPaidOut?: boolean
 }) {
-  if (!isFirstPaidOut) return null
   const { bankTag, elapsedLabel } = resolvePaidOutFigures(item)
   if (!bankTag) {
     const fallback = item.deskSentence || item.body
@@ -240,11 +264,11 @@ export function PaidOutSentence({
       <strong>{bankTag}</strong>
       {elapsedLabel ? (
         <>
-          {' '}
-          — {elapsedLabel} after it arrived
+          , {elapsedLabel} after {isFirstPaidOut ? 'it arrived' : 'release'}
         </>
       ) : null}
-      . From now on we pay out automatically.
+      .
+      {isFirstPaidOut ? <> From now on we pay out automatically.</> : null}
     </p>
   )
 }

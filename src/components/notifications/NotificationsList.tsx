@@ -78,12 +78,15 @@ import listStyles from '@/components/Inbox/FinancialInboxListSheet.module.css'
 import { DeskCardVisuals } from '@/components/notifications/DeskCardVisuals'
 import {
   formatRoutingPlanDeskSentence,
+  RoutingPlanSentence,
   routingPlanDisplayTitle,
 } from '@/components/notifications/RoutingPlanVisual'
+import { formatPayInPartPill, formatPayInPlanPill } from '@/lib/desk/payInRef'
 import {
   isFirstPaidOutMessage,
   PaidOutSentence,
   paidOutDisplayTitle,
+  paidOutPartOrdinal,
 } from '@/components/notifications/PaidOutStackVisual'
 import {
   payingDisplayBankTag,
@@ -616,6 +619,7 @@ function ActivityItemCard({
   liveSellMznPerZar,
   paidOutItems,
   latestYoureSetUpId,
+  deskFeed,
 }: {
   item: ActivityItem
   showRoutingActions: boolean
@@ -634,6 +638,7 @@ function ActivityItemCard({
   liveSellMznPerZar?: number | null
   paidOutItems?: ActivityItem[]
   latestYoureSetUpId?: string | null
+  deskFeed?: ActivityItem[]
 }) {
   const router = useRouter()
   const closeNotifications = useNotificationsStore((s) => s.closeNotifications)
@@ -725,6 +730,18 @@ function ActivityItemCard({
   const cumulativeBankPayoutZar = isYoureSetUp
     ? resolveYoureSetUpCumulativeZar(item, paidOutItems)
     : null
+  // Board 54 — same pay-in id on plan / later part posts.
+  const isFirstPaidOut = isPaidOut && isFirstPaidOutMessage(item, paidOutItems)
+  const partOrdinal =
+    isPaidOut && !isPayingOut && !isFirstPaidOut
+      ? paidOutPartOrdinal(item, paidOutItems)
+      : null
+  const payInPlanPill = isRoutingPlan
+    ? formatPayInPlanPill(item, deskFeed)
+    : partOrdinal
+      ? formatPayInPartPill(item, partOrdinal.index, partOrdinal.total, deskFeed)
+      : null
+  const showPaidStatusChip = isPaidOut && !isPayingOut
   const title =
     isFundIntro || isFundWire
       ? fundIntroTitle(fundLocale, item, fundIntroOpts)
@@ -758,11 +775,9 @@ function ActivityItemCard({
     item.routingAction === 'replenish' || /^Step\s*5\b/i.test(title) || /^Restock ZAR\b/i.test(item.title || '')
   const isSendCard =
     item.routingAction === 'deploy' || /^Step\s*4\b/i.test(title) || /^Sell ZAR\b/i.test(item.title || '')
-  // Structured step card / ledger owns the copy — skip live Mt/COST overlays on Steps 1–6.
-  const routingPlanSentence =
-    item.routingPlan && item.routingAction !== 'liquid_now'
-      ? formatRoutingPlanDeskSentence(item.routingPlan, item)
-      : null
+  // Rich RoutingPlanSentence owns plan body copy (board 54.2).
+  const routingPlanSentence = null as string | null
+  void formatRoutingPlanDeskSentence
   const body =
     youreSetUpSentence
       ? youreSetUpSentence
@@ -1003,7 +1018,7 @@ function ActivityItemCard({
 
   const displaySentence = isFundIntro || isFundWire
     ? fundIntroLine(fundLocale, item, fundIntroOpts)
-    : isPayingOut || isPaidOut || isMznReceived || isLiquidNow
+    : isPayingOut || isPaidOut || isMznReceived || isLiquidNow || isRoutingPlan
       ? null
       : youreSetUpSentence ||
         routingPlanSentence ||
@@ -1151,7 +1166,16 @@ function ActivityItemCard({
               const showPayoutAccountChip = payoutAccountPending || payoutAccountSaved
               const showOtherStatus = !showPayoutAccountChip && Boolean(statusChip)
               const showOtherPending = !showPayoutAccountChip && Boolean(item.deskPendingChip)
-              if (!(showPayoutAccountChip || showOtherStatus || showOtherPending || planChip)) {
+              if (
+                !(
+                  showPayoutAccountChip ||
+                  showOtherStatus ||
+                  showOtherPending ||
+                  planChip ||
+                  payInPlanPill ||
+                  showPaidStatusChip
+                )
+              ) {
                 return null
               }
               return (
@@ -1160,7 +1184,10 @@ function ActivityItemCard({
                     <PayoutAccountChip saved={payoutAccountSaved} />
                   ) : (
                     <>
-                      {showOtherStatus ? <StatusChip label={statusChip!} /> : null}
+                      {showPaidStatusChip ? <StatusChip label="Paid" /> : null}
+                      {showOtherStatus && !showPaidStatusChip ? (
+                        <StatusChip label={statusChip!} />
+                      ) : null}
                       {showOtherPending ? (
                         <span className={[styles.planChip, styles.pendingChip].join(' ')}>
                           <span className={styles.pendingChipDot} aria-hidden />
@@ -1169,6 +1196,11 @@ function ActivityItemCard({
                       ) : null}
                     </>
                   )}
+                  {payInPlanPill ? (
+                    <span className={[styles.planChip, styles.payInChip].join(' ')}>
+                      {payInPlanPill}
+                    </span>
+                  ) : null}
                   {planChip ? (
                     <span
                       className={[
@@ -1228,6 +1260,13 @@ function ActivityItemCard({
                     item={item}
                     isFirstPaidOut={isFirstPaidOutMessage(item, paidOutItems)}
                   />
+                </div>
+                {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
+              </>
+            ) : isRoutingPlan && item.routingPlan && (!typing || titleDone) ? (
+              <>
+                <div className={styles.activityBody}>
+                  <RoutingPlanSentence plan={item.routingPlan} item={item} />
                 </div>
                 {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
               </>
@@ -1610,6 +1649,7 @@ function ActivitySection({
   liveSellMznPerZar,
   paidOutItems,
   latestYoureSetUpId,
+  deskFeed,
 }: {
   title: string
   items: ActivityItem[]
@@ -1632,6 +1672,7 @@ function ActivitySection({
   liveSellMznPerZar?: number | null
   paidOutItems?: ActivityItem[]
   latestYoureSetUpId?: string | null
+  deskFeed?: ActivityItem[]
 }) {
   const visibleItems = items.filter((item) => {
     if (item.thinking === true) return true
@@ -1681,6 +1722,7 @@ function ActivitySection({
                 liveSellMznPerZar={liveSellMznPerZar}
                 paidOutItems={paidOutItems}
                 latestYoureSetUpId={latestYoureSetUpId}
+                deskFeed={deskFeed}
               />
             </div>
           )
@@ -2198,6 +2240,7 @@ export function NotificationsList({
     liveSellMznPerZar,
     paidOutItems,
     latestYoureSetUpId,
+    deskFeed: allItems,
   }
 
   const hasFirstPaidOut = paidOutItems.length > 0

@@ -389,8 +389,105 @@
   color: #8e8e93;
 }
 
-.whenSubRoutingHard {
-  color: #5e5e66;
+.whenIconTransit {
+  color: #7b6fd6;
+}
+
+.whenRoute {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.routeTiles {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.routeHop {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.routeTile {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  object-fit: cover;
+  display: block;
+}
+
+.routeChev {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8a8a92;
+  line-height: 1;
+}
+
+.whenPaid {
+  font-size: 12px;
+  font-weight: 650;
+  color: #2f7a55;
+}
+
+.whenTransitLabel {
+  font-size: 12px;
+  font-weight: 650;
+  color: #7b6fd6;
+}
+
+.transitBlock {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transitTrack {
+  height: 4px;
+  border-radius: 999px;
+  background: #ece8f8;
+  overflow: hidden;
+}
+
+.transitFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #7b6fd6;
+}
+
+.transitNote {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8e8e93;
+}
+
+.sentence {
+  margin: 0;
+  font-size: var(--desk-body, 15px);
+  line-height: 1.45;
+  color: var(--desk-ink, #18181b);
+}
+
+.sentence strong {
+  font-weight: 700;
+}
+
+.idPill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ececed;
+  color: #3a3a40;
 }
 
 .whenTotal {
@@ -410,4 +507,28 @@
   font-size: 13px;
   line-height: 1.45;
   color: #5e5e66;
+}
+
+.completeSummary {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e2ded3;
+}
+
+.completeRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: #5e5e66;
+}
+
+.completeRow span:last-child {
+  font-weight: 650;
+  color: #18181b;
+  text-align: right;
 }

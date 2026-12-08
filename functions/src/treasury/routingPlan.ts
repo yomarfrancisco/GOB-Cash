@@ -419,13 +419,14 @@ export function assembleRoutingPlan(params: {
       ? formatPlanWhenLabel(fullLiquidAtMs).replace(' · ', ' ')
       : '—'
 
+  // Board 54.2 — decluttered; 18 h lives only on the Send post.
   const sentence =
     zarLiquid > 0.005
-      ? `${fmtMzn(fundedMzn)} at Moza Banco. Converting to rand now. ${fmtZar(zarLiquid)} is liquid now. Fully liquid by ${fullLiquidLabel}.`
-      : `${fmtMzn(fundedMzn)} at Moza Banco. Converting to rand now. Fully liquid by ${fullLiquidLabel}.`
+      ? `${fmtZar(zarLiquid)} is in your bank. The rest arrives in South Africa daily.`
+      : `The rest arrives in South Africa daily. Fully liquid by ${fullLiquidLabel}.`
 
   const bank = params.payoutBankTag?.trim() || null
-  const note = `Each part pays out to your bank as it lands. If a time moves, we'll tell you.`
+  const note = `Each part pays out as it lands.`
 
   return {
     sentence,

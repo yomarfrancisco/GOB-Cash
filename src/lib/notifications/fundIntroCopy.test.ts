@@ -32,7 +32,10 @@ describe('fund intro board 51.1 copy', () => {
     })
     assert.match(line, new RegExp(formatDeskRateMtPerZar(live).replace('.', '\\.')))
     assert.match(line, /^Fastest way in today, at /)
-    assert.match(line, /R100\u00a0000 is instant; the rest within 18\u00a0h\.$/)
+    assert.match(
+      line,
+      /R100\u00a0000 is instant; the rest in daily parts, each within 18\u00a0h\.$/
+    )
   })
 
   it('drops the fastest claim when only one inbound path', () => {
