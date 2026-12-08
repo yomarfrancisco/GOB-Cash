@@ -410,8 +410,8 @@
 .activityUserReplyTile {
   width: 18px;
   height: 18px;
-  border-radius: 28%;
-  object-fit: cover;
+  border-radius: 0;
+  object-fit: contain;
   flex-shrink: 0;
   display: block;
 }
