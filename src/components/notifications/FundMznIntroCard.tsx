@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
+import { onAuthStateChanged } from 'firebase/auth'
+import { doc, getDoc } from 'firebase/firestore'
 import type { ActivityItem } from '@/store/activity'
 import {
   buildFundPaymentReference,
@@ -23,7 +25,11 @@ import {
   formatDeskMajorMzn,
   formatDeskMinorZar,
 } from '@/lib/desk/deskMoneyFormat'
+import { maskPhoneForDesk } from '@/lib/phone/maskPhoneForDesk'
+import { getFirebaseAuth, getFirestoreDb } from '@/lib/firebase'
 import styles from './FundMznIntroCard.module.css'
+
+const SMS_ICON = '/assets/icons/icon-sms-muted.png'
 
 export type { FundIntroLocale, FundIntroCopyOpts }
 export {
@@ -46,8 +52,9 @@ const COPY = {
   en: {
     accountLabel: 'NIB',
     refPrefix: 'ref:',
-    noteFirst: 'Always use the reference. First time, we\u2019ll ask where to pay you.',
-    noteSaved: 'Always use the reference.',
+    noteLead: 'Always use the reference. We\u2019ll SMS',
+    noteTail: 'as soon as it lands.',
+    noteNoPhone: 'Always use the reference. We\u2019ll SMS you as soon as it lands.',
     copied: 'Copied',
     copyAccount: 'Copy NIB',
     copyReference: 'Copy reference',
@@ -55,8 +62,9 @@ const COPY = {
   pt: {
     accountLabel: 'NIB',
     refPrefix: 'ref:',
-    noteFirst: 'Use sempre a referência. Na primeira vez, pedimos onde pagar.',
-    noteSaved: 'Use sempre a referência.',
+    noteLead: 'Use sempre a referência. Enviamos SMS para',
+    noteTail: 'assim que chegar.',
+    noteNoPhone: 'Use sempre a referência. Enviamos SMS assim que chegar.',
     copied: 'Copiado',
     copyAccount: 'Copiar NIB',
     copyReference: 'Copiar referência',
@@ -88,14 +96,51 @@ export function FundMznIntroCard({
   const controlled = typeof accountIdxProp === 'number'
   const accountIdx = controlled ? accountIdxProp : internalIdx
   const [copiedKey, setCopiedKey] = useState<'account' | 'reference' | null>(null)
+  const [maskedPhone, setMaskedPhone] = useState<string | null>(null)
 
   useEffect(() => {
     setLocale(localeProp)
   }, [localeProp])
 
+  useEffect(() => {
+    let cancelled = false
+    const auth = getFirebaseAuth()
+
+    const resolveMasked = async (uid: string | undefined, authPhone: string | null | undefined) => {
+      const fromAuth = maskPhoneForDesk(authPhone)
+      if (fromAuth) {
+        if (!cancelled) setMaskedPhone(fromAuth)
+        return
+      }
+      if (!uid) {
+        if (!cancelled) setMaskedPhone(null)
+        return
+      }
+      try {
+        const snap = await getDoc(doc(getFirestoreDb(), 'users', uid))
+        const data = snap.data() || {}
+        const fromDoc =
+          maskPhoneForDesk(
+            (data.phoneE164 as string | undefined) ||
+              (data.phoneNumber as string | undefined) ||
+              (data.phone as string | undefined)
+          ) || null
+        if (!cancelled) setMaskedPhone(fromDoc)
+      } catch {
+        if (!cancelled) setMaskedPhone(null)
+      }
+    }
+
+    void resolveMasked(auth.currentUser?.uid, auth.currentUser?.phoneNumber)
+    return onAuthStateChanged(auth, (user) => {
+      void resolveMasked(user?.uid, user?.phoneNumber)
+    })
+  }, [])
+
   // Locale is controlled from the shell PT chip.
   void onLocaleChange
   void sellMznPerZarProp
+  void hasPayoutAccount
 
   const copy = COPY[locale]
   const selected: FundMznAccount = FUND_MZN_ACCOUNTS[accountIdx] || FUND_MZN_ACCOUNTS[0]
@@ -134,7 +179,6 @@ export function FundMznIntroCard({
     window.setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1500)
   }
 
-  const note = hasPayoutAccount ? copy.noteSaved : copy.noteFirst
   const tileSrc = fundAccountBrandTileSrc(selected)
 
   return (
@@ -225,7 +269,29 @@ export function FundMznIntroCard({
         </div>
       </section>
 
-      <p className={styles.note}>{note}</p>
+      <div className={styles.noteRow}>
+        {/* Finished SMS tile — shape/colour baked in; do not restyle. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className={styles.smsIcon}
+          src={SMS_ICON}
+          alt=""
+          width={40}
+          height={40}
+          draggable={false}
+        />
+        <p className={styles.note}>
+          {maskedPhone ? (
+            <>
+              {copy.noteLead}{' '}
+              <strong className={styles.notePhone}>{maskedPhone}</strong>{' '}
+              {copy.noteTail}
+            </>
+          ) : (
+            copy.noteNoPhone
+          )}
+        </p>
+      </div>
     </div>
   )
 }

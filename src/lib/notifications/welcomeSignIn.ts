@@ -59,10 +59,10 @@ export function buildFundMznDeskSentencePt(firstName: string): string {
 export const FUND_MZN_DESK_SENTENCE = buildFundMznDeskSentence('there')
 
 export const FUND_MZN_NOTE =
-  'Always use the reference. First time, we\u2019ll ask where to pay you.'
+  'Always use the reference. We\u2019ll SMS you as soon as it lands.'
 
 export const FUND_MZN_NOTE_PT =
-  'Use sempre a referência. Na primeira vez, pedimos onde pagar.'
+  'Use sempre a referência. Enviamos SMS assim que chegar.'
 
 function welcomeDoneStorageKey(uid: string): string {
   return `welcome-paga-done:${uid}`

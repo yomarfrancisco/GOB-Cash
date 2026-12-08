@@ -11,10 +11,12 @@ import {
   firstFundKycSmsSecrets,
   maybeSendFirstFundKycSms,
 } from '../kyc/sendFirstFundKycSms'
+import { maybeSendDepositLandedSms } from '../notifications/sendDepositLandedSms'
 
 export const onCashMznWalletWrite = functions
   .region('us-central1')
   .runWith({
+    // firstFundKycSmsSecrets already includes Twilio Messaging + Didit.
     secrets: firstFundKycSmsSecrets,
     timeoutSeconds: 120,
     memory: '512MB',
@@ -36,6 +38,23 @@ export const onCashMznWalletWrite = functions
         ? change.after.updateTime.toMillis()
         : Date.now()
     const creditKey = `${Math.round(beforeBal * 100)}-${Math.round(afterBal * 100)}-${updatedMs}`
+
+    try {
+      const landed = await maybeSendDepositLandedSms({
+        userId,
+        deltaMzn: delta,
+        afterBalanceMzn: afterBal,
+        creditKey,
+      })
+      if (landed.sent || landed.skipped) {
+        console.log('[onCashMznWalletWrite] depositSms', { userId, ...landed })
+      }
+    } catch (error) {
+      console.error('[onCashMznWalletWrite] depositSms failed', {
+        userId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
 
     try {
       const kycInvite = await maybeSendFirstFundKycSms({

@@ -42,6 +42,8 @@ describe('welcomeSignIn', () => {
     assert.equal(payload.deskNote, FUND_MZN_NOTE)
     assert.equal(payload.deskNoteAlt, FUND_MZN_NOTE_PT)
     assert.match(payload.deskNote, /Always use the reference/)
+    assert.match(payload.deskNote, /SMS/)
+    assert.doesNotMatch(payload.deskNote, /First time/)
     assert.equal(payload.fundAccountNumber, FUND_MZN_ACCOUNT_NUMBER)
     assert.equal(payload.paymentReference, 'WOLFMOZA20261101123')
   })
