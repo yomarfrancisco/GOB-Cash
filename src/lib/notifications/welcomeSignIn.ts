@@ -7,6 +7,7 @@ import { DESK_TEAM } from '@/lib/desk/threadModel'
 import { useActivityStore } from '@/store/activity'
 import type { ActivityItem } from '@/store/activity'
 import { useNotificationStore } from '@/store/notifications'
+import { markRoutingInstructionToasted } from '@/lib/notifications/routingToastDedupe'
 
 /** Bumped when the Day-1 fund card identity changes (not live copy). */
 export const WELCOME_PAGA_EVENT_ID = 'welcome-fund-mzn-v6'
@@ -214,6 +215,8 @@ function pushLocalDeskIntro(payload: WelcomeFundPayload) {
   })
 
   // Dropdown only — desk stays closed until the user opens it.
+  // Mark the activity id so ActivityEventsListener does not toast the Firestore echo.
+  markRoutingInstructionToasted(WELCOME_PAGA_EVENT_ID)
   useNotificationStore.getState().pushNotification({
     id: `${WELCOME_PAGA_EVENT_ID}-toast`,
     kind: 'ai_trade',
@@ -225,8 +228,13 @@ function pushLocalDeskIntro(payload: WelcomeFundPayload) {
       name: DESK_TEAM.sam.name,
     },
     skipActivityStore: true,
+    autoDismissMs: 15000,
   })
 }
+
+/** Prevent concurrent sign-in callers from seeding two local toasts. */
+let welcomeInFlight: Promise<void> | null = null
+let welcomeInFlightUid: string | null = null
 
 export type PushWelcomeOpts = {
   /** From Firebase additionalUserInfo.isNewUser when available. */
@@ -259,85 +267,104 @@ export async function pushWelcomeSignInNotification(
   const user = getFirebaseAuth().currentUser
   if (!user) return
 
-  if (useActivityStore.getState().items.some((item) => item.id === WELCOME_PAGA_EVENT_ID)) {
-    markWelcomeDone(user.uid)
+  if (welcomeInFlight && welcomeInFlightUid === user.uid) {
+    await welcomeInFlight
     return
   }
 
-  let already = await accountAlreadyHasWelcome(user.uid)
-  if (already === null) {
-    // Auth/user doc can lag right after signup — retry once before giving up.
-    await new Promise((resolve) => setTimeout(resolve, 600))
-    already = await accountAlreadyHasWelcome(user.uid)
-  }
-  if (already === true) {
-    markWelcomeDone(user.uid)
-    return
-  }
-  if (already === null) {
-    // Still can't read — do not mark done; auth listener may retry after ensureUserDocument.
-    return
-  }
+  // Claim the lock synchronously so popup + auth listener cannot both seed.
+  welcomeInFlightUid = user.uid
+  const run = (async () => {
+    if (useActivityStore.getState().items.some((item) => item.id === WELCOME_PAGA_EVENT_ID)) {
+      markWelcomeDone(user.uid)
+      return
+    }
 
-  // Stale device flag after a wiped/recreated account or failed persist — allow seed.
-  if (readWelcomeDone(user.uid)) {
-    clearWelcomeDone(user.uid)
-  }
+    let already = await accountAlreadyHasWelcome(user.uid)
+    if (already === null) {
+      // Auth/user doc can lag right after signup — retry once before giving up.
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      already = await accountAlreadyHasWelcome(user.uid)
+    }
+    if (already === true) {
+      markWelcomeDone(user.uid)
+      return
+    }
+    if (already === null) {
+      // Still can't read — do not mark done; auth listener may retry after ensureUserDocument.
+      return
+    }
 
-  const paymentReference = buildWolfMozaPaymentReference()
-  let fullName: string | null = null
-  let handle: string | null = null
-  try {
-    const profileSnap = await getDoc(doc(getFirestoreDb(), 'users', user.uid))
-    const profile = profileSnap.data() || {}
-    fullName = typeof profile.fullName === 'string' ? profile.fullName : null
-    handle =
-      typeof profile.userHandle === 'string'
-        ? profile.userHandle
-        : typeof profile.handle === 'string'
-          ? profile.handle
-          : null
-  } catch {
-    // Greeting still works from Auth displayName / email.
-  }
-  const payload = buildWelcomePagaDeskPayload({
-    paymentReference,
-    userEmail: user.email,
-    displayName: user.displayName,
-    fullName,
-    handle,
-  })
+    // Stale device flag after a wiped/recreated account or failed persist — allow seed.
+    if (readWelcomeDone(user.uid)) {
+      clearWelcomeDone(user.uid)
+    }
 
-  pushLocalDeskIntro(payload)
-  markWelcomeDone(user.uid)
-
-  const eventRef = doc(getFirestoreDb(), 'users', user.uid, 'activityEvents', WELCOME_PAGA_EVENT_ID)
-  const userRef = doc(getFirestoreDb(), 'users', user.uid)
-
-  try {
-    await setDoc(eventRef, {
-      id: WELCOME_PAGA_EVENT_ID,
-      kind: 'CONVERSION_ROUTING_INSTRUCTION',
-      title: payload.title,
-      body: payload.deskSentence,
-      dropdownTitle: payload.title,
-      dropdownBody: payload.dropdownBody,
-      deskSentence: payload.deskSentence,
-      deskLedgerRows: payload.deskLedgerRows,
-      deskNote: payload.deskNote,
-      deskNoteAlt: payload.deskNoteAlt,
-      fundAccountNumber: payload.fundAccountNumber,
-      paymentReference: payload.paymentReference,
-      actorType: 'ai_manager',
-      deskSpeaker: 'sam',
-      routingAction: 'fund_intro',
-      createdAt: serverTimestamp(),
-      recordingSource: 'USER_UI',
+    const paymentReference = buildWolfMozaPaymentReference()
+    let fullName: string | null = null
+    let handle: string | null = null
+    try {
+      const profileSnap = await getDoc(doc(getFirestoreDb(), 'users', user.uid))
+      const profile = profileSnap.data() || {}
+      fullName = typeof profile.fullName === 'string' ? profile.fullName : null
+      handle =
+        typeof profile.userHandle === 'string'
+          ? profile.userHandle
+          : typeof profile.handle === 'string'
+            ? profile.handle
+            : null
+    } catch {
+      // Greeting still works from Auth displayName / email.
+    }
+    const payload = buildWelcomePagaDeskPayload({
+      paymentReference,
+      userEmail: user.email,
+      displayName: user.displayName,
+      fullName,
+      handle,
     })
-    await updateDoc(userRef, { welcomePagaIntroAt: serverTimestamp() }).catch(async () => {
-      await setDoc(userRef, { welcomePagaIntroAt: serverTimestamp() }, { merge: true })
-    })
-  } catch (error) {
-    console.warn('[Welcome] Failed to persist Routing Manager intro', error)
+
+    pushLocalDeskIntro(payload)
+    markWelcomeDone(user.uid)
+
+    const eventRef = doc(getFirestoreDb(), 'users', user.uid, 'activityEvents', WELCOME_PAGA_EVENT_ID)
+    const userRef = doc(getFirestoreDb(), 'users', user.uid)
+
+    try {
+      await setDoc(eventRef, {
+        id: WELCOME_PAGA_EVENT_ID,
+        kind: 'CONVERSION_ROUTING_INSTRUCTION',
+        title: payload.title,
+        body: payload.deskSentence,
+        dropdownTitle: payload.title,
+        dropdownBody: payload.dropdownBody,
+        deskSentence: payload.deskSentence,
+        deskLedgerRows: payload.deskLedgerRows,
+        deskNote: payload.deskNote,
+        deskNoteAlt: payload.deskNoteAlt,
+        fundAccountNumber: payload.fundAccountNumber,
+        paymentReference: payload.paymentReference,
+        actorType: 'ai_manager',
+        deskSpeaker: 'sam',
+        routingAction: 'fund_intro',
+        createdAt: serverTimestamp(),
+        recordingSource: 'USER_UI',
+      })
+      await updateDoc(userRef, { welcomePagaIntroAt: serverTimestamp() }).catch(async () => {
+        await setDoc(userRef, { welcomePagaIntroAt: serverTimestamp() }, { merge: true })
+      })
+    } catch (error) {
+      console.warn('[Welcome] Failed to persist Routing Manager intro', error)
+    }
+  })()
+
+  welcomeInFlight = run
+  try {
+    await run
+  } finally {
+    if (welcomeInFlight === run) {
+      welcomeInFlight = null
+      welcomeInFlightUid = null
+    }
   }
 }

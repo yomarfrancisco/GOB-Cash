@@ -14,6 +14,10 @@ import {
 import { AGENT_UID } from '@/types/transactions'
 import { getFirebaseAuth } from '@/lib/firebase'
 import { DESK_TEAM, deskAgentFor } from '@/lib/desk/threadModel'
+import {
+  hasRoutingInstructionToasted,
+  markRoutingInstructionToasted,
+} from '@/lib/notifications/routingToastDedupe'
 import type { ActivityItem } from '@/store/activity'
 
 const DROPDOWN_KINDS = new Set([
@@ -32,7 +36,6 @@ const WITHDRAW_AVATAR = '/assets/avatar - profile (2).png'
 const SA_LIAISON_AVATAR = DESK_TEAM.leo.avatar
 const REWARDS_MANAGER_AVATAR = '/assets/bear_square.jpg'
 const toastedWeeklyIds = new Set<string>()
-const toastedRoutingIds = new Set<string>()
 const toastedVaultIds = new Set<string>()
 
 function toastVaultFunded(id: string, title: string, body?: string) {
@@ -77,8 +80,8 @@ function toastRoutingInstruction(
   body?: string,
   item?: Pick<ActivityItem, 'kind' | 'title' | 'routingAction' | 'deskSpeaker' | 'deskStep'>
 ) {
-  if (!id || toastedRoutingIds.has(id)) return
-  toastedRoutingIds.add(id)
+  if (!id || hasRoutingInstructionToasted(id)) return
+  markRoutingInstructionToasted(id)
   const who = DESK_TEAM[deskAgentFor(item || { title, routingAction: undefined })]
   useNotificationStore.getState().pushNotification({
     id,
