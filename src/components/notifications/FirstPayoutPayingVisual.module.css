@@ -92,7 +92,7 @@
 
 .when,
 .whenLive {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: #18181b;
@@ -103,7 +103,7 @@
 }
 
 .amt {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -150,14 +150,14 @@
   justify-content: center;
   flex-shrink: 0;
   color: #8a8a92;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1;
   user-select: none;
 }
 
 .statusNoAccount {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
   color: #5e5e66;
 }
@@ -177,7 +177,7 @@
 }
 
 .chevron {
-  font-size: 8px;
+  font-size: 9px;
   line-height: 1;
   color: #8a8a92;
   font-weight: 600;
@@ -185,7 +185,7 @@
 }
 
 .chevronActive {
-  font-size: 8px;
+  font-size: 9px;
   line-height: 1;
   color: #ab9ff2;
   font-weight: 600;
@@ -193,19 +193,19 @@
 }
 
 .statusLive {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: #2f7a55;
 }
 
 .statusMuted {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
   color: #5e5e66;
 }
 
 .statusRouting {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: #6e5fd6;
 }
@@ -217,7 +217,7 @@
   border-radius: 999px;
   background: #fbebd3;
   color: #9a5b0c;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -236,7 +236,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
 }
 
@@ -253,7 +253,7 @@
 .stepCheck {
   width: 11px;
   text-align: center;
-  font-size: 10px;
+  font-size: 11px;
   color: #8a8a92;
   flex-shrink: 0;
 }
@@ -294,7 +294,7 @@
 
 .transitNote {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
   color: #5e5e66;
 }
@@ -307,7 +307,7 @@
   margin-top: 4px;
   padding-top: 10px;
   border-top: 1px solid #ece8dd;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #18181b;
@@ -315,7 +315,7 @@
 
 .note {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   color: #5e5e66;
 }

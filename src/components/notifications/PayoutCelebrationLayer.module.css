@@ -75,7 +75,7 @@
 
 .headline {
   margin: 0;
-  font-size: 30px;
+  font-size: 31px;
   font-weight: 700;
   letter-spacing: -0.6px;
   color: #18181b;
@@ -89,7 +89,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
   color: #5e5e66;
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);

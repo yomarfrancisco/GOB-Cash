@@ -70,7 +70,7 @@
 .peekLane {
   flex-shrink: 0;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -79,7 +79,7 @@
 
 .peekValue {
   min-width: 0;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 650;
   line-height: 1.2;
   text-align: right;
@@ -111,7 +111,7 @@
 }
 
 .frontLane {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -121,7 +121,7 @@
 
 .frontAmt {
   margin: 0;
-  font-size: 48px;
+  font-size: 49px;
   font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -131,7 +131,7 @@
 
 .frontSub {
   margin-top: 6px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 400;
   color: rgba(255, 255, 255, 0.78);
   font-variant-numeric: tabular-nums;
@@ -172,7 +172,7 @@
 
 .routeChevron {
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1;
   color: var(--desk-muted, #5e5e66);
@@ -180,7 +180,7 @@
 
 .routeLabel {
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--desk-muted, #5e5e66);
   white-space: nowrap;
@@ -200,7 +200,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 14px;
+  font-size: 15px;
   color: #5e5e66;
 }
 
@@ -228,7 +228,7 @@
 }
 
 .arriveLabel {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -238,7 +238,7 @@
 .arrivePill {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
@@ -249,7 +249,7 @@
 .stillOnTimePill {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
@@ -277,14 +277,14 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: #8e8e93;
   font-variant-numeric: tabular-nums;
 }
 
 .newPathLabel {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   color: #9a6b1f;
 }
@@ -294,7 +294,7 @@
   align-items: flex-start;
   gap: 8px;
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   color: #5e5e66;
 }
@@ -306,7 +306,7 @@
 }
 
 .arriveWhen {
-  font-size: 28px;
+  font-size: 29px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -314,7 +314,7 @@
 }
 
 .arriveWas {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   color: #8e8e93;
   text-decoration: line-through;
@@ -348,7 +348,7 @@
 }
 
 .heldLabel {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--desk-muted, #8e8e93);
   text-decoration: line-through;
@@ -358,7 +358,7 @@
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
@@ -371,7 +371,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -388,7 +388,7 @@
 }
 
 .transitLabel {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   color: #7b6fd6;
 }
@@ -409,7 +409,7 @@
 
 .transitNote {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: #8e8e93;
 }
@@ -444,12 +444,12 @@
 }
 
 .partWhen {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .partAmt {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -463,13 +463,13 @@
 }
 
 .partPaid {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   color: #2f7a55;
 }
 
 .partNew {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: #9a6b1f;
 }

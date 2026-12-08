@@ -22,7 +22,7 @@
 }
 
 .label {
-  font-size: var(--desk-meta, 13px);
+  font-size: var(--desk-meta, 14px);
   color: var(--desk-muted, #5e5e66);
 }
 
@@ -36,7 +36,7 @@
 
 .value,
 .valueStrong {
-  font-size: var(--desk-card-value, 14px);
+  font-size: var(--desk-card-value, 15px);
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--desk-ink, #18181b);
@@ -51,7 +51,7 @@
 }
 
 .second {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--desk-muted, #5e5e66);
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -89,7 +89,7 @@
 .fundSteps {
   margin: 0;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--desk-muted, #5e5e66);
 }
@@ -100,14 +100,14 @@
 
 .fundNote {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   color: var(--desk-muted, #5e5e66);
 }
 
 .fundNoteAlt {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   color: #8a8a8a;
   font-style: italic;
