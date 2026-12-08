@@ -52,9 +52,9 @@ const COPY = {
   en: {
     accountLabel: 'NIB',
     refPrefix: 'ref:',
-    noteLead: 'Always use the reference. We\u2019ll SMS',
-    noteTail: 'as soon as it lands.',
-    noteNoPhone: 'Always use the reference. We\u2019ll SMS you as soon as it lands.',
+    noteLead: 'We\u2019ll SMS',
+    noteTail: 'when it lands.',
+    noteNoPhone: 'We\u2019ll SMS you when it lands.',
     copied: 'Copied',
     copyAccount: 'Copy NIB',
     copyReference: 'Copy reference',
@@ -62,9 +62,9 @@ const COPY = {
   pt: {
     accountLabel: 'NIB',
     refPrefix: 'ref:',
-    noteLead: 'Use sempre a referência. Enviamos SMS para',
-    noteTail: 'assim que chegar.',
-    noteNoPhone: 'Use sempre a referência. Enviamos SMS assim que chegar.',
+    noteLead: 'Enviamos SMS para',
+    noteTail: 'quando chegar.',
+    noteNoPhone: 'Enviamos SMS quando chegar.',
     copied: 'Copiado',
     copyAccount: 'Copiar NIB',
     copyReference: 'Copiar referência',
@@ -275,8 +275,8 @@ export function FundMznIntroCard({
             className={styles.smsIcon}
             src={SMS_ICON}
             alt=""
-            width={32}
-            height={32}
+            width={26}
+            height={26}
             draggable={false}
           />
           <p className={styles.note}>

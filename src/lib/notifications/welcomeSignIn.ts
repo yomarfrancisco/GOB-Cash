@@ -58,11 +58,9 @@ export function buildFundMznDeskSentencePt(firstName: string): string {
 /** @deprecated Prefer buildFundMznDeskSentence(firstName). */
 export const FUND_MZN_DESK_SENTENCE = buildFundMznDeskSentence('there')
 
-export const FUND_MZN_NOTE =
-  'Always use the reference. We\u2019ll SMS you as soon as it lands.'
+export const FUND_MZN_NOTE = 'We\u2019ll SMS you when it lands.'
 
-export const FUND_MZN_NOTE_PT =
-  'Use sempre a referência. Enviamos SMS assim que chegar.'
+export const FUND_MZN_NOTE_PT = 'Enviamos SMS quando chegar.'
 
 function welcomeDoneStorageKey(uid: string): string {
   return `welcome-paga-done:${uid}`
