@@ -105,6 +105,10 @@ import {
   onFirstPayoutRoutingChange,
 } from '@/lib/notifications/firstPayoutRoutingGate'
 import {
+  onPayoutCelebrationChange,
+  shouldDeferDeskItemForPayoutSequence,
+} from '@/lib/notifications/payoutCelebration'
+import {
   formatYoureSetUpSentence,
   resolveYoureSetUpCumulativeZar,
 } from '@/components/notifications/YoureSetUpVisual'
@@ -1722,6 +1726,8 @@ export function NotificationsList({
   // Bumps when Paying… finishes so titles/visuals settle into paid-out.
   const [routingGateTick, setRoutingGateTick] = useState(0)
   useEffect(() => onFirstPayoutRoutingChange(() => setRoutingGateTick((n) => n + 1)), [])
+  const [celebrationTick, setCelebrationTick] = useState(0)
+  useEffect(() => onPayoutCelebrationChange(() => setCelebrationTick((n) => n + 1)), [])
   const allItems = useMemo(() => {
     void routingGateTick
     const remoteIds = new Set(remoteItems.map((item) => item.id))
@@ -1740,6 +1746,8 @@ export function NotificationsList({
   const setActiveAgent = useDeskSpeakerStore((s) => s.setActive)
   const kycGateStampRef = useRef(Date.now())
   const filteredItems = useMemo(() => {
+    void celebrationTick
+    void routingGateTick
     const normalizedQuery = searchQuery.trim().toLowerCase()
     const items = allItems.filter((item) => {
       if (item.id === KYC_GATE_ID) return false
@@ -1751,13 +1759,14 @@ export function NotificationsList({
       ) {
         return false
       }
+      if (shouldDeferDeskItemForPayoutSequence(item, allItems)) return false
       if (item.thinking) return !normalizedQuery || searchableText(item).includes(normalizedQuery)
       if (!isPaymentActivity(item)) return false
       return !normalizedQuery || searchableText(item).includes(normalizedQuery)
     })
     if (!deskBlocked) return items
     return [buildKycGateItem(kycCta, kycGateStampRef.current), ...items]
-  }, [allItems, searchQuery, deskBlocked, kycCta])
+  }, [allItems, searchQuery, deskBlocked, kycCta, celebrationTick, routingGateTick])
   /** Same-day same-source ledger groups (client-side; no Firestore rewrite). */
   const feedItems = useMemo(() => {
     const kyc = filteredItems.filter((item) => item.id === KYC_GATE_ID)

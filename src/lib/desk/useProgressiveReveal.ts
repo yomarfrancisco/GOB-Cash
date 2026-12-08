@@ -215,9 +215,39 @@ export function useProgressiveReveal(
   useEffect(() => {
     if (!items.length && !seededRef.current) return
 
-    // Live desk: always show the current feed — never replay a backlog.
+    // Live desk: snap the feed — except while a payout sequence holds reveal,
+    // when newcomers queue and type in after celebration (boards 52.8 / 52.9).
     if (instant) {
-      snapAll()
+      if (!seededRef.current) {
+        snapAll()
+        return
+      }
+      const draining =
+        isDeskRevealHeld() || queueRef.current.length > 0 || Boolean(typingRef.current)
+      if (!draining) {
+        snapAll()
+        return
+      }
+      const known = new Set<string>(Array.from(settledRef.current).concat(queueRef.current))
+      if (typingRef.current) known.add(typingRef.current)
+      const newcomers = items
+        .filter((row) => !known.has(row.id))
+        .sort((a, b) => a.createdAt - b.createdAt)
+      if (newcomers.length) {
+        if (prefersReducedMotion()) {
+          for (const row of newcomers) settledRef.current.add(row.id)
+          setSettled(new Set(settledRef.current))
+          persist()
+        } else {
+          queueRef.current.push(...newcomers.map((row) => row.id))
+          setCatchupActive(true)
+          persist()
+        }
+      }
+      if (!isDeskRevealHeld() && queueRef.current.length && !typingRef.current) {
+        busyRef.current = false
+        pump()
+      }
       return
     }
 

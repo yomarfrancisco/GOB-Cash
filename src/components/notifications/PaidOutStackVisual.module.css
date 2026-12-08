@@ -145,6 +145,50 @@
   color: #18181b;
 }
 
+.checkStamp {
+  animation: stampPop 2.7s cubic-bezier(0.2, 0.8, 0.3, 1.3) both;
+}
+
+.checkStampReduced {
+  animation: none;
+}
+
+.checkTick {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: stampDraw 2.7s ease-out both;
+}
+
+.checkStampReduced .checkTick {
+  stroke-dashoffset: 0;
+  animation: none;
+}
+
+@keyframes stampPop {
+  0%,
+  8% {
+    transform: scale(0.6);
+  }
+  18% {
+    transform: scale(1.08);
+  }
+  24%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes stampDraw {
+  0%,
+  10% {
+    stroke-dashoffset: 40;
+  }
+  26%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
 .routeStub {
   display: flex;
   align-items: center;

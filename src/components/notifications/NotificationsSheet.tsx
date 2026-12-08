@@ -5,6 +5,7 @@ import ActionSheet from '../ActionSheet'
 import { useNotificationsStore } from '@/state/notifications'
 import { useActivityUnreadStore } from '@/store/activityUnread'
 import { NotificationsList } from './NotificationsList'
+import { PayoutCelebrationLayer } from './PayoutCelebrationLayer'
 import { subscribeToActivityEvents } from '@/lib/activity/activityEvents'
 import type { ActivityItem } from '@/store/activity'
 import {
@@ -129,6 +130,7 @@ export default function NotificationsSheet() {
         {isAuthed ? (
           <NotificationsList key={deskSessionKey} prefetchedItems={remoteItems} />
         ) : null}
+        <PayoutCelebrationLayer />
       </div>
     </ActionSheet>
   )

@@ -14,6 +14,14 @@ import {
   markFirstPayoutRoutingDone,
   markFirstPayoutRoutingStarted,
 } from '@/lib/notifications/firstPayoutRoutingGate'
+import {
+  holdPayoutSequence,
+  isPayoutCelebrationActive,
+  releasePayoutSequenceHold,
+  startPayoutCelebration,
+} from '@/lib/notifications/payoutCelebration'
+import { paidOutCelebrationCopy } from '@/components/notifications/PaidOutStackVisual'
+import { getFirebaseAuth } from '@/lib/firebase'
 import styles from './FirstPayoutPayingVisual.module.css'
 
 const MOZA_TILE = '/assets/banks/bank-moza.png'
@@ -80,6 +88,7 @@ export function FirstPayoutPayingVisual({
       return
     }
     markFirstPayoutRoutingStarted(key)
+    holdPayoutSequence()
     const reduced = prefersReducedMotion()
     const clear = () => {
       for (const id of timersRef.current) window.clearTimeout(id)
@@ -95,9 +104,23 @@ export function FirstPayoutPayingVisual({
       window.setTimeout(() => {
         setPhase('done')
         markFirstPayoutRoutingDone(key)
+        const copy = paidOutCelebrationCopy(item)
+        const started = startPayoutCelebration({
+          payoutId: item.id,
+          amountLabel: copy.amountLabel,
+          bankShort: copy.bankShort,
+          accountMask: copy.accountMask || payoutMask(item),
+          elapsedLabel: copy.elapsedLabel,
+          uid: getFirebaseAuth().currentUser?.uid ?? null,
+        })
+        if (!started) releasePayoutSequenceHold()
       }, instructWait + proofWait)
     )
-    return clear
+    return () => {
+      clear()
+      // Desk closed mid-Paying — drop the hold unless celebration already owns it.
+      if (!isPayoutCelebrationActive()) releasePayoutSequenceHold()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
