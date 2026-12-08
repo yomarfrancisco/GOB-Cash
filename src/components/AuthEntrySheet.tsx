@@ -46,7 +46,7 @@ const TEAR_FOOTER_LINKS = [
     icon: 'telegram' as const,
   },
   {
-    href: 'https://github.com/yomarfrancisco/GOB-Cash',
+    href: 'https://github.com/yomarfrancisco/mozpaga',
     label: 'PAGA on GitHub',
     icon: 'github' as const,
   },
