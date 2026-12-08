@@ -17,6 +17,7 @@ import {
 import {
   holdPayoutSequence,
   isPayoutCelebrationActive,
+  markPayoutCelebrationFinished,
   releasePayoutSequenceHold,
   startPayoutCelebration,
 } from '@/lib/notifications/payoutCelebration'
@@ -113,7 +114,10 @@ export function FirstPayoutPayingVisual({
           elapsedLabel: copy.elapsedLabel,
           uid: getFirebaseAuth().currentUser?.uid ?? null,
         })
-        if (!started) releasePayoutSequenceHold()
+        if (!started) {
+          markPayoutCelebrationFinished(item.id)
+          releasePayoutSequenceHold()
+        }
       }, instructWait + proofWait)
     )
     return () => {

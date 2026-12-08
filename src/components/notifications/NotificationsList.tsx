@@ -107,7 +107,9 @@ import {
 import {
   onPayoutCelebrationChange,
   shouldDeferDeskItemForPayoutSequence,
+  shouldHoldAiOfferAfterPaidOut,
 } from '@/lib/notifications/payoutCelebration'
+import { prefersReducedMotion } from '@/lib/notifications/mznReceivedRowStates'
 import {
   formatYoureSetUpSentence,
   resolveYoureSetUpCumulativeZar,
@@ -1015,6 +1017,39 @@ function ActivityItemCard({
         ? 'Download POPs'
         : 'Download proof'
 
+  const wantsAiOffer =
+    isPaidOut &&
+    !isPayingOut &&
+    isFirstPaidOutMessage(item, paidOutItems) &&
+    (routingAiState === 'offered' ||
+      routingAiState === 'waiting' ||
+      routingAiState === 'connected')
+  const [celebTick, setCelebTick] = useState(0)
+  useEffect(() => onPayoutCelebrationChange(() => setCelebTick((n) => n + 1)), [])
+  void celebTick
+  const holdAiOffer = wantsAiOffer && shouldHoldAiOfferAfterPaidOut(item)
+  const [aiOfferPhase, setAiOfferPhase] = useState<'hidden' | 'typing' | 'show'>(() =>
+    wantsAiOffer && !shouldHoldAiOfferAfterPaidOut(item) ? 'show' : 'hidden'
+  )
+
+  useEffect(() => {
+    if (!wantsAiOffer || holdAiOffer) {
+      if (holdAiOffer) setAiOfferPhase('hidden')
+      return
+    }
+    if (aiOfferPhase === 'show') return
+    if (prefersReducedMotion()) {
+      setAiOfferPhase('show')
+      return
+    }
+    if (aiOfferPhase === 'hidden') {
+      setAiOfferPhase('typing')
+      return
+    }
+    const t = window.setTimeout(() => setAiOfferPhase('show'), 520)
+    return () => window.clearTimeout(t)
+  }, [wantsAiOffer, holdAiOffer, aiOfferPhase])
+
   if (item.deskEventGroup) {
     return (
       <DeskEventGroupCard
@@ -1025,13 +1060,6 @@ function ActivityItemCard({
       />
     )
   }
-
-  const showAiOfferAfter =
-    isPaidOut &&
-    isFirstPaidOutMessage(item, paidOutItems) &&
-    (routingAiState === 'offered' ||
-      routingAiState === 'waiting' ||
-      routingAiState === 'connected')
 
   return (
     <>
@@ -1532,7 +1560,8 @@ function ActivityItemCard({
         ) : null}
       </div>
     </article>
-    {showAiOfferAfter ? <AiOfferMessage /> : null}
+    {wantsAiOffer && aiOfferPhase === 'typing' ? <ThinkingPlaceholder speaker="sam" /> : null}
+    {wantsAiOffer && aiOfferPhase === 'show' ? <AiOfferMessage /> : null}
     </>
   )
 }

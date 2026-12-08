@@ -28,7 +28,10 @@ export type PayoutCelebrationState = {
 type Listener = () => void
 
 const listeners = new Set<Listener>()
+/** Celebration kicked off for this payout id (session). */
 const celebratedIds = new Set<string>()
+/** Celebration fully finished (or skipped) — safe to reveal the AI offer under it. */
+const finishedIds = new Set<string>()
 let timer: ReturnType<typeof setTimeout> | null = null
 
 let state: PayoutCelebrationState = {
@@ -104,6 +107,18 @@ export function isPayoutCelebrationActive(): boolean {
   return state.active
 }
 
+export function hasFinishedPayoutCelebration(payoutId: string): boolean {
+  return Boolean(payoutId) && finishedIds.has(payoutId)
+}
+
+/** Mark celebration finished/skipped so the AI offer may appear under this payout. */
+export function markPayoutCelebrationFinished(payoutId: string): void {
+  const id = String(payoutId || '').trim()
+  if (!id || finishedIds.has(id)) return
+  finishedIds.add(id)
+  notify()
+}
+
 /** Call when Paying… starts so later posts wait. */
 export function holdPayoutSequence(): void {
   holdDeskReveal()
@@ -112,6 +127,21 @@ export function holdPayoutSequence(): void {
 /** Call if Paying… ends without starting a celebration. */
 export function releasePayoutSequenceHold(): void {
   releaseDeskReveal()
+}
+
+/**
+ * Keep the inline "Let your AI run this…" post hidden until Paying + celebration
+ * for this (fresh) payout are fully done. Historical posts are never held.
+ */
+export function shouldHoldAiOfferAfterPaidOut(item: ActivityItem): boolean {
+  if (state.active) return true
+  if (!isFreshPayoutRow(item)) return false
+  if (!isFirstPayoutRoutingDone(item.id)) return true
+  if (finishedIds.has(item.id)) return false
+  // Paying finished this session and celebration started — wait for it to end.
+  if (celebratedIds.has(item.id)) return true
+  // Gate already done with no live celebration (reopen / remount) — don't wedge.
+  return false
 }
 
 const TAKEOVER_MS = 2_900
@@ -161,6 +191,7 @@ export function startPayoutCelebration(input: StartPayoutCelebrationInput): bool
   timer = setTimeout(() => {
     timer = null
     if (mode === 'takeover') markFirstPayoutCelebrationDone(input.uid)
+    finishedIds.add(id)
     state = {
       active: false,
       mode: null,
