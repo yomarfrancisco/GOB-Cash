@@ -136,7 +136,7 @@ export function usdToZar(amountUsd: number, quotedUsdPerZar: number): number {
 }
 
 /**
- * ZAR per 1 USDC for home pills (`__R/USDC`).
+ * ZAR per 1 USDC for home pills (`N.NN R/USDC`).
  * Quotes from `/api/fx/latest` are currency-per-ZAR; prefer USDC, else USD mid.
  */
 export function zarPerUsdc(

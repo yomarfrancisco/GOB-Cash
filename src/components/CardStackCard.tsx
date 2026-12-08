@@ -514,29 +514,19 @@ export default function CardStackCard({
     if (card.type === 'earn' || card.type === 'vault') {
       // Prefer live USDC/ZAR; fall back to USD/ZAR (USDC ≈ USD).
       return {
-        strong: `${zarUsdcPill.toFixed(2)}R/USDC`,
+        strong: `${zarUsdcPill.toFixed(2)} R/USDC`,
         label: '',
       }
     }
 
-    // Routing desk pills match Phantom: bold rate only (no Buy / Sell / ROUTE@).
-    if (card.type === 'yieldSurprise') {
+    // Client pills show live SELL Mt/R on every routing card (cost stays agent-side).
+    if (
+      card.type === 'yieldSurprise' ||
+      card.type === 'mzn' ||
+      card.type === 'savings'
+    ) {
       return {
-        strong: `${sellRate.toFixed(2)}Mt/R`,
-        label: '',
-      }
-    }
-
-    if (card.type === 'mzn') {
-      return {
-        strong: `${costRate.toFixed(2)}Mt/R`,
-        label: '',
-      }
-    }
-
-    if (card.type === 'savings') {
-      return {
-        strong: `${sellRate.toFixed(2)}Mt/R`,
+        strong: `${sellRate.toFixed(2)} Mt/R`,
         label: '',
       }
     }
