@@ -403,18 +403,19 @@ export async function downloadPayoutProofPdf(
   // —— Header (fixed) ——
   {
     const y = HERO.headerTop
-    if (lamp) doc.addImage(lamp, 'PNG', MARGIN, y, 9, 9)
+    const lampSize = 18 // 2x prior mark so it reads as the brand lockup
+    if (lamp) doc.addImage(lamp, 'PNG', MARGIN, y, lampSize, lampSize)
+    const titleLeft = MARGIN + lampSize + 3
     setFont(doc, 'bold', 18)
     doc.setTextColor(24, 24, 27)
-    doc.text('Proof of payment', MARGIN + 12, y + 4.5)
+    doc.text('Proof of payment', titleLeft, y + 7)
 
     setFont(doc, 'normal', 9.5)
     doc.setTextColor(94, 94, 102)
-    const subY = y + 9
-    const subLeft = MARGIN + 12
+    const subY = y + 12.5
     const pagaBit = `PAGA ${DOT} Mozambique `
-    doc.text(pagaBit, subLeft, subY)
-    const arrowX = subLeft + doc.getTextWidth(pagaBit) + 0.6
+    doc.text(pagaBit, titleLeft, subY)
+    const arrowX = titleLeft + doc.getTextWidth(pagaBit) + 0.6
     drawArrow(doc, arrowX, subY - 1.1, [94, 94, 102])
     doc.text(' South Africa', arrowX + 4.2, subY)
 
