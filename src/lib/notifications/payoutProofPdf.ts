@@ -69,28 +69,120 @@ async function loadBankTile(slug: string): Promise<string | null> {
   )
 }
 
+function isTouchPhone(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  if (/Android|iPhone|iPod|Mobile/i.test(ua)) return true
+  // iPadOS desktop UA
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+}
+
 /**
- * Open the PDF for viewing first (mobile users need to read it before share).
- * Skip navigator.share — that jumps straight to the sheet with no preview.
+ * Show the PDF. window.open(blob) is blocked after async work on mobile.
+ * On phones, blob + download opens the system PDF viewer (Quick Look / Chrome).
+ * On desktop, use an in-app iframe overlay.
  */
-async function triggerDownload(blob: Blob, filename: string): Promise<void> {
-  const url = URL.createObjectURL(blob)
-  // Prefer a new tab/viewer so the document is visible before any send/share.
-  const opened = window.open(url, '_blank', 'noopener,noreferrer')
-  if (!opened) {
+function openPdfViewer(blob: Blob, filename: string): void {
+  const pdfBlob =
+    blob.type === 'application/pdf'
+      ? blob
+      : new Blob([blob], { type: 'application/pdf' })
+  const url = URL.createObjectURL(pdfBlob)
+
+  if (isTouchPhone()) {
     const link = document.createElement('a')
     link.href = url
-    link.target = '_blank'
+    link.download = filename
     link.rel = 'noopener'
-    // No download attr — let the browser show the PDF viewer.
     link.style.display = 'none'
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    // Keep blob alive while the system viewer loads.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    return
   }
-  // Keep the blob alive long enough for the viewer to load.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  void filename
+
+  const existing = document.getElementById('paga-pop-pdf-viewer')
+  if (existing) existing.remove()
+
+  const root = document.createElement('div')
+  root.id = 'paga-pop-pdf-viewer'
+  root.setAttribute('role', 'dialog')
+  root.setAttribute('aria-modal', 'true')
+  root.setAttribute('aria-label', 'Proof of payment')
+  Object.assign(root.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '2147483646',
+    background: '#0a0a0a',
+    display: 'flex',
+    flexDirection: 'column',
+  } as CSSStyleDeclaration)
+
+  const bar = document.createElement('div')
+  Object.assign(bar.style, {
+    flex: '0 0 auto',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '12px 14px',
+    background: '#111',
+    color: '#f5f5f5',
+    fontFamily: 'system-ui, -apple-system, sans-serif',
+  } as CSSStyleDeclaration)
+
+  const title = document.createElement('div')
+  title.textContent = filename
+  Object.assign(title.style, {
+    flex: '1',
+    minWidth: '0',
+    fontSize: '14px',
+    fontWeight: '600',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  } as CSSStyleDeclaration)
+
+  const closeBtn = document.createElement('button')
+  closeBtn.type = 'button'
+  closeBtn.textContent = 'Close'
+  Object.assign(closeBtn.style, {
+    appearance: 'none',
+    border: '0',
+    borderRadius: '10px',
+    padding: '10px 12px',
+    background: '#2a2a2a',
+    color: '#fff',
+    fontSize: '14px',
+    fontWeight: '600',
+    cursor: 'pointer',
+  } as CSSStyleDeclaration)
+  closeBtn.onclick = () => {
+    root.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  }
+
+  bar.appendChild(title)
+  bar.appendChild(closeBtn)
+
+  const frame = document.createElement('iframe')
+  frame.title = filename
+  frame.src = url
+  Object.assign(frame.style, {
+    flex: '1',
+    width: '100%',
+    border: '0',
+    background: '#525659',
+  } as CSSStyleDeclaration)
+
+  root.appendChild(bar)
+  root.appendChild(frame)
+  document.body.appendChild(root)
+}
+
+async function triggerDownload(blob: Blob, filename: string): Promise<void> {
+  openPdfViewer(blob, filename)
 }
 
 async function loadExtras(item: ActivityItem): Promise<{
