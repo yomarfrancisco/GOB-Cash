@@ -1164,6 +1164,10 @@ export async function confirmFirstPayout(params: {
       payoutBankTag: bankTag,
       payoutPaidAtMs: nowMs,
       payoutArrivedAtMs: arrivedAtMs,
+      // Board 54.4 — residual feeds the mid-journey stacked card (MZN left).
+      mznResidual: roundMajor(
+        Number(mznSnap.data()?.liquidityQueueMzn || mznSnap.data()?.fiatBalance || 0)
+      ),
       createdAt: now,
       recordingSource: 'SYSTEM',
     })

@@ -10,6 +10,11 @@ import { FirstPayoutPayingVisual } from './FirstPayoutPayingVisual'
 import { isMznReceivedNotice, MznReceivedVisual } from './MznReceivedVisual'
 import { PaidOutStackVisual } from './PaidOutStackVisual'
 import {
+  PartEstimateVisual,
+  PartReroutedVisual,
+  PayoutCompleteVisual,
+} from './DeskPartPosts'
+import {
   isFirstPayoutRoutingDone,
   onFirstPayoutRoutingChange,
 } from '@/lib/notifications/firstPayoutRoutingGate'
@@ -219,6 +224,15 @@ export function DeskCardVisuals({
         }
       />
     )
+  }
+  if (item.routingAction === 'payout_complete') {
+    return <PayoutCompleteVisual item={item} />
+  }
+  if (item.routingAction === 'part_rerouted') {
+    return <PartReroutedVisual item={item} />
+  }
+  if (item.routingAction === 'part_estimate_updated') {
+    return <PartEstimateVisual item={item} />
   }
   if (item.routingAction === 'liquidity_open') {
     return <LiquidityOpenVisual item={item} />

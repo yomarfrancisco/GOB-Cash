@@ -81,6 +81,12 @@ import {
   RoutingPlanSentence,
   routingPlanDisplayTitle,
 } from '@/components/notifications/RoutingPlanVisual'
+import {
+  partEstimateDisplayTitle,
+  partReroutedDisplayTitle,
+  PayoutCompleteSentence,
+  payoutCompleteDisplayTitle,
+} from '@/components/notifications/DeskPartPosts'
 import { formatPayInPartPill, formatPayInPlanPill } from '@/lib/desk/payInRef'
 import {
   isFirstPaidOutMessage,
@@ -501,6 +507,8 @@ function canDownloadProof(item: ActivityItem): boolean {
   if (isPopPackDownloadItem(item)) {
     return item.hasDownloadButton === true || Boolean(item.proofZipStoragePath)
   }
+  // Board 54.4 complete — always offer "Download all proofs".
+  if (item.routingAction === 'payout_complete') return true
   if (!item.txId) return false
   return (
     item.hasDownloadButton === true ||
@@ -720,6 +728,9 @@ function ActivityItemCard({
   const isMznReceived = isMznReceivedNotice(item)
   const isLiquidNow = item.routingAction === 'liquid_now'
   const isRoutingPlan = Boolean(item.routingPlan) && item.routingAction !== 'liquid_now'
+  const isPayoutComplete = item.routingAction === 'payout_complete'
+  const isPartRerouted = item.routingAction === 'part_rerouted'
+  const isPartEstimate = item.routingAction === 'part_estimate_updated'
   const isScheduledPayout =
     item.routingAction === 'daily_liquid_zar_payout' &&
     (item.payoutScheduled === true || /^scheduled$/i.test(String(item.deskPendingChip || '')))
@@ -735,27 +746,46 @@ function ActivityItemCard({
   const partOrdinal =
     isPaidOut && !isPayingOut && !isFirstPaidOut
       ? paidOutPartOrdinal(item, paidOutItems)
-      : null
-  const payInPlanPill = isRoutingPlan
-    ? formatPayInPlanPill(item, deskFeed)
-    : partOrdinal
-      ? formatPayInPartPill(item, partOrdinal.index, partOrdinal.total, deskFeed)
-      : null
-  const showPaidStatusChip = isPaidOut && !isPayingOut
+      : isPartRerouted || isPartEstimate
+        ? {
+            index: Number((item as { partIndex?: number }).partIndex) || 1,
+            total: Number((item as { partTotal?: number }).partTotal) || 4,
+          }
+        : null
+  const payInPlanPill =
+    isRoutingPlan || isPayoutComplete
+      ? formatPayInPlanPill(item, deskFeed)
+      : partOrdinal
+        ? formatPayInPartPill(item, partOrdinal.index, partOrdinal.total, deskFeed)
+        : null
+  const showPaidStatusChip = (isPaidOut && !isPayingOut) || isPayoutComplete
+  const statusChipLabel = isPayoutComplete
+    ? 'Complete'
+    : isPartRerouted
+      ? 'Rerouted'
+      : isPartEstimate
+        ? 'Updated'
+        : statusChip
   const title =
     isFundIntro || isFundWire
       ? fundIntroTitle(fundLocale, item, fundIntroOpts)
       : isPayingOut
         ? payingDisplayTitle(item)
-        : isPaidOut
-          ? paidOutDisplayTitle(item)
-          : isMznReceived
-            ? mznReceivedDisplayTitle(item)
-            : isLiquidNow
-              ? liquidNowDisplayTitle(item)
-              : isRoutingPlan && item.routingPlan
-                ? routingPlanDisplayTitle(item.routingPlan, item)
-                : displayDeskTitle(item.title)
+        : isPayoutComplete
+          ? payoutCompleteDisplayTitle(item)
+          : isPartRerouted
+            ? partReroutedDisplayTitle(item)
+            : isPartEstimate
+              ? partEstimateDisplayTitle(item)
+              : isPaidOut
+                ? paidOutDisplayTitle(item)
+                : isMznReceived
+                  ? mznReceivedDisplayTitle(item)
+                  : isLiquidNow
+                    ? liquidNowDisplayTitle(item)
+                    : isRoutingPlan && item.routingPlan
+                      ? routingPlanDisplayTitle(item.routingPlan, item)
+                      : displayDeskTitle(item.title)
   const bankTile = bankTileForItem({ title: title || item.title, routingAction: item.routingAction })
   // Bank · notices keep bank tiles — not Routing Manager / liaison portraits.
   // Buy Steps 3–4 are EN_ROUTE_* with deskStep; still use desk team faces.
@@ -1018,7 +1048,14 @@ function ActivityItemCard({
 
   const displaySentence = isFundIntro || isFundWire
     ? fundIntroLine(fundLocale, item, fundIntroOpts)
-    : isPayingOut || isPaidOut || isMznReceived || isLiquidNow || isRoutingPlan
+    : isPayingOut ||
+        isPaidOut ||
+        isMznReceived ||
+        isLiquidNow ||
+        isRoutingPlan ||
+        isPayoutComplete ||
+        isPartRerouted ||
+        isPartEstimate
       ? null
       : youreSetUpSentence ||
         routingPlanSentence ||
@@ -1030,7 +1067,9 @@ function ActivityItemCard({
       ? 'Download day pack'
       : isPopPackDownloadItem(item) || isSendCard || isRecycleCard
         ? 'Download POPs'
-        : 'Download proof'
+        : isPayoutComplete
+          ? 'Download all proofs'
+          : 'Download proof'
 
   const wantsAiOffer =
     isPaidOut &&
@@ -1166,14 +1205,21 @@ function ActivityItemCard({
               const showPayoutAccountChip = payoutAccountPending || payoutAccountSaved
               const showOtherStatus = !showPayoutAccountChip && Boolean(statusChip)
               const showOtherPending = !showPayoutAccountChip && Boolean(item.deskPendingChip)
+              const amberChip =
+                isPartRerouted || isPartEstimate ? statusChipLabel : null
+              const greenChip = showPaidStatusChip
+                ? statusChipLabel || 'Paid'
+                : showOtherStatus && !showPaidStatusChip
+                  ? statusChip
+                  : null
               if (
                 !(
                   showPayoutAccountChip ||
-                  showOtherStatus ||
+                  greenChip ||
+                  amberChip ||
                   showOtherPending ||
                   planChip ||
-                  payInPlanPill ||
-                  showPaidStatusChip
+                  payInPlanPill
                 )
               ) {
                 return null
@@ -1184,9 +1230,11 @@ function ActivityItemCard({
                     <PayoutAccountChip saved={payoutAccountSaved} />
                   ) : (
                     <>
-                      {showPaidStatusChip ? <StatusChip label="Paid" /> : null}
-                      {showOtherStatus && !showPaidStatusChip ? (
-                        <StatusChip label={statusChip!} />
+                      {greenChip ? <StatusChip label={greenChip} /> : null}
+                      {amberChip ? (
+                        <span className={[styles.planChip, styles.amberChip].join(' ')}>
+                          {amberChip}
+                        </span>
                       ) : null}
                       {showOtherPending ? (
                         <span className={[styles.planChip, styles.pendingChip].join(' ')}>
@@ -1259,6 +1307,7 @@ function ActivityItemCard({
                   <PaidOutSentence
                     item={item}
                     isFirstPaidOut={isFirstPaidOutMessage(item, paidOutItems)}
+                    deskFeed={deskFeed}
                   />
                 </div>
                 {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
@@ -1267,6 +1316,24 @@ function ActivityItemCard({
               <>
                 <div className={styles.activityBody}>
                   <RoutingPlanSentence plan={item.routingPlan} item={item} />
+                </div>
+                {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
+              </>
+            ) : isPayoutComplete && (!typing || titleDone) ? (
+              <>
+                <div className={styles.activityBody}>
+                  <PayoutCompleteSentence item={item} />
+                </div>
+                {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
+              </>
+            ) : (isPartRerouted || isPartEstimate) && (!typing || titleDone) ? (
+              <>
+                <div className={styles.activityBody}>
+                  {item.deskSentence ||
+                    item.body ||
+                    (isPartRerouted
+                      ? 'BIM held it, so we moved it through Nedbank. Still lands today. Nothing for you to do.'
+                      : 'Standard Bank has less room today, so part 4 is split: most at 09:00, the rest through Absa by 16:00.')}
                 </div>
                 {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
               </>
@@ -1299,6 +1366,9 @@ function ActivityItemCard({
               item.routingAction === 'liquidity_open' ||
               item.routingAction === 'routing_plan' ||
               item.routingAction === 'liquidity_queue_residual' ||
+              item.routingAction === 'payout_complete' ||
+              item.routingAction === 'part_rerouted' ||
+              item.routingAction === 'part_estimate_updated' ||
               Boolean(item.routingPlan) ||
               isScheduledPayout ||
               isPaidOut ||

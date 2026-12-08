@@ -15,6 +15,8 @@ import {
   onPayoutCelebrationChange,
 } from '@/lib/notifications/payoutCelebration'
 import { CountryFlag, FLAG_ZA } from '@/components/notifications/DeskCorridorFlags'
+import { resolvePartPaidStack } from '@/components/notifications/DeskPartPosts'
+import { formatPayInDayLabel, resolvePayInShortId } from '@/lib/desk/payInRef'
 import styles from './PaidOutStackVisual.module.css'
 
 const MOZA_TILE = '/assets/banks/bank-moza.png'
@@ -75,8 +77,34 @@ function resolvePaidOutFigures(item: ActivityItem): {
  * MZN residual peek → empty ZAR peek → white bank receipt card on top.
  */
 export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
-  const { zarPaid, mznLeft, bankTag, bankShort, receivedClock } = resolvePaidOutFigures(item)
-  const payoutTile = bankTileForBankName(bankShort)
+  const base = resolvePaidOutFigures(item)
+  const partStack = resolvePartPaidStack(item)
+  // Board 54.4 part paid — show residual MZN + ZAR still to go when the journey continues.
+  const midJourney = partStack.mznLeft > 0.005 || partStack.zarToGo > 0.005
+  const zarPaid = midJourney ? partStack.zarPaid : base.zarPaid
+  const mznLeft = midJourney ? partStack.mznLeft : base.mznLeft
+  const bankTag = midJourney ? partStack.bankTag : base.bankTag
+  const bankShort = base.bankShort
+  const receivedClock = midJourney ? partStack.receivedClock : base.receivedClock
+  const zarMidLabel = midJourney
+    ? partStack.zarToGo > 0.005
+      ? `${formatDeskMajorZar(partStack.zarToGo)} to go`
+      : 'more to come'
+    : 'R 0 · all paid out'
+  const routeTiles = midJourney
+    ? partStack.routeTiles
+    : [
+        { key: 'moza', label: 'Moza', src: MOZA_TILE },
+        ...(bankTileForBankName(bankShort)
+          ? [
+              {
+                key: bankShort.toLowerCase(),
+                label: bankShort,
+                src: bankTileForBankName(bankShort)!.src,
+              },
+            ]
+          : []),
+      ]
   const [stamp, setStamp] = useState(() => {
     const s = getPayoutCelebrationState()
     return s.active && s.mode === 'confetti' && s.payoutId === item.id
@@ -98,11 +126,13 @@ export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
       <div className={styles.stack}>
         <div className={[styles.peek, styles.peekMzn].join(' ')} aria-hidden>
           <span className={styles.peekLane}>MZN</span>
-          <span className={styles.peekValue}>{formatDeskMajorMzn(mznLeft)}</span>
+          <span className={styles.peekValue}>
+            {mznLeft > 0.005 ? `${formatDeskMajorMzn(mznLeft)} left` : formatDeskMajorMzn(mznLeft)}
+          </span>
         </div>
         <div className={[styles.peek, styles.peekZar].join(' ')} aria-hidden>
           <span className={styles.peekLane}>ZAR</span>
-          <span className={styles.peekValue}>R 0 · all paid out</span>
+          <span className={styles.peekValue}>{zarMidLabel}</span>
         </div>
         <div className={styles.front}>
           <div className={styles.frontLane}>Your bank</div>
@@ -134,22 +164,25 @@ export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
         </div>
       </div>
 
-      {/* Board 52.6 — route line under the stack */}
+      {/* Board 52.6 / 54.4 — route line under the stack */}
       <div className={styles.routeStub} aria-label="Paid route">
-        <img className={styles.routeTile} src={MOZA_TILE} alt="" width={22} height={22} draggable={false} />
-        <span className={styles.routeChevron} aria-hidden>
-          ›
-        </span>
-        {payoutTile ? (
-          <img
-            className={styles.routeTile}
-            src={payoutTile.src}
-            alt=""
-            width={22}
-            height={22}
-            draggable={false}
-          />
-        ) : null}
+        {routeTiles.map((tile, i) => (
+          <span key={`${tile.key}-${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {i > 0 ? (
+              <span className={styles.routeChevron} aria-hidden>
+                ›
+              </span>
+            ) : null}
+            <img
+              className={styles.routeTile}
+              src={tile.src}
+              alt=""
+              width={22}
+              height={22}
+              draggable={false}
+            />
+          </span>
+        ))}
         <span className={styles.routeLabel}>Paid to {bankTag}</span>
       </div>
     </div>
@@ -249,15 +282,26 @@ export function paidOutPartOrdinal(
 export function PaidOutSentence({
   item,
   isFirstPaidOut = true,
+  deskFeed,
 }: {
   item: ActivityItem
   isFirstPaidOut?: boolean
+  deskFeed?: ActivityItem[]
 }) {
   const { bankTag, elapsedLabel } = resolvePaidOutFigures(item)
   if (!bankTag) {
     const fallback = item.deskSentence || item.body
     return fallback ? <p className={styles.sentence}>{fallback}</p> : null
   }
+  const fundedMzn =
+    typeof item.routingPlan?.fundedMzn === 'number'
+      ? item.routingPlan.fundedMzn
+      : typeof (item as { payInFundedMzn?: number }).payInFundedMzn === 'number'
+        ? (item as { payInFundedMzn?: number }).payInFundedMzn!
+        : 0
+  const payInDay =
+    typeof item.createdAt === 'number' ? formatPayInDayLabel(item.createdAt) : null
+  void resolvePayInShortId(item, deskFeed)
   return (
     <p className={styles.sentence}>
       In <CountryFlag src={FLAG_ZA} label="South Africa" size={16} /> <strong>South Africa</strong>,{' '}
@@ -268,6 +312,12 @@ export function PaidOutSentence({
         </>
       ) : null}
       .
+      {!isFirstPaidOut && fundedMzn > 0 && payInDay ? (
+        <>
+          {' '}
+          From your <strong>{formatDeskMajorMzn(fundedMzn)}</strong> pay-in on {payInDay}.
+        </>
+      ) : null}
       {isFirstPaidOut ? <> From now on we pay out automatically.</> : null}
     </p>
   )
