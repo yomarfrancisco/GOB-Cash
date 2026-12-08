@@ -16,6 +16,7 @@ import {
   admin_exitDeskPlan,
   desk_submitPayoutBankDetails,
 } from '@/lib/transactions/clientFunctions'
+import { downloadPayoutProofPdf } from '@/lib/notifications/payoutProofPdf'
 import { isConversionInFlight } from '@/lib/transactions/submitInternalConversion'
 import {
   markDeskKeypadOffered,
@@ -515,8 +516,14 @@ function canDownloadProof(item: ActivityItem): boolean {
   if (isPopPackDownloadItem(item)) {
     return item.hasDownloadButton === true || Boolean(item.proofZipStoragePath)
   }
-  // Board 54.4 complete — always offer "Download all proofs".
-  if (item.routingAction === 'payout_complete') return true
+  // Confirmed SA payout only — real PoP PDF, not the FX conversion stub.
+  if (isPaidOutActivity(item)) {
+    return item.hasDownloadButton === true || item.routingAction === 'payout_confirmed'
+  }
+  // Aggregate complete card: only when a packed zip already exists.
+  if (item.routingAction === 'payout_complete') {
+    return Boolean(item.proofZipStoragePath) || item.hasDownloadButton === true
+  }
   if (!item.txId) return false
   return (
     item.hasDownloadButton === true ||
@@ -855,10 +862,13 @@ function ActivityItemCard({
     event.stopPropagation()
     if (downloadState !== 'idle') return
     const invoiceId = item.invoiceId || (isInvoiceDownloadItem(item) ? item.txId : null)
+    const isConfirmedPayout = isPaidOutActivity(item)
     if (isInvoiceDownloadItem(item)) {
       if (!item.invoiceZipStoragePath && !invoiceId) return
     } else if (isPopPackDownloadItem(item)) {
       if (!item.proofZipStoragePath) return
+    } else if (isConfirmedPayout) {
+      // Local PoP PDF — txId optional if activity id is enough.
     } else if (!item.txId) {
       return
     }
@@ -881,6 +891,8 @@ function ActivityItemCard({
           proofZipStoragePath: item.proofZipStoragePath,
           proofZipFilename: item.proofZipFilename,
         })
+      } else if (isConfirmedPayout) {
+        await downloadPayoutProofPdf(item, deskFeed || paidOutItems || null)
       } else if (item.kind === 'MONTHLY_SETTLEMENT_STATEMENT') {
         await downloadMonthlySettlementProof(item.txId!)
       } else if (item.kind === 'WEEKLY_SETTLEMENT_STATEMENT') {
