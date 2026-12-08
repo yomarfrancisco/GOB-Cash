@@ -91,6 +91,12 @@ function fmtZarMajor(n: number): string {
   })}`
 }
 
+/** Desk rate chip: "4.23 Mt/R". */
+function fmtRateMtPerZar(rate: number): string {
+  const r = Number(rate) || 0
+  return `${r.toFixed(2)} Mt/R`
+}
+
 function pad2(n: number): string {
   return String(n).padStart(2, '0')
 }
@@ -219,6 +225,7 @@ export async function upsertDailyMznReceived(params: {
     { label: 'Total today', value: fmtMzn(totalMzn), valueStrong: true },
   ]
   const title = `${fmtMznMajor(totalMzn)} received.`
+  // Board 52.1 — client renders Moza brand tile inline; plain body is the fallback.
   const body = 'At Moza Banco. Converting to rand now.'
   const payload = {
     id,
@@ -311,7 +318,11 @@ async function publishLiquidNow(params: {
       : null) ||
     (restByMs != null ? formatPlanWhenLabel(restByMs).replace(' · ', ' ') : null) ||
     'the next 09:00 open'
-  const body = `The rest lands by ${restBy}. Where should we pay?`
+  // Board 52.2 — "rest lands…" only when part of the deposit is still waiting.
+  const body =
+    mode === 'full' || !(params.mznResidual > 0.005)
+      ? 'All of it is in rand. Where should we pay?'
+      : `The rest lands by ${restBy}. Where should we pay?`
   const wantZar = params.sellRate > 0 ? roundMajor(params.mznReceived / params.sellRate) : 0
   const fillPct =
     mode === 'full'
@@ -321,6 +332,7 @@ async function publishLiquidNow(params: {
         : wantZar > 0
           ? Math.max(0, Math.min(100, Math.round((params.zarAmount / wantZar) * 100)))
           : 0
+  const rateLabel = fmtRateMtPerZar(params.sellRate)
   const mznTitle = mode === 'full' ? '0 MZN' : residualLabel
   const mznSubtitle =
     mode === 'full'
@@ -332,13 +344,13 @@ async function publishLiquidNow(params: {
     mode === 'none' ? 'nothing instant today · queued 09:00' : 'liquid · ready to pay out'
   const caption =
     mode === 'full'
-      ? `${fmtMzn(params.mznReceived)} converted at ${params.sellRate.toFixed(4)}. Full green bar: everything you sent is liquid.`
+      ? `${fmtMznMajor(params.mznReceived)} converted at ${rateLabel}. Full green bar: everything you sent is liquid.`
       : mode === 'partial'
-        ? `${fmtMzn(params.mznConverted)} → ${zarLabel} at ${params.sellRate.toFixed(4)}. Green bar: liquid share today. ${residualLabel} ready 09:00 tomorrow.`
-        : `No instant convert today. ${residualLabel} joins the liquidity queue for 09:00 tomorrow.`
+        ? `${fmtMznMajor(params.mznConverted)} → ${fmtZarMajor(params.zarAmount)} at ${rateLabel}. Green bar: liquid share today. ${fmtMznMajor(params.mznResidual)} ready 09:00 tomorrow.`
+        : `No instant convert today. ${fmtMznMajor(params.mznResidual)} joins the liquidity queue for 09:00 tomorrow.`
   const ledgerRows: Array<{ label: string; value: string; valueStrong?: boolean }> = [
     { label: 'Received', value: fmtMzn(params.mznReceived) },
-    { label: 'Rate', value: `${params.sellRate.toFixed(4)} MZN/ZAR` },
+    { label: 'Rate', value: rateLabel },
     { label: 'Liquid ZAR', value: zarLabel, valueStrong: mode !== 'none' },
   ]
   if (mode !== 'full') {
@@ -813,10 +825,12 @@ export async function handleCashMznCredit(params: {
 async function attachUserReplyToLiquidNow(params: {
   userId: string
   rawMessage: string
+  payoutBankTag?: string | null
 }): Promise<void> {
   const events = db().collection('users').doc(params.userId).collection('activityEvents')
   const now = admin.firestore.Timestamp.now()
   const text = params.rawMessage.trim().slice(0, 2000)
+  const payoutBankTag = String(params.payoutBankTag || '').trim() || null
   // Prefer equality queries (no composite index) over `in`.
   const [liquidSnap, legacySnap] = await Promise.all([
     events.where('routingAction', '==', 'liquid_now').limit(10).get(),
@@ -836,6 +850,7 @@ async function attachUserReplyToLiquidNow(params: {
         userRepliedAt: now,
         deskPendingChip: admin.firestore.FieldValue.delete(),
         deskStatusChip: 'Payout account saved',
+        ...(payoutBankTag ? { payoutBankTag } : {}),
       },
       { merge: true }
     )
@@ -855,6 +870,7 @@ async function attachUserReplyToLiquidNow(params: {
     status: 'recorded',
     createdAt: now,
     recordingSource: 'USER_UI',
+    ...(payoutBankTag ? { payoutBankTag } : {}),
   })
 }
 
@@ -1250,9 +1266,11 @@ export async function savePayoutAccountAndPay(params: {
   }
 
   try {
+    const bankTag = `${bankName} ${maskAccount(accountNumber)}`.trim()
     await attachUserReplyToLiquidNow({
       userId: params.userId,
-      rawMessage: `${bankName} · ${accountHolderName} · ${accountNumber}`,
+      rawMessage: `${bankName} · ${accountHolderName} · ${maskAccount(accountNumber)}`,
+      payoutBankTag: bankTag,
     })
   } catch (error) {
     console.error('[savePayoutAccountAndPay] desk reply attach failed (continuing payout)', {

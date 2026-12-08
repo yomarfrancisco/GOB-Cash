@@ -5,11 +5,10 @@ import type { ActivityItem } from '@/store/activity'
 import {
   formatDeskMajorMzn,
   formatDeskMajorZar,
-  formatDeskMinorMzn,
-  formatDeskMinorZar,
   formatDeskRateMtPerZar,
   parseDeskMoneyToken,
 } from '@/lib/desk/deskMoneyFormat'
+import { bankTileForBankName } from '@/lib/activity/bankTiles'
 import { nextSettleAt09hSastExclusive } from '@/lib/fx/transitDayClock'
 import { sastParts } from '@/lib/routing/routingTime'
 import styles from './LiquidNowConvertVisual.module.css'
@@ -29,6 +28,8 @@ const LAND_MONTHS = [
   'Nov',
   'Dec',
 ] as const
+
+const MOZA_TILE = '/assets/banks/bank-moza.png'
 
 /** Match routing-plan final label: "Tue 17 Nov 09:00". */
 function formatRestLandsByLabel(ms: number): string {
@@ -137,13 +138,15 @@ function resolveLiquidNowFigures(item: ActivityItem): {
         : wantZar > 0
           ? Math.max(0, Math.min(100, (zarOut / wantZar) * 100))
           : 0
+  const rateLabel = formatDeskRateMtPerZar(rate)
+  // Board 52.2 — always use major Mt + Mt/R (ignore legacy "10,000.00 MZN / 4.2266" captions).
   const caption =
-    item.deskPipeCaption ||
-    (mode === 'full'
-      ? `${formatDeskMinorMzn(mznIn)} converted at ${formatDeskRateMtPerZar(rate)}. Full green bar: everything you sent is liquid.`
+    mode === 'full'
+      ? `${formatDeskMajorMzn(mznIn)} converted at ${rateLabel}. Full green bar: everything you sent is liquid.`
       : mode === 'partial'
-        ? `${formatDeskMinorZar(zarOut)} liquid now · ${formatDeskMinorMzn(mznResidual)} ready 09:00 tomorrow.`
-        : `No instant liquidity today · ${formatDeskMinorMzn(mznResidual)} ready 09:00 tomorrow.`)
+        ? `${formatDeskMajorMzn(mznIn - mznResidual)} → ${formatDeskMajorZar(zarOut)} at ${rateLabel}. Green bar: liquid share today. ${formatDeskMajorMzn(mznResidual)} ready 09:00 tomorrow.`
+        : `No instant convert today. ${formatDeskMajorMzn(mznResidual)} joins the liquidity queue for 09:00 tomorrow.`
+  void item.deskPipeCaption
   return { mznIn, zarOut, mznResidual, rate, mode, fillPct, caption }
 }
 
@@ -153,7 +156,17 @@ export function liquidNowDisplayTitle(item: ActivityItem): string {
 }
 
 export function liquidNowDisplaySentence(item: ActivityItem): string {
+  const { mode, mznResidual } = resolveLiquidNowFigures(item)
+  if (mode === 'full' || !(mznResidual > 0.005)) {
+    return 'All of it is in rand. Where should we pay?'
+  }
   return `The rest lands by ${resolveRestLandsByLabel(item)}. Where should we pay?`
+}
+
+function payoutBankShort(tag: string | undefined | null): string {
+  const raw = String(tag || '').trim()
+  if (!raw) return ''
+  return raw.split(/\s+/)[0] || raw
 }
 
 /**
@@ -164,6 +177,9 @@ export function liquidNowDisplaySentence(item: ActivityItem): string {
 export function LiquidNowConvertVisual({ item }: { item: ActivityItem }) {
   const { mznIn, zarOut, mznResidual, mode, fillPct, caption } = resolveLiquidNowFigures(item)
   const [progress, setProgress] = useState(0)
+  const payoutTag = String(item.payoutBankTag || '').trim()
+  const payoutTile = payoutTag ? bankTileForBankName(payoutBankShort(payoutTag)) : null
+  const payoutLabel = payoutTile?.label || payoutBankShort(payoutTag)
 
   useEffect(() => {
     let frame = 0
@@ -219,6 +235,31 @@ export function LiquidNowConvertVisual({ item }: { item: ActivityItem }) {
       </div>
 
       <p className={styles.caption}>{caption}</p>
+
+      {/* Board 52.2 — route stub: Moza › ? / saved bank */}
+      <div className={styles.routeStub} aria-label="Payout route">
+        <img className={styles.routeTile} src={MOZA_TILE} alt="" width={22} height={22} draggable={false} />
+        <span className={styles.routeChevron} aria-hidden>
+          ›
+        </span>
+        {payoutTile ? (
+          <img
+            className={styles.routeTile}
+            src={payoutTile.src}
+            alt=""
+            width={22}
+            height={22}
+            draggable={false}
+          />
+        ) : (
+          <span className={styles.routePlaceholder} aria-hidden>
+            ?
+          </span>
+        )}
+        <span className={styles.routeLabel}>
+          {payoutTile ? payoutLabel : 'Your bank goes here'}
+        </span>
+      </div>
     </div>
   )
 }

@@ -31,9 +31,41 @@ export function mznReceivedDisplayTitle(item: ActivityItem): string {
   return t || 'MZN received'
 }
 
-export function mznReceivedDisplaySentence(item: ActivityItem): string {
+export function mznReceivedDisplaySentence(
+  item: ActivityItem,
+  sellMznPerZarMid?: number | null
+): string {
   void item
-  return 'At Moza Banco. Converting to rand now.'
+  const liveSell =
+    typeof sellMznPerZarMid === 'number' && sellMznPerZarMid > 0
+      ? sellMznPerZar(sellMznPerZarMid)
+      : sellMznPerZar(MZN_PER_ZAR)
+  return `At Moza Banco, at ${formatDeskRateMtPerZar(liveSell)}. Converting to rand now.`
+}
+
+/** Board 52.1 — bank tile + rate in the opening line (matches fund intro 51.1). */
+export function MznReceivedSentence({
+  sellMznPerZar: sellMid = null,
+}: {
+  sellMznPerZar?: number | null
+}) {
+  const liveSell =
+    typeof sellMid === 'number' && sellMid > 0 ? sellMznPerZar(sellMid) : sellMznPerZar(MZN_PER_ZAR)
+  const rate = formatDeskRateMtPerZar(liveSell)
+  return (
+    <p className={styles.sentence}>
+      At{' '}
+      <img
+        className={styles.inlineBankTile}
+        src="/assets/banks/bank-moza.png"
+        alt=""
+        width={18}
+        height={18}
+        draggable={false}
+      />{' '}
+      <strong>Moza Banco</strong>, at <strong>{rate}</strong>. Converting to rand now.
+    </p>
+  )
 }
 
 function resolveTotalMzn(item: ActivityItem): number {

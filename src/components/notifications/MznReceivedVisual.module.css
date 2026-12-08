@@ -155,3 +155,37 @@
   border-radius: 999px;
   background: #5a2f4a;
 }
+
+/* Board 52.1 — opening line with Moza brand tile. */
+.sentence {
+  margin: 0;
+  font-size: var(--desk-body, 15px);
+  line-height: 1.45;
+  color: var(--desk-ink, #18181b);
+  animation: mznSentenceIn 0.35s ease both;
+}
+
+.sentence strong {
+  font-weight: 700;
+}
+
+.inlineBankTile {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 28%;
+  object-fit: cover;
+  vertical-align: -3px;
+  margin: 0 1px;
+}
+
+@keyframes mznSentenceIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

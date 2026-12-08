@@ -1,12 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { desk_savePayoutAccountAndPay } from '@/lib/transactions/clientFunctions'
 import { getPayoutBanks } from '@/config/payoutBanks'
+import { bankTileForBankName } from '@/lib/activity/bankTiles'
 import styles from './DeskPayoutAccountForm.module.css'
 
-function formatZar(n: number): string {
-  return `R${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+function formatZarBoard(n: number): string {
+  const grouped = String(Math.round(Math.max(0, Number(n) || 0))).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    '\u00a0'
+  )
+  return `R${grouped}`
+}
+
+/** SA company-style names: Pty / Ltd / Lda / Inc / CC / Proprietary / Limited. */
+function looksLikeCompanyName(raw: string): boolean {
+  const name = raw.trim()
+  if (name.length < 3) return false
+  return /\b(pty|ltd|limited|lda|inc|incorporated|cc|proprietary)\b/i.test(name)
 }
 
 export function DeskPayoutAccountForm({ zarAmount }: { zarAmount: number }) {
@@ -14,21 +26,28 @@ export function DeskPayoutAccountForm({ zarAmount }: { zarAmount: number }) {
   const [bankName, setBankName] = useState(saBanks[0]?.name || 'Capitec')
   const [accountHolderName, setAccountHolderName] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
-  const [accountType, setAccountType] = useState('Business current')
   const [autoPayout, setAutoPayout] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [holderError, setHolderError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+
+  const bankTile = useMemo(() => bankTileForBankName(bankName), [bankName])
 
   const onSave = async () => {
     if (saving) return
     setError(null)
+    setHolderError(null)
+    if (!looksLikeCompanyName(accountHolderName)) {
+      setHolderError('Must be in your company’s name.')
+      return
+    }
     setSaving(true)
     try {
       const result = await desk_savePayoutAccountAndPay({
         bankName,
         accountHolderName,
         accountNumber,
-        accountType,
+        accountType: 'Business current',
         autoPayout,
       })
       if (!result.ok) {
@@ -57,33 +76,48 @@ export function DeskPayoutAccountForm({ zarAmount }: { zarAmount: number }) {
       <div className={styles.card}>
         <p className={styles.eyebrow}>Once only</p>
         <h3 className={styles.title}>Your payout account</h3>
-        <p className={styles.subtitle}>Where your liquid ZAR goes. Must be in your company&apos;s name.</p>
 
         <div className={styles.fields}>
           <label className={styles.field}>
             <span className={styles.label}>Bank</span>
-            <select
-              className={styles.input}
-              value={bankName}
-              onChange={(e) => setBankName(e.target.value)}
-            >
-              {saBanks.map((bank) => (
-                <option key={bank.name} value={bank.name}>
-                  {bank.name}
-                </option>
-              ))}
-            </select>
+            <div className={styles.bankField}>
+              {bankTile ? (
+                <img
+                  className={styles.bankTile}
+                  src={bankTile.src}
+                  alt=""
+                  width={20}
+                  height={20}
+                  draggable={false}
+                />
+              ) : null}
+              <select
+                className={styles.bankSelect}
+                value={bankName}
+                onChange={(e) => setBankName(e.target.value)}
+              >
+                {saBanks.map((bank) => (
+                  <option key={bank.name} value={bank.name}>
+                    {bank.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </label>
 
           <label className={styles.field}>
             <span className={styles.label}>Account holder</span>
             <input
-              className={styles.input}
+              className={[styles.input, holderError ? styles.inputError : ''].filter(Boolean).join(' ')}
               value={accountHolderName}
-              onChange={(e) => setAccountHolderName(e.target.value)}
+              onChange={(e) => {
+                setAccountHolderName(e.target.value)
+                if (holderError) setHolderError(null)
+              }}
               placeholder="ECONOMETRICA (PTY) LTD"
               autoComplete="organization"
             />
+            {holderError ? <span className={styles.fieldError}>{holderError}</span> : null}
           </label>
 
           <label className={styles.field}>
@@ -95,16 +129,6 @@ export function DeskPayoutAccountForm({ zarAmount }: { zarAmount: number }) {
               inputMode="numeric"
               placeholder="1055902139"
               autoComplete="off"
-            />
-          </label>
-
-          <label className={styles.field}>
-            <span className={styles.label}>Account type</span>
-            <input
-              className={styles.input}
-              value={accountType}
-              onChange={(e) => setAccountType(e.target.value)}
-              placeholder="Business current"
             />
           </label>
 
@@ -137,7 +161,7 @@ export function DeskPayoutAccountForm({ zarAmount }: { zarAmount: number }) {
           void onSave()
         }}
       >
-        {saving ? 'Saving…' : `Save and pay out ${formatZar(zarAmount)}`}
+        {saving ? 'Saving…' : `Save and pay out ${formatZarBoard(zarAmount)}`}
       </button>
     </div>
   )

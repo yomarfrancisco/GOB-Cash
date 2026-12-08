@@ -6,16 +6,17 @@
   gap: 12px;
   font-family: var(--font-dm-sans), 'DM Sans', system-ui, sans-serif;
   color: var(--desk-ink, #18181b);
+  animation: payoutFormIn 0.35s ease both;
 }
 
 .card {
   background: var(--desk-bg-card, #fffffe);
   border: 1px solid var(--desk-border, #e2ded3);
   border-radius: 16px;
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .eyebrow {
@@ -28,7 +29,7 @@
 }
 
 .title {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: var(--desk-title, 20px);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -36,18 +37,11 @@
   color: var(--desk-ink, #18181b);
 }
 
-.subtitle {
-  margin: 4px 0 0;
-  font-size: var(--desk-body, 15px);
-  line-height: 1.45;
-  color: var(--desk-muted, #5e5e66);
-}
-
 .fields {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 4px;
+  gap: 10px;
+  margin-top: 2px;
 }
 
 .field {
@@ -78,6 +72,49 @@
 
 .input:focus {
   border-color: var(--desk-ink, #18181b);
+}
+
+.inputError {
+  border-color: #b42318;
+}
+
+.bankField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--desk-border, #e2ded3);
+  border-radius: 12px;
+  background: var(--desk-bg-card, #fffffe);
+  padding: 8px 12px;
+}
+
+.bankField:focus-within {
+  border-color: var(--desk-ink, #18181b);
+}
+
+.bankTile {
+  width: 20px;
+  height: 20px;
+  border-radius: 28%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+}
+
+.bankSelect {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 3px 0;
+  font-family: inherit;
+  font-size: var(--desk-card-value, 14px);
+  color: var(--desk-ink, #18181b);
+  outline: none;
+  appearance: none;
+  cursor: pointer;
 }
 
 .autoRow {
@@ -138,6 +175,12 @@
   transform: translateX(18px);
 }
 
+.fieldError {
+  margin: 0;
+  font-size: var(--desk-meta, 13px);
+  color: #b42318;
+}
+
 .error {
   margin: 0;
   font-size: var(--desk-meta, 13px);
@@ -164,4 +207,15 @@
 .saveButton:disabled {
   opacity: 0.7;
   cursor: default;
+}
+
+@keyframes payoutFormIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

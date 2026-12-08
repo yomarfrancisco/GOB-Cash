@@ -87,7 +87,7 @@ import {
 } from '@/components/notifications/PaidOutStackVisual'
 import {
   isMznReceivedNotice,
-  mznReceivedDisplaySentence,
+  MznReceivedSentence,
   mznReceivedDisplayTitle,
 } from '@/components/notifications/MznReceivedVisual'
 import {
@@ -134,6 +134,24 @@ function StatusChip({ label }: { label: string }) {
     <span className={styles.statusChip} aria-hidden={false}>
       <Check size={14} strokeWidth={2.6} aria-hidden />
       {label}
+    </span>
+  )
+}
+
+/** Board 52.2 — same pill: spinning pending → green saved. */
+function PayoutAccountChip({ saved }: { saved: boolean }) {
+  if (saved) {
+    return (
+      <span className={[styles.statusChip, styles.payoutAccountChip].join(' ')}>
+        <Check size={14} strokeWidth={2.6} aria-hidden />
+        Payout account saved
+      </span>
+    )
+  }
+  return (
+    <span className={[styles.planChip, styles.pendingChip, styles.payoutAccountChip].join(' ')}>
+      <span className={styles.pendingChipDot} aria-hidden />
+      Needs your payout account
     </span>
   )
 }
@@ -968,7 +986,7 @@ function ActivityItemCard({
           isFirstPaidOut: isFirstPaidOutMessage(item, paidOutItems),
         })
       : isMznReceived
-        ? mznReceivedDisplaySentence(item)
+        ? null
         : isLiquidNow
           ? liquidNowDisplaySentence(item)
           : youreSetUpSentence ||
@@ -1077,29 +1095,52 @@ function ActivityItemCard({
           </div>
         ) : (
           <>
-            {(statusChip || item.deskPendingChip || planChip) && (
-              <div className={styles.chipRow}>
-                {statusChip ? <StatusChip label={statusChip} /> : null}
-                {item.deskPendingChip ? (
-                  <span className={[styles.planChip, styles.pendingChip].join(' ')}>
-                    <span className={styles.pendingChipDot} aria-hidden />
-                    {item.deskPendingChip}
-                  </span>
-                ) : null}
-                {planChip ? (
-                  <span
-                    className={[
-                      styles.planChip,
-                      planChip.toLowerCase() === '24h plan' ? styles.planChip24 : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  >
-                    {planChip}
-                  </span>
-                ) : null}
-              </div>
-            )}
+            {(() => {
+              const payoutAccountSaved =
+                isLiquidNow &&
+                (Boolean(item.userReply) ||
+                  /^Payout account saved$/i.test(String(item.deskStatusChip || '')))
+              const payoutAccountPending =
+                isLiquidNow &&
+                !payoutAccountSaved &&
+                (/^Needs your payout account$/i.test(String(item.deskPendingChip || '')) ||
+                  !item.payoutBankTag)
+              const showPayoutAccountChip = payoutAccountPending || payoutAccountSaved
+              const showOtherStatus = !showPayoutAccountChip && Boolean(statusChip)
+              const showOtherPending = !showPayoutAccountChip && Boolean(item.deskPendingChip)
+              if (!(showPayoutAccountChip || showOtherStatus || showOtherPending || planChip)) {
+                return null
+              }
+              return (
+                <div className={styles.chipRow}>
+                  {showPayoutAccountChip ? (
+                    <PayoutAccountChip saved={payoutAccountSaved} />
+                  ) : (
+                    <>
+                      {showOtherStatus ? <StatusChip label={statusChip!} /> : null}
+                      {showOtherPending ? (
+                        <span className={[styles.planChip, styles.pendingChip].join(' ')}>
+                          <span className={styles.pendingChipDot} aria-hidden />
+                          {item.deskPendingChip}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                  {planChip ? (
+                    <span
+                      className={[
+                        styles.planChip,
+                        planChip.toLowerCase() === '24h plan' ? styles.planChip24 : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {planChip}
+                    </span>
+                  ) : null}
+                </div>
+              )
+            })()}
             {askCard && item.userReply ? (
               <div className={styles.activityUserReply}>
                 <div className={styles.activityUserReplyLabel}>
@@ -1113,7 +1154,14 @@ function ActivityItemCard({
                 </div>
               </div>
             ) : null}
-            {displaySentence && (!typing || titleDone) ? (
+            {isMznReceived && (!typing || titleDone) ? (
+              <>
+                <div className={styles.activityBody}>
+                  <MznReceivedSentence sellMznPerZar={liveSellMznPerZar} />
+                </div>
+                {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
+              </>
+            ) : displaySentence && (!typing || titleDone) ? (
               <TypewriterText
                 text={displaySentence}
                 animate={typing}

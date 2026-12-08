@@ -83,3 +83,21 @@ export function bankTileForTitle(title: string | undefined | null): BankTile | n
 export function bankTileForItem(item: { title?: string; routingAction?: string }): BankTile | null {
   return bankTileForTitle(item.title)
 }
+
+/** Part 49.2 tile for a bank name (payout form / route stub). */
+export function bankTileForBankName(bankName: string | undefined | null): BankTile | null {
+  const name = String(bankName || '').trim()
+  if (!name) return null
+  const fromTitle = bankTileForTitle(`Bank · ${name}`)
+  if (fromTitle) return fromTitle
+  if (/^discovery/i.test(name)) {
+    return { id: 'POS', label: 'Discovery', acronym: 'DIS', src: BANK.generic }
+  }
+  if (/^investec/i.test(name)) {
+    return { id: 'POS', label: 'Investec', acronym: 'INV', src: BANK.generic }
+  }
+  if (/^tyme/i.test(name)) {
+    return { id: 'POS', label: 'TymeBank', acronym: 'TYME', src: BANK.generic }
+  }
+  return { id: 'POS', label: name, acronym: name.slice(0, 3).toUpperCase(), src: BANK.generic }
+}
