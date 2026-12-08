@@ -14,7 +14,7 @@
   margin: 0;
   padding: 0;
   font-family: var(--font-dm-sans), 'DM Sans', system-ui, sans-serif;
-  font-size: var(--desk-body, 16px);
+  font-size: var(--desk-body, 17px);
   line-height: 1.45;
   color: var(--desk-ink, #18181b);
 }
@@ -46,7 +46,7 @@
 }
 
 .time {
-  font-size: var(--desk-meta, 14px);
+  font-size: var(--desk-meta, 15px);
   font-variant-numeric: tabular-nums;
   color: var(--desk-muted, #5e5e66);
   padding-top: 1px;
@@ -60,7 +60,7 @@
 }
 
 .counterparty {
-  font-size: var(--desk-card-value, 15px);
+  font-size: var(--desk-card-value, 16px);
   font-weight: 500;
   color: var(--desk-ink, #18181b);
   overflow: hidden;
@@ -69,7 +69,7 @@
 }
 
 .meta {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--desk-muted, #5e5e66);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -85,7 +85,7 @@
 }
 
 .amount {
-  font-size: var(--desk-card-value, 15px);
+  font-size: var(--desk-card-value, 16px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--desk-ink, #18181b);
@@ -98,7 +98,7 @@
 }
 
 .lateChip {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--desk-muted, #5e5e66);
   white-space: nowrap;
@@ -109,7 +109,7 @@
   margin: 0 0 2px;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--desk-muted, #5e5e66);
   line-height: 1.4;
 }
@@ -129,12 +129,12 @@
 }
 
 .footerLabel {
-  font-size: var(--desk-meta, 14px);
+  font-size: var(--desk-meta, 15px);
   color: var(--desk-muted, #5e5e66);
 }
 
 .footerTotal {
-  font-size: var(--desk-card-value, 15px);
+  font-size: var(--desk-card-value, 16px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--desk-ink, #18181b);
@@ -149,12 +149,12 @@
 }
 
 .summaryLabel {
-  font-size: var(--desk-card-value, 15px);
+  font-size: var(--desk-card-value, 16px);
   color: var(--desk-ink, #18181b);
 }
 
 .summaryNet {
-  font-size: var(--desk-card-value, 15px);
+  font-size: var(--desk-card-value, 16px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -168,7 +168,7 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--desk-ink, #18181b);
   cursor: pointer;
@@ -182,7 +182,7 @@
   justify-content: center;
   background: #f4f4f5;
   color: #18181b;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
   border-radius: 12px;
 }

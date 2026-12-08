@@ -173,8 +173,8 @@ export function FundMznIntroCard({
             className={styles.bankTile}
             src={tileSrc}
             alt=""
-            width={24}
-            height={24}
+            width={26}
+            height={26}
             draggable={false}
           />
           <span className={styles.bankName}>{selected.bankFull}</span>

@@ -179,8 +179,8 @@ export function FirstPayoutPayingVisual({
                     className={styles.tile}
                     src={MOZA_TILE}
                     alt=""
-                    width={22}
-                    height={22}
+                    width={24}
+                    height={24}
                     draggable={false}
                   />
                   <span className={styles.chevron} aria-hidden>
@@ -191,8 +191,8 @@ export function FirstPayoutPayingVisual({
                       className={[styles.tile, styles.tilePulse].join(' ')}
                       src={bankTile.src}
                       alt=""
-                      width={22}
-                      height={22}
+                      width={24}
+                      height={24}
                       draggable={false}
                     />
                   ) : (

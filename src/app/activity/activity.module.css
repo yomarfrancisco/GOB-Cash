@@ -14,13 +14,13 @@
   --desk-pink: #f4a6c4;
   --desk-pending-fill: #ffffff;
   --desk-font: var(--font-dm-sans), 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  /* Explicit type scale — +1pt bump vs Phantom reading feel */
-  --desk-title: 19px;
-  --desk-body: 16px;
-  --desk-card-value: 15px;
-  --desk-meta: 14px;
-  --desk-chip: 13px;
-  --desk-eyebrow: 12px;
+  /* Explicit type scale — +2pt from original vs Phantom reading feel */
+  --desk-title: 20px;
+  --desk-body: 17px;
+  --desk-card-value: 16px;
+  --desk-meta: 15px;
+  --desk-chip: 14px;
+  --desk-eyebrow: 13px;
   min-height: 100%;
   background: var(--desk-bg-page);
   font-family: var(--desk-font);
@@ -73,7 +73,7 @@
   padding: 0;
   background: transparent;
   color: #0a0a0a;
-  font: 400 15px/20px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 400 16px/20px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .searchInput::placeholder {
@@ -85,7 +85,7 @@
 }
 
 .sectionTitle {
-  font-size: 17px;
+  font-size: 18px;
   letter-spacing: 0.08px;
   font-weight: 300;
   color: #0a0a0a;
@@ -132,7 +132,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--desk-chip, 13px);
+  font-size: var(--desk-chip, 14px);
   font-weight: 600;
   padding: 3px 10px 3px 6px;
   border-radius: 999px;
@@ -146,7 +146,7 @@
 .planChip {
   display: inline-flex;
   align-items: center;
-  font-size: var(--desk-chip, 13px);
+  font-size: var(--desk-chip, 14px);
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 999px;
@@ -218,7 +218,7 @@
 
 .deskSentence {
   margin: 0;
-  font-size: var(--desk-body, 16px);
+  font-size: var(--desk-body, 17px);
   line-height: 1.45;
   color: var(--desk-ink, #18181b);
 }
@@ -231,7 +231,7 @@
   padding: 12px 14px;
   border: 1px dashed var(--desk-ink, #18181b);
   border-radius: 12px;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--desk-ink-2, #3a3a40);
 }
 
@@ -250,7 +250,7 @@
   background: var(--desk-ink, #18181b);
   color: var(--desk-bg-page, #ffffff);
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -262,8 +262,8 @@
 
 .activityAvatar {
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 12px;
   overflow: hidden;
   background: transparent;
@@ -317,7 +317,7 @@
 .activitySpeaker {
   display: block;
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.2;
   font-weight: 600;
   color: var(--desk-muted, #5e5e66);
@@ -335,7 +335,7 @@
 }
 
 .activityTitle {
-  font-size: var(--desk-title, 19px);
+  font-size: var(--desk-title, 20px);
   font-weight: 700;
   line-height: 1.25;
   color: var(--desk-ink, #18181b);
@@ -360,14 +360,14 @@
   color: var(--desk-ink, #18181b);
   border-radius: 999px;
   padding: 3px 8px;
-  font: 650 12px/1 var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
+  font: 650 13px/1 var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
   letter-spacing: 0.04em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 .activityTime {
-  font-size: var(--desk-meta, 14px);
+  font-size: var(--desk-meta, 15px);
   font-weight: 400;
   color: var(--desk-muted, #5e5e66);
   line-height: 1.2;
@@ -378,7 +378,7 @@
 
 .activityBody {
   font-weight: 400;
-  font-size: var(--desk-body, 16px);
+  font-size: var(--desk-body, 17px);
   line-height: 1.45;
   color: var(--desk-ink, #18181b);
   letter-spacing: 0;
@@ -408,8 +408,8 @@
 }
 
 .activityUserReplyTile {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 0;
   object-fit: contain;
   flex-shrink: 0;
@@ -424,7 +424,7 @@
   border-radius: 8px;
   background: #fee2e2;
   color: #991b1b;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   max-width: 100%;
 }
@@ -446,7 +446,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 14px;
   color: rgba(0, 0, 0, 0.45);
@@ -461,7 +461,7 @@
 
 .activityUserReplyBody {
   font-weight: 400;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 18px;
   color: #111;
   letter-spacing: -0.2px;
@@ -539,7 +539,7 @@
   background: var(--desk-ink, #18181b);
   color: var(--desk-bg-page, #ffffff);
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 16px;
   cursor: pointer;
@@ -588,7 +588,7 @@
   background: transparent;
   color: var(--desk-ink, #18181b);
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 16px;
   cursor: pointer;
@@ -630,7 +630,7 @@
   background: transparent;
   color: #111;
   /* 16px avoids iOS focus-zoom and keeps the caret reliable inside the zoomed dock. */
-  font: 400 17px/22px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: 400 18px/22px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   outline: none;
   caret-color: #111;
   -webkit-user-select: text;
@@ -674,7 +674,7 @@
 
 .replyError {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 16px;
   color: #b42318;
 }
@@ -743,7 +743,7 @@
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.05);
   color: rgba(0, 0, 0, 0.45);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 16px;
   flex-shrink: 0;
@@ -765,7 +765,7 @@
 .emptyState {
   margin: 40px 16px;
   color: rgba(60, 60, 67, 0.55);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 20px;
   text-align: center;
 }
@@ -779,7 +779,7 @@
   border: 0;
   background: #fff;
   color: rgba(0, 0, 0, 0.5);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 18px;
   letter-spacing: -0.2px;
@@ -815,7 +815,7 @@
 .deskPipeArrow {
   flex: 0 0 auto;
   color: #8a8a8f;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -849,7 +849,7 @@
 }
 
 .deskPipeLabel {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -857,14 +857,14 @@
 }
 
 .deskPipeTitle {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
 
 .deskPipeSub {
-  font-size: 12px;
+  font-size: 13px;
   opacity: 0.78;
 }
 
@@ -899,7 +899,7 @@
 
 .deskPipeCaption {
   margin: 10px 0 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: #2f2f33;
 }
@@ -912,7 +912,7 @@
 }
 
 .deskVisualTitle {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.1px;
   color: rgba(0, 0, 0, 0.45);
@@ -927,7 +927,7 @@
 .deskTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 16px;
   letter-spacing: -0.15px;
 }
@@ -967,7 +967,7 @@
 }
 
 .deskChartAxis {
-  font-size: var(--desk-eyebrow, 12px);
+  font-size: var(--desk-eyebrow, 13px);
   fill: rgba(0, 0, 0, 0.42);
 }
 
@@ -976,7 +976,7 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: rgba(0, 0, 0, 0.55);
 }
 
@@ -1033,14 +1033,14 @@
 }
 
 .liqEyebrow {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.06em;
   color: #6b6b6b;
 }
 
 .liqHeroDate {
-  font-size: 23px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--desk-ink, #18181b);
@@ -1048,7 +1048,7 @@
 }
 
 .liqHeroSub {
-  font-size: 14px;
+  font-size: 15px;
   color: #555;
   margin-top: 2px;
 }
@@ -1087,28 +1087,28 @@
 }
 
 .liqPipeLabel {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   opacity: 0.72;
 }
 
 .liqPipeAmt {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   margin-top: 2px;
   word-break: break-all;
 }
 
 .liqPipeHint {
-  font-size: 12px;
+  font-size: 13px;
   opacity: 0.78;
   margin-top: 2px;
 }
 
 .liqPipeArrow {
   align-self: center;
-  font-size: 17px;
+  font-size: 18px;
   color: #888;
   flex: 0 0 auto;
 }
@@ -1129,13 +1129,13 @@
 }
 
 .liqPipeCaption {
-  font-size: 12px;
+  font-size: 13px;
   color: #6b6b6b;
   line-height: 1.35;
 }
 
 .liqWhenTitle {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.05em;
   color: #6b6b6b;
@@ -1165,7 +1165,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 13px;
   flex: 0 0 auto;
   margin-top: 1px;
 }
@@ -1190,11 +1190,11 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .liqWhenSub {
-  font-size: 13px;
+  font-size: 14px;
   color: #6b6b6b;
   margin-top: 1px;
 }
@@ -1207,7 +1207,7 @@
 
 .liqNote {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: #6b6b6b;
   line-height: 1.4;
 }
@@ -1226,7 +1226,7 @@
   border: 1.5px solid var(--desk-ink, #18181b);
   border-radius: 999px;
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--desk-ink, #18181b);
   cursor: pointer;
@@ -1250,7 +1250,7 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 15px;
+  font-size: 16px;
   color: #444;
 }
 
@@ -1262,7 +1262,7 @@
   background: #fff6d6;
   border-radius: 10px;
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .liqChangedTitle {
@@ -1301,7 +1301,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .liqStripLeft {
@@ -1327,7 +1327,7 @@
 }
 
 .liqStripLink {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: #333;
   flex: 0 0 auto;
@@ -1351,7 +1351,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: #555;
 }
 

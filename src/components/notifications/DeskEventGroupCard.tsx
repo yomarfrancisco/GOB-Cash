@@ -214,8 +214,8 @@ export function DeskEventGroupCard({
             className={styles.bankBrandTile}
             src={bankTile.src}
             alt=""
-            width={44}
-            height={44}
+            width={46}
+            height={46}
             data-bank={bankTile.id}
             aria-label={`${group.source} bank`}
             draggable={false}

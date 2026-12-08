@@ -181,7 +181,7 @@ export function LiquidNowSentence({ item }: { item: ActivityItem }) {
   if (isLiquidNowSaved(item)) {
     return (
       <p className={styles.sentence}>
-        Paying out to <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
+        Paying out to <CountryFlag src={FLAG_ZA} label="South Africa" size={18} />{' '}
         <strong>South Africa</strong> now.
       </p>
     )
@@ -191,7 +191,7 @@ export function LiquidNowSentence({ item }: { item: ActivityItem }) {
     return (
       <p className={styles.sentence}>
         All of it is in Rand, ready for{' '}
-        <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
+        <CountryFlag src={FLAG_ZA} label="South Africa" size={18} />{' '}
         <strong>South Africa</strong>. Where should we pay?
       </p>
     )
@@ -298,7 +298,7 @@ export function LiquidNowConvertVisual({ item }: { item: ActivityItem }) {
 
       {/* Board 52.2 — route stub: Moza › ? / saved bank */}
       <div className={styles.routeStub} aria-label="Payout route">
-        <img className={styles.routeTile} src={MOZA_TILE} alt="" width={22} height={22} draggable={false} />
+        <img className={styles.routeTile} src={MOZA_TILE} alt="" width={24} height={24} draggable={false} />
         <span className={styles.routeChevron} aria-hidden>
           ›
         </span>
@@ -307,8 +307,8 @@ export function LiquidNowConvertVisual({ item }: { item: ActivityItem }) {
             className={styles.routeTile}
             src={payoutTile.src}
             alt=""
-            width={22}
-            height={22}
+            width={24}
+            height={24}
             draggable={false}
           />
         ) : (
