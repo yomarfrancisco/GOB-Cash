@@ -16,7 +16,7 @@ export {
 
 const CO_OP_AVATAR = MOZPAGA_ADMIN_AVATAR
 /** Desk / routing agent faces stay on their assigned assets; this is only the generic ai_manager fallback. */
-const AI_MANAGER_AVATAR = '/assets/avatar_agent1.png'
+const AI_MANAGER_AVATAR = '/assets/Brics-girl-blue.png'
 
 /**
  * Resolves the avatar URL for a given actor identity.

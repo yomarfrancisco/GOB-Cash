@@ -519,25 +519,25 @@ export default function CardStackCard({
       }
     }
 
+    // Routing desk pills match Phantom: bold rate only (no Buy / Sell / ROUTE@).
     if (card.type === 'yieldSurprise') {
       return {
-        strong: 'ROUTE@',
-        label: `${sellRate.toFixed(2)}Mt/R`,
+        strong: `${sellRate.toFixed(2)}Mt/R`,
+        label: '',
       }
     }
 
     if (card.type === 'mzn') {
-      // Moz inventory quotes COST / Buy Mt/R (ZAR card keeps Sell).
       return {
-        strong: 'Buy',
-        label: `${costRate.toFixed(2)}Mt/R`,
+        strong: `${costRate.toFixed(2)}Mt/R`,
+        label: '',
       }
     }
 
     if (card.type === 'savings') {
       return {
-        strong: 'Sell',
-        label: `${sellRate.toFixed(2)}Mt/R`,
+        strong: `${sellRate.toFixed(2)}Mt/R`,
+        label: '',
       }
     }
 
@@ -573,7 +573,7 @@ export default function CardStackCard({
 
   const pillContent = getPillContent()
 
-  // COST@ / SELL@ / ROUTE@ / Earn / Vault pills are display-only — never open the keypad.
+  // Rate pills (routing + earn/vault) are display-only — never open the keypad.
   const isRateDisplayPill =
     card.type === 'savings' ||
     card.type === 'mzn' ||

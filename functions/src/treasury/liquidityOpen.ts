@@ -16,6 +16,7 @@ import { planReserveSplit, payInstantFromReserve } from './reserveConvert'
 import { DAILY_LIQUID_ZAR_CAP } from './dailyLiquidZar'
 import { readUserNextOpenBooking, refreshNextOpenBookings } from './nextOpenBooking'
 import { assembleRoutingPlan } from './routingPlan'
+import { refreshUserRoutingPlans } from './firstPayoutFlow'
 import { liquidCycleKeyAt } from './liquidZarCycle'
 import { sendResidualEftBankEmail } from './residualEftBankEmail'
 
@@ -621,6 +622,27 @@ export async function drainLiquidityQueues(params?: {
       })
     } catch (error) {
       functions.logger.warn('[drainLiquidityQueues] residual queue notice failed', {
+        userId: r.userId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+    try {
+      let sellRate = 0
+      try {
+        sellRate = await fetchQuotedMznPerZar(MZN_ZAR_MARKUP)
+      } catch {
+        sellRate = 0
+      }
+      if (sellRate > 0) {
+        await refreshUserRoutingPlans({
+          userId: r.userId,
+          mznResidual: r.mznResidual,
+          zarLiquid: r.zarAmount,
+          sellRate,
+        })
+      }
+    } catch (error) {
+      functions.logger.warn('[drainLiquidityQueues] routing plan refresh failed', {
         userId: r.userId,
         error: error instanceof Error ? error.message : String(error),
       })

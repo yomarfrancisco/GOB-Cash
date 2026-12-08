@@ -1,4 +1,4 @@
-/* Shared stacked-card casing for boards 54.4–54.6. */
+/* Shared stacked-card casing for Part 56 plan / midday / reroute / complete. */
 .root {
   display: flex;
   flex-direction: column;
@@ -246,6 +246,65 @@
   color: #9a6b1f;
 }
 
+.stillOnTimePill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e4f3eb;
+  color: #2f7a55;
+}
+
+.timeTrack {
+  height: 4px;
+  border-radius: 999px;
+  background: #e2ded3;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.timeFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #18181b;
+}
+
+.timeMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8e8e93;
+  font-variant-numeric: tabular-nums;
+}
+
+.newPathLabel {
+  font-size: 13px;
+  font-weight: 650;
+  color: #9a6b1f;
+}
+
+.learningNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #5e5e66;
+}
+
+.learningNote svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #8e8e93;
+}
+
 .arriveWhen {
   font-size: 28px;
   font-weight: 700;
@@ -277,10 +336,21 @@
   gap: 8px;
 }
 
+.heldRowFaded .heldRoute {
+  opacity: 0.45;
+  filter: grayscale(0.35);
+}
+
+.heldRoute {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .heldLabel {
   font-size: 13px;
   font-weight: 600;
-  color: #8e8e93;
+  color: var(--desk-muted, #8e8e93);
   text-decoration: line-through;
 }
 

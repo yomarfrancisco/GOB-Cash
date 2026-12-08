@@ -97,8 +97,8 @@ export function fundIntroLine(
     typeof opts?.claimFastest === 'boolean'
       ? opts.claimFastest
       : FUND_MZN_ACCOUNTS.length > 1
-  const restEn = `${cap} is instant; the rest in daily parts, each within 18${NBSP}h.`
-  const restPt = `${cap} é instantâneo; o resto em partes diárias, cada uma em 18${NBSP}h.`
+  const restEn = `${cap} is instant; the rest in parts that all land within 24${NBSP}h.`
+  const restPt = `${cap} é instantâneo; o resto em partes que chegam todas em 24${NBSP}h.`
 
   if (locale === 'pt') {
     return claimFastest

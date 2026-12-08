@@ -211,6 +211,8 @@ export type ActivityItem = {
     note: string
     cardZar?: number
     eftZar?: number
+    learningNote?: string
+    settlementsSampled?: number
   }
   /** Liquidity report (pipe) — live or frozen snapshot. */
   liquidityLive?: boolean

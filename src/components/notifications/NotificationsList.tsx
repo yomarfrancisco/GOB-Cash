@@ -83,6 +83,7 @@ import {
 } from '@/components/notifications/RoutingPlanVisual'
 import {
   partEstimateDisplayTitle,
+  partReroutedDisplayBody,
   partReroutedDisplayTitle,
   PayoutCompleteSentence,
   payoutCompleteDisplayTitle,
@@ -767,7 +768,7 @@ function ActivityItemCard({
         : null
   const showPaidStatusChip = (isPaidOut && !isPayingOut) || isPayoutComplete
   const statusChipLabel = isPayoutComplete
-    ? 'Complete'
+    ? 'On time'
     : isPartRerouted
       ? 'Rerouted'
       : isPartEstimate
@@ -1378,11 +1379,11 @@ function ActivityItemCard({
             ) : (isPartRerouted || isPartEstimate) && (!typing || titleDone) ? (
               <>
                 <div className={styles.activityBody}>
-                  {item.deskSentence ||
-                    item.body ||
-                    (isPartRerouted
-                      ? 'BIM held it, so we moved it through Nedbank. Still lands today. Nothing for you to do.'
-                      : 'Standard Bank has less room today, so part 4 is split: most at 09:00, the rest through Absa by 16:00.')}
+                  {isPartRerouted
+                    ? partReroutedDisplayBody(item)
+                    : item.deskSentence ||
+                      item.body ||
+                      'Standard Bank has less room today, so part 4 is split: most at 09:00, the rest through Absa by 16:00.'}
                 </div>
                 {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
               </>

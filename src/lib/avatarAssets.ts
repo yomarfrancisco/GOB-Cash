@@ -26,3 +26,25 @@ export function isUserPlaceholderAvatar(url?: string | null): boolean {
     normalized.endsWith('/assets/avatar-profile.png')
   )
 }
+
+/** Legacy demo agent faces — never use on the home FAB (or as ama/ai_manager defaults). */
+const LEGACY_AGENT_AVATAR_MARKERS = [
+  'avatar_agent',
+  'raw-avatars',
+  'processed-avatars',
+  'generated-avatars',
+] as const
+
+export function isLegacyAgentAvatar(url?: string | null): boolean {
+  if (!url) return false
+  const normalized = decodeURIComponent(url).toLowerCase()
+  return LEGACY_AGENT_AVATAR_MARKERS.some((marker) => normalized.includes(marker))
+}
+
+/** Safe face for FAB / ama fallbacks when a path is missing or blocked. */
+export const FAB_SAFE_AVATAR = '/assets/Brics-girl-blue.png'
+
+export function resolveFabAvatarUrl(url?: string | null): string {
+  if (!url || isLegacyAgentAvatar(url)) return FAB_SAFE_AVATAR
+  return url
+}

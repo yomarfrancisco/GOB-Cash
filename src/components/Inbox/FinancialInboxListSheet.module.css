@@ -509,8 +509,8 @@
 
 .activityContent .conversationList[data-earn-panel='true'] {
   zoom: 1;
-  /* Bottom clears AI FAB stack (~56–80px) + 28px inset + breathing room. */
-  padding: 92px 20px calc(132px + env(safe-area-inset-bottom, 0px));
+  /* Bottom clears AI FAB (~48px + 28px inset) with a slim gap. */
+  padding: 92px 20px calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Extra top clear when the slim AI connected bar is pinned under the docks. */
@@ -527,10 +527,10 @@
   z-index: 1;
   /*
    * Clear floating header chrome; soft edges via mask (no overlay behind buttons).
-   * Bottom pad is larger in local coords because this feed uses zoom: 0.8 while the
-   * AI FAB sits outside the zoomed layer — 180px ≈ ~144px on screen.
+   * Bottom pad is in zoomed coords (zoom 0.8); FAB is outside that layer —
+   * 112px ≈ ~90px on screen so the last post sits just above the AI icons.
    */
-  padding: var(--desk-header-h, 68px) 16px calc(180px + env(safe-area-inset-bottom, 0px));
+  padding: var(--desk-header-h, 68px) 16px calc(112px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   background: var(--desk-bg-page, #ffffff);
   zoom: 0.8;

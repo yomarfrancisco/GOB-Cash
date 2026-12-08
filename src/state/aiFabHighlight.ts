@@ -4,9 +4,7 @@
  */
 
 import { create } from 'zustand'
-
-// Default avatar path for $ama (avoiding circular dependency with CHARACTERS)
-const DEFAULT_AMA_AVATAR = '/assets/Brics-girl-blue.png'
+import { FAB_SAFE_AVATAR, resolveFabAvatarUrl } from '@/lib/avatarAssets'
 
 export type AiFabHighlightState = {
   isHighlighted: boolean
@@ -43,7 +41,10 @@ export const useAiFabHighlightStore = create<AiFabHighlightState>((set) => ({
       isHighlighted: true,
       lastReason: meta?.reason ?? state.lastReason,
       lastAmountZar: meta?.amountZar ?? state.lastAmountZar,
-      lastAvatar: meta?.avatar ?? state.lastAvatar ?? DEFAULT_AMA_AVATAR,
+      // Never keep legacy avatar_agent / generated-avatar paths on the home FAB.
+      lastAvatar: resolveFabAvatarUrl(
+        meta?.avatar ?? state.lastAvatar ?? FAB_SAFE_AVATAR
+      ),
     }))
 
     highlightTimer = setTimeout(() => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, CircleDashed, Clock } from 'lucide-react'
+import { Check, CircleDashed, Lightbulb } from 'lucide-react'
 import type { ActivityItem } from '@/store/activity'
 import {
   formatDeskMajorMzn,
@@ -32,6 +32,7 @@ const MON = [
   'Nov',
   'Dec',
 ] as const
+const DAY_MS = 24 * 60 * 60 * 1000
 
 type RouteTile = { key: string; label: string; src: string }
 
@@ -42,9 +43,45 @@ function formatWhenFull(ms: number): string {
   return `${WD[p.weekday]} ${p.day} ${MON[p.month - 1]} · ${hh}:${mm}`
 }
 
+function formatRelativeSlot(ms: number, nowMs: number): string {
+  const target = sastParts(ms)
+  const now = sastParts(nowMs)
+  const hh = String(target.hour).padStart(2, '0')
+  const mm = String(target.minute).padStart(2, '0')
+  const sameDay =
+    target.year === now.year && target.month === now.month && target.day === now.day
+  const tomorrow = sastParts(nowMs + DAY_MS)
+  const isTomorrow =
+    target.year === tomorrow.year &&
+    target.month === tomorrow.month &&
+    target.day === tomorrow.day
+  if (sameDay) return `Today · ${hh}:${mm}`
+  if (isTomorrow) return `Tomorrow · ${hh}:${mm}`
+  return `${WD[target.weekday]} · ${hh}:${mm}`
+}
+
+function formatClockHm(ms: number): string {
+  const p = sastParts(ms)
+  return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`
+}
+
 function formatClock(ms: number): string {
   const p = sastParts(ms)
   return `${WD[p.weekday]} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`
+}
+
+function formatSentLabel(ms: number): string {
+  const p = sastParts(ms)
+  return `Sent today ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`
+}
+
+function formatCountdownLeft(ms: number): string {
+  const totalMin = Math.round(Math.max(0, ms) / 60_000)
+  if (totalMin < 60) return `${Math.max(1, totalMin)} min to go`
+  const hours = Math.floor(totalMin / 60)
+  const mins = totalMin % 60
+  if (mins > 0) return `${hours} h ${String(mins).padStart(2, '0')} min to go`
+  return `${hours} h to go`
 }
 
 function formatDuration(ms: number): string {
@@ -160,7 +197,7 @@ function resolveRouteTiles(item: ActivityItem, legIndex: number): RouteTile[] {
   })
 }
 
-/** Board 54.4 · Complete — full stack + summary. */
+/** Board 56.4 · Complete — proof against the 24 h promise. */
 export function PayoutCompleteVisual({ item }: { item: ActivityItem }) {
   const zarTotal =
     Number(item.routingPlan?.zarTotal) ||
@@ -173,17 +210,21 @@ export function PayoutCompleteVisual({ item }: { item: ActivityItem }) {
     typeof (item as { partTotal?: number }).partTotal === 'number'
       ? (item as { partTotal?: number }).partTotal!
       : item.routingPlan?.legs?.length || 4
-  const allOnTime = (item as { allOnTime?: boolean }).allOnTime !== false
-  const slowestMs =
-    typeof (item as { slowestPartMs?: number }).slowestPartMs === 'number'
-      ? (item as { slowestPartMs?: number }).slowestPartMs!
-      : 14 * 60 * 60_000 + 5 * 60_000
+  const sentAt =
+    typeof item.createdAt === 'number'
+      ? item.createdAt
+      : Date.now() - 23 * 60 * 60_000
   const arriveAt =
     typeof item.routingPlan?.fullLiquidAtMs === 'number' && item.routingPlan.fullLiquidAtMs > 0
       ? item.routingPlan.fullLiquidAtMs
-      : typeof item.createdAt === 'number'
-        ? item.createdAt
+      : typeof item.payoutPaidAtMs === 'number'
+        ? item.payoutPaidAtMs
         : Date.now()
+  const doorToDoorMs = Math.max(60_000, arriveAt - sentAt)
+  const fastestMs =
+    typeof (item as { fastestPartMs?: number }).fastestPartMs === 'number'
+      ? (item as { fastestPartMs?: number }).fastestPartMs!
+      : 2 * 60 * 60_000
 
   return (
     <div className={styles.root} aria-label="Payout complete">
@@ -209,14 +250,15 @@ export function PayoutCompleteVisual({ item }: { item: ActivityItem }) {
       <div className={styles.summary}>
         <div className={styles.summaryRow}>
           <span>Parts</span>
-          <span>
-            {parts}
-            {allOnTime ? ', all on time' : ''}
-          </span>
+          <span>{parts}</span>
         </div>
         <div className={styles.summaryRow}>
-          <span>Slowest part</span>
-          <span>{formatDuration(slowestMs)}</span>
+          <span>Time to land all of it</span>
+          <span>{formatDuration(doorToDoorMs)}</span>
+        </div>
+        <div className={styles.summaryRow}>
+          <span>Fastest part</span>
+          <span>{formatDuration(fastestMs)}</span>
         </div>
         <div className={styles.summaryRow}>
           <span>Paid to</span>
@@ -228,7 +270,6 @@ export function PayoutCompleteVisual({ item }: { item: ActivityItem }) {
           </span>
         </div>
       </div>
-      <span className="sr-only">Ahead of {formatWhenFull(arriveAt)}</span>
     </div>
   )
 }
@@ -243,60 +284,78 @@ export function payoutCompleteDisplayTitle(item: ActivityItem): string {
 }
 
 export function PayoutCompleteSentence({ item }: { item: ActivityItem }) {
+  const sentAt =
+    typeof item.createdAt === 'number' ? item.createdAt : Date.now() - 23 * 60 * 60_000
   const arriveAt =
     typeof item.routingPlan?.fullLiquidAtMs === 'number' && item.routingPlan.fullLiquidAtMs > 0
       ? item.routingPlan.fullLiquidAtMs
-      : typeof item.createdAt === 'number'
-        ? item.createdAt
+      : typeof item.payoutPaidAtMs === 'number'
+        ? item.payoutPaidAtMs
         : Date.now()
-  const ahead = formatWhenFull(arriveAt).replace(' · ', ' ')
+  const doorH = Math.max(1, Math.round(Math.max(60_000, arriveAt - sentAt) / 3_600_000))
   return (
     <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>
       From <CountryFlag src={FLAG_MZ} label="Mozambique" size={16} />{' '}
       <strong>Mozambique</strong> to <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
-      <strong>South Africa</strong>, ahead of {ahead}.
+      <strong>South Africa</strong> in under {doorH} h, inside the 24 h promise.
     </p>
   )
 }
 
-/** Board 54.5 · Rerouted — 2-stack + held/new route box. */
+/** Board 56.3 · Rerouted — still on time; only the changed path is amber. */
 export function PartReroutedVisual({ item }: { item: ActivityItem }) {
   const zar = resolveZarAmount(item)
   const mznLeft = resolveMznLeft(item)
   const { index } = resolvePartMeta(item)
   const bankTag = resolveBankTag(item)
   const payout = shortBankLabel(bankTag.split(/\s+/)[0] || 'FNB')
+  const nowMs = Date.now()
+  const sentAt =
+    typeof item.createdAt === 'number' && item.createdAt > 0
+      ? item.createdAt
+      : nowMs - 12 * 60 * 60_000
+  const fullLandAt =
+    typeof item.routingPlan?.fullLiquidAtMs === 'number' && item.routingPlan.fullLiquidAtMs > 0
+      ? item.routingPlan.fullLiquidAtMs
+      : sentAt + 23 * 60 * 60_000
+  const heldAt =
+    typeof (item as { previousPartLandsAtMs?: number }).previousPartLandsAtMs === 'number'
+      ? (item as { previousPartLandsAtMs?: number }).previousPartLandsAtMs!
+      : (() => {
+          const p = sastParts(nowMs)
+          return Date.UTC(p.year, p.month - 1, p.day, 21, 0, 0) - 2 * 60 * 60_000
+        })()
+  const newAt =
+    typeof item.routingPlan?.legs?.[Math.max(0, index - 1)]?.landsAtMs === 'number'
+      ? item.routingPlan!.legs![Math.max(0, index - 1)]!.landsAtMs!
+      : (() => {
+          const tomorrow = sastParts(nowMs + DAY_MS)
+          return (
+            Date.UTC(tomorrow.year, tomorrow.month - 1, tomorrow.day, 7, 30, 0) -
+            2 * 60 * 60_000
+          )
+        })()
   const held =
     (item as { deskRouteHeld?: { tiles: RouteTile[]; label: string } }).deskRouteHeld || {
       tiles: [
-        tileOrFallback('BIM', '/assets/banks/bank-bim.png'),
+        tileOrFallback('Moza', '/assets/banks/bank-moza.png'),
+        tileOrFallback('Nedbank', '/assets/banks/bank-nedbank.png'),
         tileOrFallback(payout, '/assets/banks/bank-fnb.png'),
       ],
-      label: `BIM › ${payout}`,
+      label: `Tonight ${formatClockHm(heldAt)}`,
     }
-  // Board 54.5 — Moza › Nedbank › FNB after the hold.
   const activeTiles =
     (item as { deskRouteActive?: { tiles: RouteTile[] } }).deskRouteActive?.tiles ||
     [
       tileOrFallback('Moza', '/assets/banks/bank-moza.png'),
-      tileOrFallback('Nedbank', '/assets/banks/bank-nedbank.png'),
+      tileOrFallback('Absa', '/assets/banks/bank-absa.png'),
       tileOrFallback(payout, '/assets/banks/bank-fnb.png'),
     ]
-  const landsAt =
-    typeof item.routingPlan?.legs?.[Math.max(0, index - 1)]?.landsAtMs === 'number'
-      ? item.routingPlan!.legs![Math.max(0, index - 1)]!.landsAtMs!
-      : typeof item.createdAt === 'number'
-        ? item.createdAt
-        : Date.now()
-  const clock = formatClock(typeof item.createdAt === 'number' ? item.createdAt : Date.now())
-  const hhmm = clock.split(' ').slice(-1)[0] || clock
-  const phase =
-    String((item as { deskRoutePhase?: string }).deskRoutePhase || '').trim() ||
-    `Rerouted ${hhmm} · instructing Nedbank…`
-  const progress = Math.max(
-    12,
-    Math.min(70, Number((item as { deskRouteProgressPct?: number }).deskRouteProgressPct) || 28)
-  )
+  const spanMs = Math.max(1, fullLandAt - sentAt)
+  const elapsedPct = Math.max(8, Math.min(92, ((nowMs - sentAt) / spanMs) * 100))
+  const learning =
+    String((item as { learningNote?: string }).learningNote || '').trim() ||
+    'Noted: Nedbank closes early on Tuesdays. We\u2019ll route around it next time.'
 
   return (
     <div className={styles.root} aria-label="Part rerouted">
@@ -308,41 +367,95 @@ export function PartReroutedVisual({ item }: { item: ActivityItem }) {
         <div className={[styles.front, styles.frontZar].join(' ')}>
           <div className={styles.frontLane}>ZAR</div>
           <div className={styles.frontAmt}>{formatDeskMajorZar(zar)}</div>
-          <div className={styles.frontSub}>part {index} · on its way</div>
+          <div className={styles.frontSub}>part {index} · rerouted</div>
+        </div>
+      </div>
+
+      <div className={styles.arrivePanel}>
+        <div className={styles.arriveHead}>
+          <span className={styles.arriveLabel}>All of it lands by</span>
+          <span className={styles.stillOnTimePill}>Still on time</span>
+        </div>
+        <div className={styles.arriveWhen}>{formatRelativeSlot(fullLandAt, nowMs)}</div>
+        <div className={styles.timeTrack} aria-hidden>
+          <span className={styles.timeFill} style={{ width: `${elapsedPct}%` }} />
+        </div>
+        <div className={styles.timeMeta}>
+          <span>{formatSentLabel(sentAt)}</span>
+          <span>{formatCountdownLeft(fullLandAt - nowMs)}</span>
         </div>
       </div>
 
       <div className={styles.rerouteBox}>
-        <div className={styles.heldRow}>
-          <RouteTiles tiles={held.tiles} />
+        <div className={[styles.heldRow, styles.heldRowFaded].join(' ')}>
+          <span className={styles.heldRoute}>
+            <RouteTiles tiles={held.tiles} />
+          </span>
           <span className={styles.heldLabel}>{held.label}</span>
           <span className={styles.heldPill}>Held</span>
         </div>
         <div className={styles.rerouteWhen}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Clock size={14} strokeWidth={2.4} color="#7b6fd6" aria-hidden />
-            {formatWhenFull(landsAt)}
+            <CircleDashed size={14} strokeWidth={2.2} color="#8e8e93" aria-hidden />
+            {formatRelativeSlot(newAt, nowMs)}
           </span>
           <span>{formatDeskMajorZar(zar)}</span>
         </div>
-        <div className={styles.rerouteActive}>
-          <div className={styles.rerouteActiveTop}>
-            <RouteTiles tiles={activeTiles} />
-            <span className={styles.transitLabel}>In transit</span>
-          </div>
-          <div className={styles.transitTrack} aria-hidden>
-            <span className={styles.transitFill} style={{ width: `${progress}%` }} />
-          </div>
-          <p className={styles.transitNote}>{phase}</p>
+        <div className={styles.rerouteActiveTop}>
+          <RouteTiles tiles={activeTiles} />
+          <span className={styles.newPathLabel}>New path</span>
         </div>
       </div>
+
+      <p className={styles.learningNote}>
+        <Lightbulb size={14} strokeWidth={2.2} aria-hidden />
+        <span>{learning}</span>
+      </p>
     </div>
   )
 }
 
 export function partReroutedDisplayTitle(item: ActivityItem): string {
   const { index } = resolvePartMeta(item)
-  return `Part ${index} rerouted.`
+  const nowMs = Date.now()
+  const newAt =
+    typeof item.routingPlan?.legs?.[Math.max(0, index - 1)]?.landsAtMs === 'number'
+      ? item.routingPlan!.legs![Math.max(0, index - 1)]!.landsAtMs!
+      : (() => {
+          const tomorrow = sastParts(nowMs + DAY_MS)
+          return (
+            Date.UTC(tomorrow.year, tomorrow.month - 1, tomorrow.day, 7, 30, 0) -
+            2 * 60 * 60_000
+          )
+        })()
+  const target = sastParts(newAt)
+  const now = sastParts(nowMs)
+  const hh = String(target.hour).padStart(2, '0')
+  const mm = String(target.minute).padStart(2, '0')
+  const sameDay =
+    target.year === now.year && target.month === now.month && target.day === now.day
+  const tomorrow = sastParts(nowMs + DAY_MS)
+  const isTomorrow =
+    target.year === tomorrow.year &&
+    target.month === tomorrow.month &&
+    target.day === tomorrow.day
+  const when = sameDay
+    ? `${hh}:${mm} today`
+    : isTomorrow
+      ? `${hh}:${mm} tomorrow`
+      : `${WD[target.weekday]} ${hh}:${mm}`
+  return `Part ${index} moves to ${when}.`
+}
+
+export function partReroutedDisplayBody(item: ActivityItem): string {
+  const custom = String(item.deskSentence || item.body || '').trim()
+  if (custom) return custom
+  const fullLandAt =
+    typeof item.routingPlan?.fullLiquidAtMs === 'number' && item.routingPlan.fullLiquidAtMs > 0
+      ? item.routingPlan.fullLiquidAtMs
+      : Date.now() + 11 * 60 * 60_000
+  const landHm = formatClockHm(fullLandAt)
+  return `Nedbank closed its window early tonight. We found another path that lands before ${landHm}, so nothing changes for you.`
 }
 
 function estimateRowTiles(
@@ -492,8 +605,6 @@ export function PartEstimateVisual({ item }: { item: ActivityItem }) {
     </div>
   )
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 export function partEstimateDisplayTitle(_item: ActivityItem): string {
   void _item

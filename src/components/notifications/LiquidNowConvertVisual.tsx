@@ -161,22 +161,11 @@ export function liquidNowDisplaySentence(item: ActivityItem): string {
   if (mode === 'full' || !(mznResidual > 0.005)) {
     return 'All of it is in Rand, ready for South Africa. Where should we pay?'
   }
-  // Board 54.1 — daily parts; 18 h stays on the Send post only.
-  const fromDay = (() => {
-    const legs = item.routingPlan?.legs || []
-    const next = legs.find(
-      (leg) => leg.channel !== 'instant' && typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0
-    )
-    if (typeof next?.landsAtMs === 'number') {
-      return LAND_WEEKDAYS[sastParts(next.landsAtMs).weekday]
-    }
-    const label = resolveRestLandsByLabel(item)
-    const m = label.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/i)
-    return m ? m[1] : null
-  })()
-  return fromDay
-    ? `The rest follows daily from ${fromDay}. Where should we pay?`
-    : 'The rest follows daily. Where should we pay?'
+  // Part 56 — residual within 24 h bank windows.
+  const byLabel = resolveRestLandsByLabel(item)
+  return byLabel
+    ? `The rest lands in bank windows by ${byLabel}. Where should we pay?`
+    : 'The rest lands in bank windows within 24 h. Where should we pay?'
 }
 
 function isLiquidNowSaved(item: ActivityItem): boolean {
@@ -207,22 +196,19 @@ export function LiquidNowSentence({ item }: { item: ActivityItem }) {
       </p>
     )
   }
-  const fromDay = (() => {
-    const legs = item.routingPlan?.legs || []
-    const next = legs.find(
-      (leg) => leg.channel !== 'instant' && typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0
-    )
-    if (typeof next?.landsAtMs === 'number') {
-      return LAND_WEEKDAYS[sastParts(next.landsAtMs).weekday]
-    }
-    const label = resolveRestLandsByLabel(item)
-    const m = label.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/i)
-    return m ? m[1] : null
-  })()
+  const byLabel = resolveRestLandsByLabel(item)
   return (
     <p className={styles.sentence}>
-      The rest follows daily{fromDay ? <> from <strong>{fromDay}</strong></> : null}. Where should
-      we pay?
+      The rest lands in bank windows
+      {byLabel ? (
+        <>
+          {' '}
+          by <strong>{byLabel}</strong>
+        </>
+      ) : (
+        <> within 24 h</>
+      )}
+      . Where should we pay?
     </p>
   )
 }

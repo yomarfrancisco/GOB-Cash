@@ -201,7 +201,7 @@ export default function PhoneSignupSheet() {
                 <strong className={styles.landingTermsLead}>
                   AI that delivers dollars where banks and stablecoins can&apos;t.
                 </strong>{' '}
-                Each payment settles within 18 hours.
+                Each payment lands within 24 hours.
               </p>
             )}
           </div>

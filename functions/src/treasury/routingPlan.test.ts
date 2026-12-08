@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  CARD_EFT_OVERLAP_OPERATING_DAYS,
-  PLANNED_CARD_DAY_TARGET_ZAR,
   assembleRoutingPlan,
   formatPlanWhenLabel,
   nextLiquidityOpenMs,
   nextOperatingLiquidityOpenMs,
   packDualRailResidual,
+  packWithin24hBankWindows,
   projectOpenCount,
 } from './routingPlan'
 
@@ -38,7 +37,7 @@ describe('routingPlan', () => {
     )
   })
 
-  it('packs R1m residual as ~R90k card (3×R30k) + ~R910k EFT T+2 in parallel', () => {
+  it('packs residual into within-24h bank windows (Part 56)', () => {
     const residualZar = 1_000_000
     const rate = 4.47
     const mznResidual = residualZar * rate
@@ -48,24 +47,16 @@ describe('routingPlan', () => {
       zarLiquid: 0,
       mznResidual,
       rate,
-      plannedDayTargetZar: PLANNED_CARD_DAY_TARGET_ZAR,
-      nextOpenAtMs: nextOperatingLiquidityOpenMs(MORNING),
     })
     assert.ok(plan)
-    assert.equal(plan!.cardZar, PLANNED_CARD_DAY_TARGET_ZAR * CARD_EFT_OVERLAP_OPERATING_DAYS)
-    assert.ok(Math.abs(plan!.eftZar - 910_000) < 0.02)
-    const cardLegs = plan!.legs.filter((l) => l.channel === 'card')
-    const eftLegs = plan!.legs.filter((l) => l.channel === 'eft')
-    assert.equal(cardLegs.length, 3)
-    assert.ok(cardLegs.every((l) => l.amountZar <= PLANNED_CARD_DAY_TARGET_ZAR + 0.02))
-    assert.equal(eftLegs.length, 1)
-    assert.equal(eftLegs[0].chip, 'EFT · T+2')
-    assert.match(plan!.sentence, /at Moza Banco\. Converting to rand now\./i)
-    assert.match(plan!.sentence, /Fully liquid by/i)
-    assert.doesNotMatch(plan!.sentence, /EFT|T\+2|card over/i)
-    assert.match(plan!.note, /pays out to your bank as it lands/i)
+    assert.equal(plan!.eftZar, 0)
+    assert.ok(plan!.cardZar > 0)
+    assert.ok(plan!.legs.every((l) => l.channel === 'card' || l.channel === 'instant'))
+    assert.ok(plan!.fullLiquidAtMs != null)
+    assert.ok(plan!.fullLiquidAtMs! - MORNING <= 24 * 60 * 60_000 + 30 * 60_000)
+    assert.match(plan!.sentence, /Banks release rand in limited windows/i)
+    assert.match(plan!.learningNote || plan!.note, /Planned from \d+ past settlements/i)
     assert.ok(!plan!.legs.some((l) => /guaranteed/i.test(l.chip)))
-    // Legs are chronological (Now first), not rail order.
     for (let i = 1; i < plan!.legs.length; i++) {
       const prev = plan!.legs[i - 1].landsAtMs == null ? 0 : plan!.legs[i - 1].landsAtMs!
       const next = plan!.legs[i].landsAtMs == null ? 0 : plan!.legs[i].landsAtMs!
@@ -73,63 +64,43 @@ describe('routingPlan', () => {
     }
   })
 
-  it('uses planned day target (~R30k), not R100k slices', () => {
+  it('includes liquid-now leg and why-split sentence when zar is already in bank', () => {
     const plan = assembleRoutingPlan({
       nowMs: MORNING,
       fundedMzn: 1_991_000,
-      zarLiquid: 0,
+      zarLiquid: 100_000,
       mznResidual: 1_544_000,
       rate: 4.47,
-      nextOpenBookedZar: 0,
-      nextOpenAtMs: nextOperatingLiquidityOpenMs(MORNING),
-    })
-    assert.ok(plan)
-    const cardLegs = plan!.legs.filter((l) => l.channel === 'card')
-    assert.ok(cardLegs.every((l) => l.amountZar <= PLANNED_CARD_DAY_TARGET_ZAR + 0.02))
-    assert.ok(plan!.eftZar > 0)
-    // Must not invent R100k card days.
-    assert.ok(cardLegs.every((l) => l.amountZar < 100_000))
-  })
-
-  it('small residual stays card-only (no EFT)', () => {
-    const rate = 4.47
-    const residualZar = 50_000
-    const plan = assembleRoutingPlan({
-      nowMs: MORNING,
-      fundedMzn: residualZar * rate,
-      zarLiquid: 0,
-      mznResidual: residualZar * rate,
-      rate,
-      nextOpenAtMs: nextOperatingLiquidityOpenMs(MORNING),
-    })
-    assert.ok(plan)
-    assert.equal(plan!.eftZar, 0)
-    assert.ok(plan!.cardZar > 0)
-    assert.ok(plan!.legs.every((l) => l.channel === 'card'))
-    assert.equal(plan!.legs.filter((l) => l.channel === 'card').length, 2) // 30k + 20k
-  })
-
-  it('marks first card day Reserved when next-open booking covers it', () => {
-    const nextOpen = nextOperatingLiquidityOpenMs(MORNING)
-    const plan = assembleRoutingPlan({
-      nowMs: MORNING,
-      fundedMzn: 200_000,
-      zarLiquid: 10_000,
-      mznResidual: 155_000,
-      rate: 4.47,
-      nextOpenBookedZar: 30_000,
-      nextOpenAtMs: nextOpen,
     })
     assert.ok(plan)
     assert.ok(plan!.legs.some((l) => l.chip === 'Liquid now'))
-    const firstCard = plan!.legs.find((l) => l.channel === 'card')
-    assert.ok(firstCard)
-    assert.equal(firstCard!.chip, 'Reserved for you')
-    assert.equal(firstCard!.confidence, 'reserved')
+    assert.match(plan!.sentence, /is already in your bank/i)
+    assert.match(plan!.sentence, /split the rest to fit each one/i)
+    assert.ok(plan!.fullLiquidAtMs! - MORNING <= 24 * 60 * 60_000 + 30 * 60_000)
   })
 
-  it('skips Sunday when walking card operating days', () => {
-    // Friday morning → opens Fri, Sat, Mon (skip Sun).
+  it('packWithin24hBankWindows keeps all slots inside ~24 h', () => {
+    const slots = packWithin24hBankWindows({ residualZar: 5_000_000, nowMs: MORNING })
+    assert.ok(slots.length >= 3)
+    const last = slots[slots.length - 1]!
+    assert.ok(last.landsAtMs - MORNING <= 24 * 60 * 60_000 + 30 * 60_000)
+    const sum = slots.reduce((s, row) => s + row.amountZar, 0)
+    assert.ok(Math.abs(sum - 5_000_000) < 0.02)
+  })
+
+  it('packDualRailResidual still matches ops R1m doctrine numbers', () => {
+    const packed = packDualRailResidual({
+      residualZar: 1_000_000,
+      nowMs: MORNING,
+      nextOpenAtMs: nextOperatingLiquidityOpenMs(MORNING),
+      plannedDayTargetZar: 30_000,
+    })
+    assert.equal(packed.cardZar, 90_000)
+    assert.equal(packed.eftZar, 910_000)
+    assert.equal(packed.cardLegs.length, 3)
+  })
+
+  it('skips Sunday when walking dual-rail card operating days', () => {
     const friMorning = Date.UTC(2026, 10, 13, 6, 0, 0) // Fri 13 Nov 2026 08:00 SAST
     const packed = packDualRailResidual({
       residualZar: 90_000,
@@ -145,18 +116,6 @@ describe('routingPlan', () => {
     })
     assert.deepEqual(dows, [5, 6, 1]) // Fri, Sat, Mon
     assert.ok(!dows.includes(0))
-  })
-
-  it('packDualRailResidual matches R1m doctrine numbers', () => {
-    const packed = packDualRailResidual({
-      residualZar: 1_000_000,
-      nowMs: MORNING,
-      nextOpenAtMs: nextOperatingLiquidityOpenMs(MORNING),
-      plannedDayTargetZar: 30_000,
-    })
-    assert.equal(packed.cardZar, 90_000)
-    assert.equal(packed.eftZar, 910_000)
-    assert.equal(packed.cardLegs.length, 3)
   })
 
   it('projects multi-day open counts from daily reserve (fund helper)', () => {

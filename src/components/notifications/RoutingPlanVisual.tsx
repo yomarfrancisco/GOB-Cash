@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, CircleDashed, Clock } from 'lucide-react'
+import { Check, ChevronDown, CircleDashed, Clock, Lightbulb } from 'lucide-react'
 import type { ActivityItem } from '@/store/activity'
 import {
   formatDeskMajorMzn,
@@ -9,13 +9,8 @@ import {
   formatDeskMinorMzn,
   formatDeskMinorZar,
 } from '@/lib/desk/deskMoneyFormat'
-import {
-  nextSettleAt09hSastExclusive,
-  routingPlanDripCeilingZar,
-  sharedDripProgress,
-} from '@/lib/fx/transitDayClock'
+import { nextSettleAt09hSastExclusive } from '@/lib/fx/transitDayClock'
 import { sastParts } from '@/lib/routing/routingTime'
-import { useWalletStore } from '@/store/wallets'
 import { FUND_MZN_ACCOUNTS } from '@/lib/notifications/fundMznAccounts'
 import {
   buildPartRouteTiles,
@@ -59,11 +54,46 @@ function formatWhenShort(ms: number): string {
   return `${WD[p.weekday]} ${hh}:${mm}`
 }
 
+/** Part 56 — "Tomorrow · 09:00" / "Today · 15:00" (payout time, not send time). */
+function formatRelativeArrive(ms: number, nowMs: number): string {
+  const target = sastParts(ms)
+  const now = sastParts(nowMs)
+  const hh = String(target.hour).padStart(2, '0')
+  const mm = String(target.minute).padStart(2, '0')
+  const sameDay =
+    target.year === now.year && target.month === now.month && target.day === now.day
+  const tomorrow = sastParts(nowMs + DAY_MS)
+  const isTomorrow =
+    target.year === tomorrow.year &&
+    target.month === tomorrow.month &&
+    target.day === tomorrow.day
+  if (sameDay) return `today ${hh}:${mm}`
+  if (isTomorrow) return `tomorrow ${hh}:${mm}`
+  return `${WD[target.weekday]} ${hh}:${mm}`
+}
+
+function formatRelativeSlot(ms: number, nowMs: number): string {
+  const target = sastParts(ms)
+  const now = sastParts(nowMs)
+  const hh = String(target.hour).padStart(2, '0')
+  const mm = String(target.minute).padStart(2, '0')
+  const sameDay =
+    target.year === now.year && target.month === now.month && target.day === now.day
+  const tomorrow = sastParts(nowMs + DAY_MS)
+  const isTomorrow =
+    target.year === tomorrow.year &&
+    target.month === tomorrow.month &&
+    target.day === tomorrow.day
+  if (sameDay) return `Today · ${hh}:${mm}`
+  if (isTomorrow) return `Tomorrow · ${hh}:${mm}`
+  return `${WD[target.weekday]} · ${hh}:${mm}`
+}
+
 function formatSentLabel(ms: number): string {
   const p = sastParts(ms)
   const hh = String(p.hour).padStart(2, '0')
   const mm = String(p.minute).padStart(2, '0')
-  return `Sent ${WD[p.weekday]} ${hh}:${mm}`
+  return `Sent today ${hh}:${mm}`
 }
 
 function formatDayLabel(ms: number): string {
@@ -103,11 +133,12 @@ function legDisplayKind(params: {
 }): LegDisplayKind {
   if (params.confidence === 'now' || params.channel === 'instant') return 'paid'
   if (params.coveredThroughLeg) return 'paid'
-  // Board 54.3 — only the active next part shows in-transit detail.
-  if (params.isNextOpen && params.coveredThroughPrev) return 'in_transit'
+  // Part 56 — in transit only after the bank window has opened (landsAt ≤ now).
   const lands =
     typeof params.landsAtMs === 'number' && params.landsAtMs > 0 ? params.landsAtMs : null
-  if (lands != null && lands <= params.nowMs && params.coveredThroughPrev) return 'in_transit'
+  if (lands != null && lands <= params.nowMs && params.coveredThroughPrev) {
+    return 'in_transit'
+  }
   return 'pending'
 }
 
@@ -216,62 +247,25 @@ function resolvePlanState(params: {
   return 'on_time'
 }
 
-/** Live liquid (ZAR card) vs settled / already paid to bank — same math as the stack. */
+/** Settled liquid vs plan totals — same math as the stack (no drip fiction). */
 function resolveRoutingPlanLiquidVsBank(
   plan: NonNullable<ActivityItem['routingPlan']>,
   item: ActivityItem | undefined,
   nowMs: number
 ): { liquidZar: number; inBankZar: number; zarTotal: number; mznResidual: number } {
+  void item
   const zarTotal = Math.max(
     Math.max(0, Number(plan.zarLiquid) || 0),
     Number(plan.zarTotal) || 0
   )
   const planMznResidual = Math.max(0, Number(plan.mznResidual) || 0)
-  const sell = Number(plan.rate) > 0 ? Number(plan.rate) : 0
   const inBankZar = orderAlreadyLiquidZar(plan, nowMs)
-  const remainingZar = Math.max(0, zarTotal - inBankZar)
-
-  const mznWallet = useWalletStore.getState().wallets?.cashMZN as
-    | {
-        liquidityQueuedAtMs?: number
-        nextOpenBookedZar?: number
-        nextOpenQueueAheadZar?: number
-        nextOpenReservePoolZar?: number
-        nextOpenComputedAtMs?: number
-      }
-    | undefined
-
-  const hasNextOpenPlan = Number(mznWallet?.nextOpenComputedAtMs) > 0
-  const journeyCeiling = routingPlanDripCeilingZar({
-    queueMzn: planMznResidual,
-    sellMznPerZar: sell,
-    nextOpenBookedZar: hasNextOpenPlan
-      ? Math.max(0, Number(mznWallet?.nextOpenBookedZar) || 0)
-      : null,
-    queueAheadZar: hasNextOpenPlan
-      ? Math.max(0, Number(mznWallet?.nextOpenQueueAheadZar) || 0)
-      : 0,
-    reservePoolZar: hasNextOpenPlan
-      ? Math.max(0, Number(mznWallet?.nextOpenReservePoolZar) || 0)
-      : null,
-  })
-  const sinceMs =
-    Number(mznWallet?.liquidityQueuedAtMs) > 0
-      ? Number(mznWallet?.liquidityQueuedAtMs)
-      : typeof item?.createdAt === 'number' && item.createdAt > 0
-        ? item.createdAt
-        : null
-  const drip = sharedDripProgress({
-    walletMzn: planMznResidual,
-    sellMznPerZar: sell,
-    nowMs,
-    sinceMs,
-    maxDripZar: Math.min(journeyCeiling, remainingZar),
-  })
-  const liquidZar =
-    Math.round(Math.min(zarTotal, inBankZar + drip.displayTransitZarOffset) * 100) / 100
-
-  return { liquidZar, inBankZar, zarTotal, mznResidual: planMznResidual }
+  return {
+    liquidZar: inBankZar,
+    inBankZar,
+    zarTotal,
+    mznResidual: planMznResidual,
+  }
 }
 
 export function formatRoutingPlanDeskSentence(
@@ -295,11 +289,11 @@ export function formatRoutingPlanDeskSentence(
   if (state === 'late') {
     return 'One bank is slow, so we moved a part to another route. Nothing for you to do.'
   }
-  // Board 54.2 — decluttered; 18 h only on Send.
+  // Part 56 — why we split, once; within 24 h (not daily / multi-day).
   if (inBankZar > 0.005) {
-    return `${formatDeskMajorZar(inBankZar)} is in your bank. The rest arrives in South Africa daily.`
+    return `${formatDeskMajorZar(inBankZar)} is already in your bank. Banks release rand in limited windows, so we split the rest to fit each one.`
   }
-  return 'The rest arrives in South Africa daily.'
+  return 'Banks release rand in limited windows, so we split this to fit each one.'
 }
 
 /** Rich plan sentence with country flags (board 54.2). */
@@ -340,16 +334,14 @@ export function RoutingPlanSentence({
   if (inBankZar > 0.005) {
     return (
       <p className={styles.sentence}>
-        <strong>{formatDeskMajorZar(inBankZar)}</strong> is in your bank. The rest arrives in{' '}
-        <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
-        <strong>South Africa</strong> daily.
+        <strong>{formatDeskMajorZar(inBankZar)}</strong> is already in your bank. Banks release rand
+        in limited windows, so we split the rest to fit each one.
       </p>
     )
   }
   return (
     <p className={styles.sentence}>
-      The rest arrives in <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
-      <strong>South Africa</strong> daily.
+      Banks release rand in limited windows, so we split this to fit each one.
     </p>
   )
 }
@@ -370,12 +362,13 @@ export function routingPlanDisplayTitle(
   if (state === 'arrived') return `All ${formatDeskMajorZar(zarTotal)} paid.`
   if (state === 'late') {
     const nextEta = arriveAtMs > nowMs ? arriveAtMs : nextSettleAt09hSastExclusive(nowMs)
-    return `Running late. Now ${formatWhenShort(nextEta)}.`
+    return `Running late. Now ${formatRelativeArrive(nextEta, nowMs)}.`
   }
   if (state === 'final') {
     return `Last ${formatDeskMajorZar(remainingZar > 0.005 ? remainingZar : zarTotal)} lands soon.`
   }
-  return `${formatDeskMajorZar(zarTotal)} by ${formatWhenShort(arriveAtMs)}.`
+  // Part 56 — "when do I have all of it?" in relative terms.
+  return `All of it lands by ${formatRelativeArrive(arriveAtMs, nowMs)}.`
 }
 
 function RoutingPartsList({
@@ -386,6 +379,7 @@ function RoutingPartsList({
   partsToggleLabel,
   payoutBankTag,
   sentAtMs,
+  learningNote,
 }: {
   legs: NonNullable<ActivityItem['routingPlan']>['legs']
   settledLiquidZar: number
@@ -394,11 +388,13 @@ function RoutingPartsList({
   partsToggleLabel: string
   payoutBankTag?: string | null
   sentAtMs: number
+  learningNote?: string | null
 }) {
   const inbound = FUND_MZN_ACCOUNTS[0]!
   const payoutName = shortBankLabel(
     String(payoutBankTag || 'FNB').split(/\s+/)[0] || 'FNB'
   )
+  const [collapsedOpen, setCollapsedOpen] = useState(false)
 
   const kinds: LegDisplayKind[] = useMemo(() => {
     let running = 0
@@ -430,93 +426,171 @@ function RoutingPartsList({
     })
   }, [legs, settledLiquidZar, nowMs])
 
+  // Part 56 — show paid + in-transit + next pending; collapse the rest.
+  const visibleIndexes = useMemo(() => {
+    const paidOrActive: number[] = []
+    let nextPending = -1
+    for (let i = 0; i < legs.length; i++) {
+      const kind = kinds[i] || 'pending'
+      if (kind === 'paid' || kind === 'in_transit') paidOrActive.push(i)
+      else if (nextPending < 0) nextPending = i
+    }
+    const show = [...paidOrActive]
+    if (nextPending >= 0) show.push(nextPending)
+    return new Set(show)
+  }, [legs, kinds])
+
+  const collapsed = legs
+    .map((leg, i) => ({ leg, i, kind: kinds[i] || 'pending' }))
+    .filter((row) => !visibleIndexes.has(row.i) && row.kind === 'pending')
+  const collapsedZar = collapsed.reduce(
+    (s, row) => s + Math.max(0, Number(row.leg.amountZar) || 0),
+    0
+  )
+
+  const renderRow = (leg: (typeof legs)[number], i: number) => {
+    const kind = kinds[i] || 'pending'
+    const tiles = buildPartRouteTiles({
+      inbound,
+      payoutBankName: payoutName,
+      legIndex: i,
+      channel: String(leg.channel || 'card'),
+    })
+    const landsAt =
+      typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0 ? leg.landsAtMs : null
+    const whenLabel =
+      landsAt != null
+        ? formatRelativeSlot(landsAt, nowMs)
+        : kind === 'paid'
+          ? formatRelativeSlot(sentAtMs, nowMs)
+          : leg.whenLabel || 'Next'
+    const paidElapsed =
+      kind === 'paid'
+        ? formatDuration(
+            Math.max(60_000, (landsAt && landsAt <= nowMs ? landsAt : nowMs) - sentAtMs)
+          )
+        : null
+    const releasedLabel =
+      landsAt != null
+        ? `${String(sastParts(landsAt).hour).padStart(2, '0')}:${String(
+            sastParts(landsAt).minute
+          ).padStart(2, '0')}`
+        : '09:00'
+    const transitPct =
+      kind === 'in_transit'
+        ? Math.max(
+            12,
+            Math.min(
+              88,
+              landsAt
+                ? ((nowMs - (landsAt - 4 * 60 * 60_000)) / (4 * 60 * 60_000)) * 100
+                : 40
+            )
+          )
+        : 0
+    const showPath = kind === 'paid' || kind === 'in_transit'
+    const certain = showPath
+    const rowClass = [
+      styles.whenRow,
+      certain ? styles.whenRowCertain : styles.whenRowPending,
+    ].join(' ')
+
+    return (
+      <li key={`${leg.whenLabel}-${leg.amountZar}-${i}`} className={rowClass}>
+        <LegIcon kind={kind} />
+        <div className={styles.whenBody}>
+          <div className={styles.whenTop}>
+            <span className={styles.whenWhen}>
+              {kind === 'pending' ? `Next · ${whenLabel}` : whenLabel}
+            </span>
+            <span className={styles.whenAmt}>
+              {formatDeskMajorZar(Math.round(Number(leg.amountZar) || 0))}
+            </span>
+          </div>
+          {kind === 'pending' && !showPath ? (
+            <div className={styles.whenSubOnly}>Next bank window</div>
+          ) : null}
+          {showPath ? (
+            <div className={styles.whenRoute}>
+              <RouteTiles tiles={tiles} />
+              {kind === 'paid' && paidElapsed ? (
+                <span className={styles.whenPaid}>Paid in {paidElapsed}</span>
+              ) : null}
+              {kind === 'in_transit' ? (
+                <span className={styles.whenTransitLabel}>In transit</span>
+              ) : null}
+            </div>
+          ) : null}
+          {kind === 'in_transit' ? (
+            <div className={styles.transitBlock}>
+              <p className={styles.transitNote}>
+                Released {releasedLabel} · waiting for {payoutName} proof
+              </p>
+              <div className={styles.transitTrack} aria-hidden>
+                <span className={styles.transitFill} style={{ width: `${transitPct}%` }} />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </li>
+    )
+  }
+
   return (
     <>
       <section className={styles.when} aria-label={partsToggleLabel}>
+        <div className={styles.whenHead}>
+          <span>{partsToggleLabel}</span>
+        </div>
         <ul className={styles.whenList}>
-          {legs.map((leg, i) => {
-            const kind = kinds[i] || 'pending'
-            const tiles = buildPartRouteTiles({
-              inbound,
-              payoutBankName: payoutName,
-              legIndex: i,
-              channel: String(leg.channel || 'card'),
-            })
-            const landsAt =
-              typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0 ? leg.landsAtMs : null
-            const paidElapsed =
-              kind === 'paid'
-                ? formatDuration(
-                    Math.max(
-                      60_000,
-                      (landsAt && landsAt <= nowMs ? landsAt : nowMs) - sentAtMs
-                    )
-                  )
-                : null
-            const releasedLabel =
-              landsAt != null
-                ? `${String(sastParts(landsAt).hour).padStart(2, '0')}:${String(sastParts(landsAt).minute).padStart(2, '0')}`
-                : '09:00'
-            // Soft progress while waiting for bank proof on the active row.
-            const transitPct =
-              kind === 'in_transit'
-                ? Math.max(
-                    12,
-                    Math.min(
-                      88,
-                      landsAt
-                        ? ((nowMs - (landsAt - 4 * 60 * 60_000)) / (4 * 60 * 60_000)) * 100
-                        : 40
-                    )
-                  )
-                : 0
-
-            return (
-              <li
-                key={`${leg.whenLabel}-${leg.amountZar}-${i}`}
-                className={styles.whenRow}
+          {legs.map((leg, i) => (visibleIndexes.has(i) ? renderRow(leg, i) : null))}
+          {collapsed.length > 0 ? (
+            <li className={[styles.whenRow, styles.whenRowPending].join(' ')}>
+              <CircleDashed className={styles.whenIcon} size={16} strokeWidth={2.2} aria-hidden />
+              <button
+                type="button"
+                className={styles.collapseBtn}
+                aria-expanded={collapsedOpen}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setCollapsedOpen((v) => !v)
+                }}
               >
-                <LegIcon kind={kind} />
-                <div className={styles.whenBody}>
-                  <div className={styles.whenTop}>
-                    <span className={styles.whenWhen}>{leg.whenLabel}</span>
-                    <span className={styles.whenAmt}>
-                      {formatDeskMajorZar(Math.round(Number(leg.amountZar) || 0))}
-                    </span>
-                  </div>
-                  <div className={styles.whenRoute}>
-                    <RouteTiles tiles={tiles} />
-                    {kind === 'paid' && paidElapsed ? (
-                      <span className={styles.whenPaid}>Paid · {paidElapsed}</span>
-                    ) : null}
-                    {kind === 'in_transit' ? (
-                      <span className={styles.whenTransitLabel}>In transit</span>
-                    ) : null}
-                  </div>
-                  {kind === 'in_transit' ? (
-                    <div className={styles.transitBlock}>
-                      <div className={styles.transitTrack} aria-hidden>
-                        <span
-                          className={styles.transitFill}
-                          style={{ width: `${transitPct}%` }}
-                        />
-                      </div>
-                      <p className={styles.transitNote}>
-                        Released {releasedLabel} · waiting for {payoutName} proof
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
-              </li>
-            )
-          })}
+                <span className={styles.whenWhen}>
+                  {collapsed.length} more slot{collapsed.length === 1 ? '' : 's'}
+                </span>
+                <span className={styles.whenAmt}>
+                  {formatDeskMajorZar(Math.round(collapsedZar))}
+                </span>
+                <ChevronDown
+                  className={[
+                    styles.partsChevron,
+                    collapsedOpen ? styles.partsChevronOpen : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  size={16}
+                  strokeWidth={2.4}
+                  aria-hidden
+                />
+              </button>
+            </li>
+          ) : null}
+          {collapsedOpen
+            ? collapsed.map((row) => renderRow(row.leg, row.i))
+            : null}
         </ul>
         <div className={styles.whenTotal}>
           <span>Total</span>
           <span>{formatDeskMajorZar(Math.round(zarTotal))}</span>
         </div>
       </section>
-      <p className={styles.note}>Each part pays out as it lands.</p>
+      {learningNote ? (
+        <p className={styles.note}>
+          <Lightbulb size={14} strokeWidth={2.2} aria-hidden />
+          <span>{learningNote}</span>
+        </p>
+      ) : null}
     </>
   )
 }
@@ -528,16 +602,6 @@ function RoutingPartsList({
 export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
   const plan = item.routingPlan
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [partsOpen, setPartsOpen] = useState(true)
-  const mznWallet = useWalletStore((s) => s.wallets?.cashMZN) as
-    | {
-        liquidityQueuedAtMs?: number
-        nextOpenBookedZar?: number
-        nextOpenQueueAheadZar?: number
-        nextOpenReservePoolZar?: number
-        nextOpenComputedAtMs?: number
-      }
-    | undefined
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 250)
@@ -551,53 +615,28 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
     Number(plan.zarTotal) || 0
   )
   const planMznResidual = Math.max(0, Number(plan.mznResidual) || 0)
-  const sell = Number(plan.rate) > 0 ? Number(plan.rate) : 0
   // Order-scoped already-liquid (may include several prior liquid moments / opens).
   const alreadyLiquidZar = orderAlreadyLiquidZar(plan, nowMs)
-  const remainingZar = Math.max(0, zarTotal - alreadyLiquidZar)
-
-  const hasNextOpenPlan = Number(mznWallet?.nextOpenComputedAtMs) > 0
-  const journeyCeiling = routingPlanDripCeilingZar({
-    queueMzn: planMznResidual,
-    sellMznPerZar: sell,
-    nextOpenBookedZar: hasNextOpenPlan
-      ? Math.max(0, Number(mznWallet?.nextOpenBookedZar) || 0)
-      : null,
-    queueAheadZar: hasNextOpenPlan
-      ? Math.max(0, Number(mznWallet?.nextOpenQueueAheadZar) || 0)
-      : 0,
-    reservePoolZar: hasNextOpenPlan
-      ? Math.max(0, Number(mznWallet?.nextOpenReservePoolZar) || 0)
-      : null,
-  })
-  const sinceMs =
-    Number(mznWallet?.liquidityQueuedAtMs) > 0
-      ? Number(mznWallet?.liquidityQueuedAtMs)
-      : typeof item.createdAt === 'number' && item.createdAt > 0
-        ? item.createdAt
-        : null
-  // Live drip for this order only — capped to remaining until zarTotal, may span many cycles.
-  const drip = sharedDripProgress({
-    walletMzn: planMznResidual,
-    sellMznPerZar: sell,
-    nowMs,
-    sinceMs,
-    maxDripZar: Math.min(journeyCeiling, remainingZar),
-  })
-  const zarLiquid =
-    Math.round(Math.min(zarTotal, alreadyLiquidZar + drip.displayTransitZarOffset) * 100) / 100
-  const mznResidual =
-    Math.round(Math.max(0, planMznResidual + drip.displayMznOffset) * 100) / 100
+  // Card / % must match paid rows — no drip fiction on the headline amount.
+  const zarLiquid = alreadyLiquidZar
+  const mznResidual = planMznResidual
+  const legs = legsByLanding(plan.legs || [])
+  const legsSumZar =
+    Math.round(
+      legs.reduce((s, leg) => s + Math.max(0, Number(leg.amountZar) || 0), 0) * 100
+    ) / 100
+  // Prefer sum of legs when plan totals drifted (legacy dual-rail docs).
+  const displayZarTotal =
+    legsSumZar > 0.005 && Math.abs(legsSumZar - zarTotal) > 0.5 ? legsSumZar : zarTotal
 
   const sentAtMs =
     typeof item.createdAt === 'number' && item.createdAt > 0 ? item.createdAt : nowMs
   const originalArriveAtMs = resolveArrivalMs(plan, nowMs)
-  // State/copy stay on settled liquid moments — don't flip "arrived" from drip alone.
   const state = resolvePlanState({
     nowMs,
     arriveAtMs: originalArriveAtMs,
     zarLiquid: alreadyLiquidZar,
-    zarTotal,
+    zarTotal: displayZarTotal,
     mznResidual: planMznResidual,
   })
   const displayArriveAtMs =
@@ -606,10 +645,9 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
       : state === 'arrived'
         ? Math.max(originalArriveAtMs, nowMs)
         : originalArriveAtMs
-  const latestAtMs = originalArriveAtMs + 2 * DAY_MS
   const pct =
-    zarTotal > 0.005
-      ? Math.max(0, Math.min(100, Math.round((zarLiquid / zarTotal) * 100)))
+    displayZarTotal > 0.005
+      ? Math.max(0, Math.min(100, Math.round((zarLiquid / displayZarTotal) * 100)))
       : 0
   const remainingMs = Math.max(0, displayArriveAtMs - nowMs)
   const spanMs = Math.max(1, displayArriveAtMs - sentAtMs)
@@ -618,10 +656,20 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
       ? 100
       : Math.max(0, Math.min(100, ((nowMs - sentAtMs) / spanMs) * 100))
   const lateMs = Math.max(0, nowMs - originalArriveAtMs)
-  const legs = legsByLanding(plan.legs || [])
   const arrived = state === 'arrived'
   const partsToggleLabel = state === 'late' ? 'What changed' : 'When each part lands'
+  const onlyInstantPaid =
+    zarLiquid > 0.005 &&
+    !legs.some(
+      (leg) =>
+        leg.channel !== 'instant' &&
+        leg.confidence !== 'now' &&
+        typeof leg.landsAtMs === 'number' &&
+        leg.landsAtMs > 0 &&
+        leg.landsAtMs <= nowMs
+    )
 
+  const within24h = displayArriveAtMs - sentAtMs <= 24 * 60 * 60_000 + 30 * 60_000
   const pill =
     state === 'arrived'
       ? lateMs > 5 * 60_000
@@ -629,8 +677,8 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
         : { text: 'On time', tone: 'ok' as const }
       : state === 'late'
         ? { text: `${formatDuration(lateMs)} late`, tone: 'late' as const }
-        : state === 'final'
-          ? { text: 'On the new time', tone: 'ok' as const }
+        : within24h
+          ? { text: 'Within 24 h', tone: 'ok' as const }
           : { text: 'On time', tone: 'ok' as const }
 
   const underLeft = formatSentLabel(sentAtMs)
@@ -641,14 +689,18 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
         ? 'minutes to go'
         : `${formatDuration(remainingMs)} to go`
 
-  const panelNote =
-    state === 'arrived'
-      ? `${formatDeskMinorMzn(plan.fundedMzn)} in, ${formatDeskMinorZar(zarTotal)} out at ${Number(plan.rate || 0).toFixed(4)}.`
-      : state === 'late'
-        ? `Still inside our latest, ${formatDayLabel(latestAtMs)}.`
-        : state === 'final'
-          ? 'After this, everything you sent has been paid.'
-          : null
+  const sampled =
+    typeof (plan as { settlementsSampled?: number }).settlementsSampled === 'number'
+      ? (plan as { settlementsSampled?: number }).settlementsSampled!
+      : null
+  const rawNote = String(
+    (plan as { learningNote?: string }).learningNote || plan.note || ''
+  ).trim()
+  const learningNote = /planned from|past settlements|noted:/i.test(rawNote)
+    ? rawNote
+    : sampled != null
+      ? `Planned from ${sampled} past settlements on this corridor.`
+      : 'Planned from past settlements on this corridor.'
 
   return (
     <div className={styles.root} aria-label="Arrival plan">
@@ -665,9 +717,9 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
             <div className={styles.frontSub}>
               {arrived
                 ? 'all liquid'
-                : alreadyLiquidZar > 0.005 && Math.abs(zarLiquid - alreadyLiquidZar) < 0.5
+                : onlyInstantPaid
                   ? 'paid · in your bank'
-                  : `${pct}% of ${formatDeskMajorZar(Math.round(zarTotal))}`}
+                  : `${pct}% of ${formatDeskMajorZar(Math.round(displayZarTotal))}`}
             </div>
           </div>
         </div>
@@ -675,7 +727,7 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
         <section className={styles.panel} aria-label="Arrival">
           <div className={styles.panelHead}>
             <span className={styles.panelLabel}>
-              {arrived ? 'Arrived' : 'All of it arrives'}
+              {arrived ? 'Arrived' : 'All of it lands by'}
             </span>
             <span
               className={[
@@ -691,7 +743,9 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
             <div className={styles.countdown}>{formatCountdown(remainingMs)}</div>
           ) : null}
 
-          <div className={styles.arriveWhen}>{formatWhenFull(displayArriveAtMs)}</div>
+          <div className={styles.arriveWhen}>
+            {formatRelativeSlot(displayArriveAtMs, nowMs)}
+          </div>
 
           {state === 'late' && originalArriveAtMs < displayArriveAtMs ? (
             <div className={styles.wasWhen}>was {formatWhenFull(originalArriveAtMs)}</div>
@@ -704,31 +758,32 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
             <span>{underLeft}</span>
             <span>{underRight}</span>
           </div>
-          {panelNote ? <p className={styles.panelNote}>{panelNote}</p> : null}
-
           {arrived ? (
             <div className={styles.completeSummary} aria-label="Payout complete summary">
               <div className={styles.completeRow}>
                 <span>Parts</span>
+                <span>{legs.length || 1}</span>
+              </div>
+              <div className={styles.completeRow}>
+                <span>Time to land all of it</span>
                 <span>
-                  {legs.length || 1}
-                  {lateMs > 5 * 60_000 ? '' : ', all on time'}
+                  {formatDuration(Math.max(60_000, displayArriveAtMs - sentAtMs))}
                 </span>
               </div>
               <div className={styles.completeRow}>
-                <span>Slowest part</span>
+                <span>Fastest part</span>
                 <span>
                   {formatDuration(
-                    Math.max(
-                      60_000,
-                      ...legs.map((leg) => {
+                    (() => {
+                      const spans = legs.map((leg) => {
                         const land =
                           typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0
                             ? leg.landsAtMs
                             : displayArriveAtMs
-                        return land - sentAtMs
+                        return Math.max(60_000, land - sentAtMs)
                       })
-                    )
+                      return spans.length ? Math.min(...spans) : 2 * 60 * 60_000
+                    })()
                   )}
                 </span>
               </div>
@@ -743,36 +798,16 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
 
       {legs.length && !arrived ? (
         <div className={styles.parts}>
-          <button
-            type="button"
-            className={styles.partsToggle}
-            aria-expanded={partsOpen}
-            onClick={(event) => {
-              event.stopPropagation()
-              setPartsOpen((v) => !v)
-            }}
-          >
-            <span>{partsToggleLabel}</span>
-            <ChevronDown
-              className={[styles.partsChevron, partsOpen ? styles.partsChevronOpen : '']
-                .filter(Boolean)
-                .join(' ')}
-              size={16}
-              strokeWidth={2.4}
-              aria-hidden
-            />
-          </button>
-          {partsOpen ? (
-            <RoutingPartsList
-              legs={legs}
-              settledLiquidZar={alreadyLiquidZar}
-              nowMs={nowMs}
-              zarTotal={zarTotal}
-              partsToggleLabel={partsToggleLabel}
-              payoutBankTag={plan.payoutBankTag || item.payoutBankTag}
-              sentAtMs={sentAtMs}
-            />
-          ) : null}
+          <RoutingPartsList
+            legs={legs}
+            settledLiquidZar={alreadyLiquidZar}
+            nowMs={nowMs}
+            zarTotal={displayZarTotal}
+            partsToggleLabel={partsToggleLabel}
+            payoutBankTag={plan.payoutBankTag || item.payoutBankTag}
+            sentAtMs={sentAtMs}
+            learningNote={learningNote}
+          />
         </div>
       ) : null}
     </div>

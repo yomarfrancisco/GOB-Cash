@@ -24,6 +24,13 @@ import {
 } from '@/lib/vault/cycleRisk'
 import { useCycleRisk } from '@/hooks/useCycleRisk'
 import { useVaultStore } from '@/store/vault'
+import {
+  CountryFlag,
+  FLAG_MZ,
+  FLAG_ZA,
+  ICON_USDC,
+} from '@/components/notifications/DeskCorridorFlags'
+import { SpeakerAvatar } from '@/components/notifications/SpeakerAvatar'
 import { DeliveryRiskMiniBar } from './DeliveryRiskSheet'
 import styles from './EarnVaultRatePanel.module.css'
 
@@ -618,16 +625,20 @@ export function EarnVaultRatePanel({
       </section>
 
       {tab === 'today' ? (
-        <p className={styles.earnLine}>
-          {model.usingMinBaseline ? (
-            <>{balanceLabel} earns </>
-          ) : (
-            <>Your {balanceLabel} earns </>
-          )}
-          <strong className={styles.earnAmt}>{earn24Label}</strong>
-          {' '}
-          by tomorrow 09:00
-        </p>
+        <div className={styles.earnRow}>
+          <div className={styles.earnAvatar} aria-hidden>
+            <SpeakerAvatar agent="sam" size={44} />
+          </div>
+          <p className={styles.earnLine}>
+            <span className={styles.earnMeaning}>
+              Your <CountryFlag src={ICON_USDC} label="USDC" size={16} /> settles payments from{' '}
+              <CountryFlag src={FLAG_MZ} label="Mozambique" size={16} /> to{' '}
+              <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />.
+            </span>{' '}
+            {balanceLabel} earns <strong className={styles.earnAmt}>{earn24Label}</strong> by
+            tomorrow 09:00
+          </p>
+        </div>
       ) : null}
 
       {tab === '30d' && earn30Label ? (

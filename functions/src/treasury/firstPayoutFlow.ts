@@ -194,6 +194,34 @@ async function publishActivity(
   return true
 }
 
+/** Create or refresh a routing-plan activity (Part 56 plans must replace frozen dual-rail docs). */
+async function upsertRoutingPlanActivity(
+  userId: string,
+  id: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  const ref = db().collection('users').doc(userId).collection('activityEvents').doc(id)
+  const existing = await ref.get()
+  if (existing.exists) {
+    await ref.set(
+      {
+        ...payload,
+        id,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        recordingSource: 'SYSTEM',
+      },
+      { merge: true }
+    )
+    return
+  }
+  await ref.set({
+    id,
+    ...payload,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    recordingSource: 'SYSTEM',
+  })
+}
+
 /** One Moz "MZN received" card per SAST day — rows update in place. */
 export async function upsertDailyMznReceived(params: {
   userId: string
@@ -318,26 +346,13 @@ async function publishLiquidNow(params: {
       : null) ||
     (restByMs != null ? formatPlanWhenLabel(restByMs).replace(' · ', ' ') : null) ||
     'the next 09:00 open'
-  // Board 54.1 — daily parts from first residual day; 18 h only on Send.
-  const firstResidualDay = (() => {
-    const legs = routingPlan?.legs || []
-    const next = legs.find(
-      (leg) => leg.channel !== 'instant' && typeof leg.landsAtMs === 'number' && leg.landsAtMs > 0
-    )
-    if (next?.landsAtMs) {
-      const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-      const shifted = new Date(next.landsAtMs + 2 * 60 * 60 * 1000)
-      return WEEKDAYS[shifted.getUTCDay()] || null
-    }
-    const m = String(restBy || '').match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/i)
-    return m ? m[1] : null
-  })()
+  // Part 56 — residual lands in bank windows within ~24 h (not daily over days).
   const body =
     mode === 'full' || !(params.mznResidual > 0.005)
       ? 'All of it is in Rand, ready for South Africa. Where should we pay?'
-      : firstResidualDay
-        ? `The rest follows daily from ${firstResidualDay}. Where should we pay?`
-        : `The rest follows daily. Where should we pay?`
+      : restBy
+        ? `The rest lands in bank windows by ${restBy}. Where should we pay?`
+        : 'The rest lands in bank windows within 24 h. Where should we pay?'
   const wantZar = params.sellRate > 0 ? roundMajor(params.mznReceived / params.sellRate) : 0
   const fillPct =
     mode === 'full'
@@ -365,8 +380,8 @@ async function publishLiquidNow(params: {
     mode === 'full'
       ? `${fmtMznMajor(params.mznReceived)} converted at ${rateLabel}. Full green bar: everything you sent is liquid.`
       : mode === 'partial'
-        ? `${fmtMznMajor(params.mznConverted)} → ${fmtZarMajor(params.zarAmount)} at ${rateLabel}. Green bar: liquid share today. ${fmtMznMajor(params.mznResidual)} ready 09:00 tomorrow.`
-        : `No instant convert today. ${fmtMznMajor(params.mznResidual)} joins the liquidity queue for 09:00 tomorrow.`
+        ? `${fmtMznMajor(params.mznConverted)} → ${fmtZarMajor(params.zarAmount)} at ${rateLabel}. Green bar: liquid share today. ${fmtMznMajor(params.mznResidual)} lands in bank windows within 24 h.`
+        : `No instant convert today. ${fmtMznMajor(params.mznResidual)} joins bank windows within 24 h.`
   const ledgerRows: Array<{ label: string; value: string; valueStrong?: boolean }> = [
     { label: 'Received', value: fmtMzn(params.mznReceived) },
     { label: 'Rate', value: rateLabel },
@@ -471,8 +486,8 @@ async function publishPostPayoutRoutingPlan(params: {
     return
   }
   const id = `routing-plan-${params.groupId}`.replace(/[^\w.-]+/g, '-').slice(0, 180)
-  // Title is overridden client-side by routingPlanDisplayTitle (e.g. "R … by Tue 09:00").
-  await publishActivity(params.userId, id, {
+  // Title is overridden client-side by routingPlanDisplayTitle.
+  await upsertRoutingPlanActivity(params.userId, id, {
     kind: CONVERSION_ROUTING_KIND,
     title: `${fmtZarMajor(routingPlan.zarTotal)} by ${routingPlan.fullLiquidLabel}.`,
     body: routingPlan.sentence,
@@ -497,6 +512,89 @@ async function publishPostPayoutRoutingPlan(params: {
     liquidNowMode: 'partial',
     routingPlan,
   })
+}
+
+/**
+ * Refresh every open routing_plan / liquid_now-with-plan for this user to Part 56
+ * within-24h packing (replaces frozen dual-rail ~R30k/day legs).
+ */
+export async function refreshUserRoutingPlans(params: {
+  userId: string
+  fundedMzn?: number
+  zarLiquid?: number
+  mznResidual: number
+  sellRate: number
+  bankTag?: string | null
+}): Promise<number> {
+  if (!(params.mznResidual > 0.005)) return 0
+  const rate = Number(params.sellRate) || 0
+  if (!(rate > 0)) return 0
+  const booking = await readUserNextOpenBooking(params.userId)
+  const snap = await db()
+    .collection('users')
+    .doc(params.userId)
+    .collection('activityEvents')
+    .where('routingAction', 'in', ['routing_plan', 'liquid_now'])
+    .limit(20)
+    .get()
+  let updated = 0
+  for (const doc of snap.docs) {
+    const data = doc.data() || {}
+    const prevPlan = (data.routingPlan || {}) as {
+      zarLiquid?: number
+      fundedMzn?: number
+    }
+    const zarLiquid = roundMajor(
+      Math.max(
+        0,
+        Number(params.zarLiquid) ||
+          Number(prevPlan.zarLiquid) ||
+          Number(data.mznConverted) ||
+          0
+      )
+    )
+    // Prefer funded from plan; fall back to liquid + residual MZN.
+    const fundedMzn = roundMajor(
+      Math.max(
+        0,
+        Number(params.fundedMzn) ||
+          Number(prevPlan.fundedMzn) ||
+          zarLiquid * rate + params.mznResidual
+      )
+    )
+    const prevBank =
+      typeof (data.routingPlan as { payoutBankTag?: unknown } | undefined)?.payoutBankTag ===
+      'string'
+        ? String((data.routingPlan as { payoutBankTag: string }).payoutBankTag)
+        : typeof data.payoutBankTag === 'string'
+          ? data.payoutBankTag
+          : null
+    const routingPlan = assembleRoutingPlan({
+      nowMs: Date.now(),
+      fundedMzn,
+      zarLiquid,
+      mznResidual: params.mznResidual,
+      rate,
+      nextOpenBookedZar: booking?.bookedZar ?? 0,
+      nextOpenAtMs: booking?.openAtMs ?? null,
+      reservePoolZar: booking?.reservePoolZar ?? null,
+      queueAheadZar: booking?.queueAheadZar ?? 0,
+      payoutBankTag: params.bankTag || prevBank,
+    })
+    if (!routingPlan) continue
+    await doc.ref.set(
+      {
+        routingPlan,
+        body: routingPlan.sentence,
+        deskSentence: routingPlan.sentence,
+        mznResidual: roundMajor(params.mznResidual),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    )
+    updated += 1
+  }
+  return updated
 }
 
 /** Keep the latest You’re set up card’s cumulative paid-to-bank total current. */

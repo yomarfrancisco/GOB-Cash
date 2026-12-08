@@ -18,7 +18,7 @@ export const CHARACTERS: Record<string, CharacterConfig> = {
   ama: {
     id: 'ama',
     name: '$ama',
-    avatar: '/assets/avatar_agent1.png',
+    avatar: '/assets/Brics-girl-blue.png',
     voice: {
       pronoun: 'I',
       tone: 'calm',
@@ -28,7 +28,7 @@ export const CHARACTERS: Record<string, CharacterConfig> = {
   ariel: {
     id: 'ariel',
     name: '$ariel',
-    avatar: '/assets/avatar_agent9.png',
+    avatar: '/assets/avatar-ariel.png',
     voice: {
       pronoun: 'I',
       tone: 'direct',

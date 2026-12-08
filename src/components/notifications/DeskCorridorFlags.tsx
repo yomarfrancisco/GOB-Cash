@@ -4,6 +4,7 @@ import styles from './DeskCorridorFlags.module.css'
 
 export const FLAG_MZ = '/assets/mozambique.png'
 export const FLAG_ZA = '/assets/south-africa.png'
+export const ICON_USDC = '/assets/usdc.webp'
 
 export function CountryFlag({
   src,

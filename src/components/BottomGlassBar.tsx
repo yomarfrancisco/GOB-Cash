@@ -7,7 +7,7 @@ import { DeskLampIcon } from '@/components/icons/DeskLampIcon'
 import { PhantomGhostIcon } from '@/components/icons/PhantomGhostIcon'
 import { useAiFabHighlightStore } from '@/state/aiFabHighlight'
 import { useAuthStore } from '@/store/auth'
-import { CHARACTERS } from '@/lib/demo/templates/characters'
+import { FAB_SAFE_AVATAR, resolveFabAvatarUrl } from '@/lib/avatarAssets'
 import { prefetchAuthImages } from '@/lib/prefetchAuthImages'
 import { useNotificationsStore } from '@/state/notifications'
 import { useDeskChromeStore } from '@/store/deskChrome'
@@ -88,7 +88,7 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
         >
           <div className="fab-avatar-container">
             <Image
-              src={lastAvatar || CHARACTERS.ama.avatar}
+              src={resolveFabAvatarUrl(lastAvatar) || FAB_SAFE_AVATAR}
               alt="FAB avatar"
               width={72}
               height={72}

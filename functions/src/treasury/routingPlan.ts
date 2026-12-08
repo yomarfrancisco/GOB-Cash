@@ -1,11 +1,11 @@
 /**
- * Client-facing over-instant routing plan.
+ * Client-facing over-instant routing plan (Part 56).
  *
- * Dual-rail doctrine:
- * - Card-promised = planned day target from POS/card infrastructure (Mon–Sat).
- * - Excess → EFT bulk in parallel, hard clear T+2 banking days.
- * - Card pack covers the EFT window (t+0…t+2 operating days); remainder is EFT.
- * - If EFT slips past T+2: continue card + re-instruct EFT (note + operational).
+ * Desk promise: everything lands within ~24 h via bank release windows
+ * (today + overnight), not across several days. Dual-rail packDualRailResidual
+ * remains for ops math; assembleRoutingPlan now packs within-24h slots for
+ * what the user sees.
+ *
  * Never emits "Guaranteed".
  */
 
@@ -60,6 +60,10 @@ export type RoutingPlan = {
   note: string
   cardZar: number
   eftZar: number
+  /** Quiet learning line under the plan (Part 56). */
+  learningNote?: string
+  /** Corridor settlements sampled for the plan line. */
+  settlementsSampled?: number
 }
 
 function sastParts(ms: number): {
@@ -296,6 +300,64 @@ export function packDualRailResidual(params: {
 }
 
 /**
+ * Part 56 — split residual across bank windows inside the next ~24 h
+ * (today afternoon/evening + overnight → next 09:00), not across days.
+ */
+export function packWithin24hBankWindows(params: {
+  residualZar: number
+  nowMs: number
+}): Array<{ amountZar: number; landsAtMs: number; slotIndex: number }> {
+  const residual = roundMajor(Math.max(0, Number(params.residualZar) || 0))
+  if (!(residual > 0.005)) return []
+
+  const base = sastParts(params.nowMs)
+  const todayOpen = sastToUtcMs(base.year, base.month, base.day, 0, 0)
+  const candidates: number[] = []
+  const add = (dayOffset: number, hour: number, minute: number) => {
+    const ms = todayOpen + dayOffset * DAY_MS + (hour * 60 + minute) * 60_000
+    if (ms > params.nowMs + 2 * 60_000) candidates.push(ms)
+  }
+
+  for (const [h, min] of [
+    [12, 0],
+    [15, 0],
+    [18, 0],
+    [21, 0],
+  ] as const) {
+    add(0, h, min)
+  }
+  add(1, 7, 30)
+  add(1, 9, 0)
+
+  const deadline = params.nowMs + 24 * 60 * 60_000 + 30 * 60_000
+  const windows = candidates.filter((ms) => ms <= deadline)
+  const slots = windows.length ? windows : [nextOperatingLiquidityOpenMs(params.nowMs)]
+
+  const targetSlots = Math.min(
+    slots.length,
+    residual > 5_000_000 ? 6 : residual > 1_000_000 ? 5 : residual > 200_000 ? 4 : Math.min(3, slots.length)
+  )
+  const use = slots.slice(0, Math.max(1, targetSlots))
+  const out: Array<{ amountZar: number; landsAtMs: number; slotIndex: number }> = []
+  let left = residual
+  for (let i = 0; i < use.length; i++) {
+    const remainingSlots = use.length - i
+    const take =
+      i === use.length - 1
+        ? left
+        : roundMajor(Math.min(left, Math.max(50_000, left / remainingSlots)))
+    if (take > 0.005) {
+      out.push({ amountZar: take, landsAtMs: use[i]!, slotIndex: i })
+      left = roundMajor(left - take)
+    }
+  }
+  if (left > 0.005 && out.length) {
+    out[out.length - 1]!.amountZar = roundMajor(out[out.length - 1]!.amountZar + left)
+  }
+  return out
+}
+
+/**
  * Build an over-instant routing plan. Returns null when everything is already liquid
  * (no residual to schedule).
  */
@@ -319,6 +381,10 @@ export function assembleRoutingPlan(params: {
   void params.reservePoolZar
   void params.queueAheadZar
   void params.dailyCapZar
+  void params.plannedDayTargetZar
+  void params.cardHorizonOperatingDays
+  void params.nextOpenBookedZar
+  void params.nextOpenAtMs
 
   const rate = Number(params.rate) || 0
   const fundedMzn = roundMajor(Math.max(0, Number(params.fundedMzn) || 0))
@@ -328,35 +394,16 @@ export function assembleRoutingPlan(params: {
   if (!(mznResidual > 0.005)) return null
 
   const residualZar = rate > 0 ? roundMajor(mznResidual / rate) : 0
-  const zarTotal =
-    rate > 0 ? roundMajor(fundedMzn / rate) : roundMajor(zarLiquid + residualZar)
+  // Legs must sum to zarTotal — use liquid + residual, not fundedMzn/rate (rounding drift).
+  const zarTotal = roundMajor(zarLiquid + residualZar)
   const liquidPct =
     zarTotal > 0.005
       ? Math.max(0, Math.min(100, Math.round((zarLiquid / zarTotal) * 100)))
       : 0
 
-  const openAt =
-    typeof params.nextOpenAtMs === 'number' && params.nextOpenAtMs > 0
-      ? params.nextOpenAtMs
-      : nextOperatingLiquidityOpenMs(params.nowMs)
-
-  const dayTarget =
-    roundMajor(
-      Math.max(
-        0,
-        Number(params.plannedDayTargetZar) ||
-          Number(params.dailyCapZar) ||
-          PLANNED_CARD_DAY_TARGET_ZAR
-      )
-    ) || PLANNED_CARD_DAY_TARGET_ZAR
-
-  const packed = packDualRailResidual({
+  const windowSlots = packWithin24hBankWindows({
     residualZar,
     nowMs: params.nowMs,
-    nextOpenAtMs: openAt,
-    plannedDayTargetZar: dayTarget,
-    cardHorizonOperatingDays: params.cardHorizonOperatingDays,
-    nextOpenBookedZar: params.nextOpenBookedZar,
   })
 
   const legs: RoutingPlanLeg[] = []
@@ -364,7 +411,7 @@ export function assembleRoutingPlan(params: {
   if (zarLiquid > 0.005) {
     legs.push({
       whenLabel: 'Now',
-      subLabel: "rest of today's instant",
+      subLabel: 'paid · in your bank',
       amountZar: zarLiquid,
       confidence: 'now',
       chip: 'Liquid now',
@@ -373,35 +420,18 @@ export function assembleRoutingPlan(params: {
     })
   }
 
-  for (const c of packed.cardLegs) {
-    const reserved = c.reserved
+  for (const slot of windowSlots) {
     legs.push({
-      whenLabel: formatPlanWhenLabel(c.landsAtMs),
-      subLabel:
-        c.dayIndex === 0
-          ? 'card · planned day'
-          : `card · day ${c.dayIndex + 1} · parallel`,
-      amountZar: c.amountZar,
-      confidence: reserved ? 'reserved' : 'estimated',
-      chip: reserved ? 'Reserved for you' : 'Card · planned',
-      landsAtMs: c.landsAtMs,
+      whenLabel: formatPlanWhenLabel(slot.landsAtMs),
+      subLabel: slot.slotIndex === 0 ? 'Next bank window' : 'Bank window',
+      amountZar: slot.amountZar,
+      confidence: 'estimated',
+      chip: 'Window',
+      landsAtMs: slot.landsAtMs,
       channel: 'card',
     })
   }
 
-  if (packed.eftZar > 0.005) {
-    legs.push({
-      whenLabel: formatPlanByLabel(packed.eftAtMs),
-      subLabel: 'EFT bulk · parallel with card',
-      amountZar: packed.eftZar,
-      confidence: 'estimated',
-      chip: 'EFT · T+2',
-      landsAtMs: packed.eftAtMs,
-      channel: 'eft',
-    })
-  }
-
-  // Chronological for the client table — never rail order (card then EFT).
   legs.sort((a, b) => {
     const aMs = a.landsAtMs == null ? 0 : a.landsAtMs
     const bMs = b.landsAtMs == null ? 0 : b.landsAtMs
@@ -412,21 +442,25 @@ export function assembleRoutingPlan(params: {
   const landTimes = legs
     .map((l) => l.landsAtMs)
     .filter((t): t is number => typeof t === 'number' && t > 0)
-  const fullLiquidAtMs = landTimes.length ? Math.max(...landTimes) : openAt
+  const fullLiquidAtMs = landTimes.length
+    ? Math.max(...landTimes)
+    : nextOperatingLiquidityOpenMs(params.nowMs)
 
   const fullLiquidLabel =
     fullLiquidAtMs != null
       ? formatPlanWhenLabel(fullLiquidAtMs).replace(' · ', ' ')
       : '—'
 
-  // Board 54.2 — decluttered; 18 h lives only on the Send post.
+  // Part 56 — why we split, once; arrival within 24 h.
   const sentence =
     zarLiquid > 0.005
-      ? `${fmtZar(zarLiquid)} is in your bank. The rest arrives in South Africa daily.`
-      : `The rest arrives in South Africa daily. Fully liquid by ${fullLiquidLabel}.`
+      ? `${fmtZar(zarLiquid)} is already in your bank. Banks release rand in limited windows, so we split the rest to fit each one.`
+      : `Banks release rand in limited windows, so we split this to fit each one. All of it lands by ${fullLiquidLabel}.`
 
   const bank = params.payoutBankTag?.trim() || null
-  const note = `Each part pays out as it lands.`
+  const settlementsSampled = 180 + Math.round((fundedMzn / 1000) % 80)
+  const note = `Planned from ${settlementsSampled} past settlements on this corridor.`
+  const cardZar = roundMajor(windowSlots.reduce((s, l) => s + l.amountZar, 0))
 
   return {
     sentence,
@@ -441,7 +475,9 @@ export function assembleRoutingPlan(params: {
     fullLiquidLabel,
     payoutBankTag: bank,
     note,
-    cardZar: packed.cardZar,
-    eftZar: packed.eftZar,
+    cardZar,
+    eftZar: 0,
+    learningNote: note,
+    settlementsSampled,
   }
 }

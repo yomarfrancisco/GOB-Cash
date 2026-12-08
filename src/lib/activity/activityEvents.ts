@@ -168,6 +168,10 @@ function asRoutingPlan(raw: unknown): ActivityItem['routingPlan'] {
         : 'If a time moves, this plan updates and we will tell you.',
     ...(typeof r.cardZar === 'number' ? { cardZar: r.cardZar } : {}),
     ...(typeof r.eftZar === 'number' ? { eftZar: r.eftZar } : {}),
+    ...(typeof r.learningNote === 'string' ? { learningNote: r.learningNote } : {}),
+    ...(typeof r.settlementsSampled === 'number'
+      ? { settlementsSampled: r.settlementsSampled }
+      : {}),
   }
 }
 

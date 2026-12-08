@@ -307,6 +307,40 @@
   padding: 4px 14px 8px;
 }
 
+.whenHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.whenSubOnly {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8e8e93;
+}
+
+.collapseBtn {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
 .whenList {
   list-style: none;
   margin: 0;
@@ -324,6 +358,26 @@
 
 .whenRow:last-child {
   border-bottom: 0;
+}
+
+/* Certainty: paid / in-transit = full strength; upcoming = muted. */
+.whenRowCertain .whenWhen,
+.whenRowCertain .whenAmt {
+  color: var(--desk-ink, #18181b);
+}
+
+.whenRowPending .whenWhen,
+.whenRowPending .whenAmt {
+  color: var(--desk-muted, #8e8e93);
+  font-weight: 600;
+}
+
+.whenRowPending .whenIcon {
+  color: #c4c4c8;
+}
+
+.whenRowPending .collapseBtn {
+  color: var(--desk-muted, #8e8e93);
 }
 
 .whenIcon {
@@ -503,10 +557,19 @@
 }
 
 .note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 2px 0 0;
   font-size: 13px;
   line-height: 1.45;
   color: #5e5e66;
+}
+
+.note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #8e8e93;
 }
 
 .completeSummary {

@@ -34,7 +34,7 @@ describe('fund intro board 51.1 copy', () => {
     assert.match(line, /^Fastest way in today, at /)
     assert.match(
       line,
-      /R100\u00a0000 is instant; the rest in daily parts, each within 18\u00a0h\.$/
+      /R100\u00a0000 is instant; the rest in parts that all land within 24\u00a0h\.$/
     )
   })
 

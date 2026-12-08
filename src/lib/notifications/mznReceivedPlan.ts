@@ -208,7 +208,7 @@ export function buildReceivedPartsPlan(params: {
         kind: landed ? 'landed' : 'pending',
         statusText: landed
           ? formatLandedInHours(openAt, arrivedAtMs)
-          : `Within 18${NBSP}h`,
+          : `Within 24${NBSP}h`,
         landsAtMs: openAt,
         channel: 'card',
       })
@@ -234,7 +234,7 @@ export function buildReceivedPartsPlan(params: {
       kind: landed ? 'landed' : 'pending',
       statusText: landed
         ? formatLandedInHours(eftMs, arrivedAtMs)
-        : `Within 18${NBSP}h`,
+        : `Within 24${NBSP}h`,
       landsAtMs: eftMs,
       channel: 'eft',
     })
