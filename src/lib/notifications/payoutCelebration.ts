@@ -129,11 +129,27 @@ export function releasePayoutSequenceHold(): void {
   releaseDeskReveal()
 }
 
+/** True when this paid-out still has MZN queued — plan must come before the AI offer. */
+export function paidOutHasResidualQueued(item: ActivityItem): boolean {
+  if (typeof item.mznResidual === 'number' && item.mznResidual > 0.005) return true
+  const mznPipe = item.deskPipes?.find((p) => p.tone === 'mzn' || p.id === 'mzn')
+  const title = String(mznPipe?.title || '')
+  const sub = String(mznPipe?.subtitle || '')
+  if (/queued|residual|left/i.test(sub) && !/^0(\.0+)?\s*MZN$/i.test(title.trim())) {
+    return true
+  }
+  const n = Number(title.replace(/[^\d.-]/g, ''))
+  return Number.isFinite(n) && n > 0.005 && /MZN/i.test(title)
+}
+
 /**
  * Keep the inline "Let your AI run this…" post hidden until Paying + celebration
  * for this (fresh) payout are fully done. Historical posts are never held.
+ * When residual remains, the offer stays held on the paid-out card forever —
+ * it belongs under the routing plan instead.
  */
 export function shouldHoldAiOfferAfterPaidOut(item: ActivityItem): boolean {
+  if (paidOutHasResidualQueued(item)) return true
   if (state.active) return true
   if (!isFreshPayoutRow(item)) return false
   if (!isFirstPayoutRoutingDone(item.id)) return true

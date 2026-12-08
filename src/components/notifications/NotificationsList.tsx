@@ -116,6 +116,7 @@ import {
 import {
   onPayoutCelebrationChange,
   shouldDeferDeskItemForPayoutSequence,
+  paidOutHasResidualQueued,
   shouldHoldAiOfferAfterPaidOut,
 } from '@/lib/notifications/payoutCelebration'
 import { prefersReducedMotion } from '@/lib/notifications/mznReceivedRowStates'
@@ -1071,19 +1072,36 @@ function ActivityItemCard({
           ? 'Download all proofs'
           : 'Download proof'
 
-  const wantsAiOffer =
+  // Board 54 — if residual is still queued, the plan posts first; AI offer rides
+  // under that plan. Only attach the offer under paid-out when the journey is done.
+  const residualStillQueued = isPaidOut && paidOutHasResidualQueued(item)
+  const isPostPayoutResidualPlan =
+    isRoutingPlan &&
+    item.liquidNowMode === 'partial' &&
+    Number(item.mznResidual || item.routingPlan?.mznResidual || 0) > 0.005 &&
+    Number(item.routingPlan?.zarLiquid || 0) > 0.005
+  const aiOffered =
+    routingAiState === 'offered' ||
+    routingAiState === 'waiting' ||
+    routingAiState === 'connected'
+  const wantsAiOfferOnPaidOut =
     isPaidOut &&
     !isPayingOut &&
+    !residualStillQueued &&
     isFirstPaidOutMessage(item, paidOutItems) &&
-    (routingAiState === 'offered' ||
-      routingAiState === 'waiting' ||
-      routingAiState === 'connected')
+    aiOffered
+  const wantsAiOfferOnPlan =
+    isPostPayoutResidualPlan && actionsUnlocked && aiOffered
+  const wantsAiOffer = wantsAiOfferOnPaidOut || wantsAiOfferOnPlan
   const [celebTick, setCelebTick] = useState(0)
   useEffect(() => onPayoutCelebrationChange(() => setCelebTick((n) => n + 1)), [])
   void celebTick
-  const holdAiOffer = wantsAiOffer && shouldHoldAiOfferAfterPaidOut(item)
+  const holdAiOffer =
+    wantsAiOfferOnPaidOut && shouldHoldAiOfferAfterPaidOut(item)
   const [aiOfferPhase, setAiOfferPhase] = useState<'hidden' | 'typing' | 'show'>(() =>
-    wantsAiOffer && !shouldHoldAiOfferAfterPaidOut(item) ? 'show' : 'hidden'
+    wantsAiOffer && !(wantsAiOfferOnPaidOut && shouldHoldAiOfferAfterPaidOut(item))
+      ? 'show'
+      : 'hidden'
   )
 
   useEffect(() => {

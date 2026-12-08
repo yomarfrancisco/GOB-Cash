@@ -699,43 +699,12 @@ export async function handleCashMznCredit(params: {
         },
         { merge: true }
       )
+      // Plan publish lives inside confirmFirstPayout so liquid_now → save → pay
+      // and auto-payout share the same residual follow-up.
       await confirmFirstPayout({
         userId: params.userId,
         proofNote: 'Payment confirmation',
       })
-      // Board 54.2 — after the instant R100k slice pays, always publish the plan for
-      // whatever MZN remains queued (arrival card + "When each part lands").
-      if (args.mznResidual > 0.005) {
-        try {
-          await publishPostPayoutRoutingPlan({
-            userId: params.userId,
-            fundedMzn: totalMzn,
-            zarLiquid: args.zarAmount,
-            mznResidual: args.mznResidual,
-            sellRate,
-            groupId,
-            bankTag:
-              linked?.bankName && linked?.accountNumber
-                ? `${linked.bankName} ${maskAccount(linked.accountNumber)}`
-                : linked?.bankName
-                  ? String(linked.bankName)
-                  : null,
-          })
-        } catch (err) {
-          functions.logger.error('[handleCashMznCredit] routing plan publish failed', {
-            userId: params.userId,
-            groupId,
-            mznResidual: args.mznResidual,
-            error: err instanceof Error ? err.message : String(err),
-          })
-        }
-      } else {
-        functions.logger.info('[handleCashMznCredit] no residual — skipping routing plan', {
-          userId: params.userId,
-          mode: args.mode,
-          zarAmount: args.zarAmount,
-        })
-      }
       return
     }
 
@@ -1018,7 +987,19 @@ export async function confirmFirstPayout(params: {
     .replace(/[^\w.-]+/g, '-')
     .slice(0, 180)
 
-  const result = await db().runTransaction(async (t) => {
+  const result = await db().runTransaction(async (t): Promise<{
+    ok: boolean
+    amountZar: number
+    skipped?: string
+    bankTag?: string
+    mznResidual?: number
+    fundedMzn?: number
+    sellRate?: number
+    groupId?: string
+    bankName?: string
+    accountMasked?: string
+    instantLeftZar?: number
+  }> => {
     // All reads before any writes (Firestore transaction rule). Sequential
     // gets avoid rare Promise.all + transaction quirks in admin SDK.
     const zarSnap = await t.get(zarRef)
@@ -1075,8 +1056,14 @@ export async function confirmFirstPayout(params: {
     })
 
     // Keep residual / liquidity-queue MZN — Day-1 may only convert the liquid slice.
-    // (Older all-or-nothing path wiped MZN here; that erased queued books.)
-    void mznSnap
+    const mznResidual = roundMajor(
+      Number(mznSnap.data()?.liquidityQueueMzn || mznSnap.data()?.fiatBalance || 0)
+    )
+    const fundedMzn = roundMajor(
+      Number(zarData.firstPayoutMznReceived || 0) ||
+        Number(mznSnap.data()?.fiatBalance || 0) + amount * Number(zarData.firstPayoutSellRate || 0)
+    )
+    const sellRate = Number(zarData.firstPayoutSellRate || 0)
 
     const txRef = db().collection('transactions').doc(paidId)
     t.set(txRef, {
@@ -1167,9 +1154,7 @@ export async function confirmFirstPayout(params: {
       payoutPaidAtMs: nowMs,
       payoutArrivedAtMs: arrivedAtMs,
       // Board 54.4 — residual feeds the mid-journey stacked card (MZN left).
-      mznResidual: roundMajor(
-        Number(mznSnap.data()?.liquidityQueueMzn || mznSnap.data()?.fiatBalance || 0)
-      ),
+      mznResidual,
       createdAt: now,
       recordingSource: 'SYSTEM',
     })
@@ -1177,12 +1162,51 @@ export async function confirmFirstPayout(params: {
     return {
       ok: true as const,
       amountZar: amount,
+      bankTag,
+      mznResidual,
+      fundedMzn:
+        fundedMzn > 0.005
+          ? fundedMzn
+          : roundMajor(mznResidual + (sellRate > 0 ? amount * sellRate : 0)),
+      sellRate,
+      groupId: paidId,
+      instantLeftZar: instantLeft,
       bankName,
       accountMasked: masked,
-      instantLeftZar: instantLeft,
-      groupId: paidId,
     }
   })
+
+  // Board 54.2 — after liquid_now → save → pay (and auto-payout), publish the plan
+  // for whatever remains queued. AI offer on the client waits for this post.
+  if (result.ok && Number(result.mznResidual || 0) > 0.005) {
+    try {
+      const sellRate =
+        Number(result.sellRate || 0) > 0
+          ? Number(result.sellRate)
+          : await fetchQuotedMznPerZar(MZN_ZAR_MARKUP)
+      const fundedMzn =
+        Number(result.fundedMzn || 0) > 0.005
+          ? Number(result.fundedMzn)
+          : sellRate > 0
+            ? roundMajor(Number(result.mznResidual) + result.amountZar * sellRate)
+            : Number(result.mznResidual)
+      await publishPostPayoutRoutingPlan({
+        userId: params.userId,
+        fundedMzn,
+        zarLiquid: result.amountZar,
+        mznResidual: Number(result.mznResidual),
+        sellRate,
+        groupId: String(result.groupId || paidId),
+        bankTag: result.bankTag || null,
+      })
+    } catch (err) {
+      functions.logger.error('[confirmFirstPayout] routing plan publish failed', {
+        userId: params.userId,
+        mznResidual: result.mznResidual,
+        error: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
 
   // Paid out already tells the user payouts are automatic — no You're set up card.
 
