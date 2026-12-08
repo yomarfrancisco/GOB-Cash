@@ -275,8 +275,8 @@ export function FundMznIntroCard({
             className={styles.smsIcon}
             src={SMS_ICON}
             alt=""
-            width={40}
-            height={40}
+            width={32}
+            height={32}
             draggable={false}
           />
           <p className={styles.note}>
