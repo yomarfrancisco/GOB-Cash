@@ -1,0 +1,366 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 8px;
+  max-width: 600px;
+  font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
+  color: var(--desk-ink, #18181b);
+}
+
+.box {
+  background: #fffffe;
+  border: 1px solid #e2ded3;
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid #ece8dd;
+}
+
+.row:first-child {
+  padding-top: 2px;
+}
+
+.row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.iconOk {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: #2f9e6b;
+}
+
+.iconPending {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: #8a8a92;
+}
+
+.iconRouting {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: #ab9ff2;
+}
+
+.iconTransit {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: #6e5fd6;
+}
+
+.spin {
+  animation: mznRecvSpin 1.6s linear infinite;
+}
+
+.body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.when,
+.whenLive {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #18181b;
+}
+
+.whenLive {
+  color: #2f7a55;
+}
+
+.amt {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: #18181b;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.route {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.routeItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tile {
+  width: 22px;
+  height: 22px;
+  border-radius: 28%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+
+.tilePlaceholder {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1.5px dashed #8a8a92;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #8a8a92;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+.statusNoAccount {
+  font-size: 13px;
+  font-weight: 400;
+  color: #5e5e66;
+}
+
+.statusNoAccountStrong {
+  font-weight: 600;
+  color: #2f7a55;
+}
+
+.tileDim {
+  opacity: 0.4;
+}
+
+.tilePulse {
+  opacity: 0.4;
+  animation: mznRecvTilePulse 1.2s ease-in-out infinite;
+}
+
+.chevron {
+  font-size: 8px;
+  line-height: 1;
+  color: #8a8a92;
+  font-weight: 600;
+  user-select: none;
+}
+
+.chevronActive {
+  font-size: 8px;
+  line-height: 1;
+  color: #ab9ff2;
+  font-weight: 600;
+  user-select: none;
+}
+
+.statusLive {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f7a55;
+}
+
+.statusMuted {
+  font-size: 13px;
+  font-weight: 400;
+  color: #5e5e66;
+}
+
+.statusRouting {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6e5fd6;
+}
+
+.heldPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fbebd3;
+  color: #9a5b0c;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.steps {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stepDone,
+.stepCurrent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.stepDone {
+  color: #5e5e66;
+  font-weight: 400;
+}
+
+.stepCurrent {
+  color: #6e5fd6;
+  font-weight: 600;
+}
+
+.stepCheck {
+  width: 11px;
+  text-align: center;
+  font-size: 10px;
+  color: #8a8a92;
+  flex-shrink: 0;
+}
+
+.stepDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #6e5fd6;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.pulseDot {
+  animation: mznRecvDotPulse 1.2s ease-in-out infinite;
+}
+
+.transitBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.progressTrack {
+  height: 4px;
+  border-radius: 2px;
+  background: #eeeaf9;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 2px;
+  background: #ab9ff2;
+  transition: width 0.6s ease;
+}
+
+.transitNote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #5e5e66;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #ece8dd;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #18181b;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5e5e66;
+@keyframes mznRecvSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mznRecvTilePulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes mznRecvDotPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .tilePulse,
+  .pulseDot {
+    animation: none !important;
+  }
+
+  .tilePulse {
+    opacity: 0.4;
+  }
+
+  .progressFill {
+    transition: none;
+  }
+}

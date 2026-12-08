@@ -115,6 +115,7 @@ export type ActivityEventDoc = {
   payoutCumulativeZar?: number
   payoutScheduled?: boolean
   payoutPaidAtMs?: number
+  payoutArrivedAtMs?: number
 }
 
 function asRoutingPlan(raw: unknown): ActivityItem['routingPlan'] {
@@ -738,6 +739,10 @@ export function activityEventToItem(eventId: string, data: ActivityEventDoc): Ac
     payoutPaidAtMs:
       typeof data.payoutPaidAtMs === 'number' && data.payoutPaidAtMs > 0
         ? data.payoutPaidAtMs
+        : undefined,
+    payoutArrivedAtMs:
+      typeof data.payoutArrivedAtMs === 'number' && data.payoutArrivedAtMs > 0
+        ? data.payoutArrivedAtMs
         : undefined,
   }
 }

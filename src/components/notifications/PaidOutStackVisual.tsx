@@ -8,13 +8,28 @@ import {
   parseDeskMoneyToken,
 } from '@/lib/desk/deskMoneyFormat'
 import { formatRelativeShort } from '@/lib/formatRelativeTime'
+import { bankTileForBankName } from '@/lib/activity/bankTiles'
+import { shortBankLabel } from '@/lib/notifications/mznReceivedRowStates'
+import { CountryFlag, FLAG_ZA } from '@/components/notifications/DeskCorridorFlags'
 import styles from './PaidOutStackVisual.module.css'
+
+const MOZA_TILE = '/assets/banks/bank-moza.png'
+const NBSP = '\u00a0'
+
+function formatAfterArrived(ms: number): string {
+  const totalMin = Math.round(Math.max(0, ms) / 60_000)
+  if (totalMin < 60) return `${Math.max(1, totalMin)} min`
+  const hours = Math.max(1, Math.round(totalMin / 60))
+  return `${hours}${NBSP}h`
+}
 
 function resolvePaidOutFigures(item: ActivityItem): {
   zarPaid: number
   mznLeft: number
   bankTag: string
+  bankShort: string
   receivedClock: string
+  elapsedLabel: string | null
 } {
   const rows = item.deskLedgerRows || []
   const paid =
@@ -28,12 +43,27 @@ function resolvePaidOutFigures(item: ActivityItem): {
   const toRow = rows.find((row) => /^to$/i.test(row.label))?.value?.trim()
   const bankPipe = item.deskPipes?.find((pipe) => pipe.tone === 'bank' || pipe.id === 'bank')
   const bankTag =
-    String((item as { payoutBankTag?: string }).payoutBankTag || '').trim() ||
+    String(item.payoutBankTag || '').trim() ||
     toRow ||
     bankPipe?.title?.trim() ||
     'Your bank'
+  const bankShort = shortBankLabel(bankTag.split(/\s+/)[0] || bankTag)
   const receivedClock = formatRelativeShort(item.createdAt)
-  return { zarPaid: paid, mznLeft, bankTag, receivedClock }
+  const arrivedAtMs =
+    typeof (item as { payoutArrivedAtMs?: number }).payoutArrivedAtMs === 'number'
+      ? (item as { payoutArrivedAtMs?: number }).payoutArrivedAtMs!
+      : typeof (item as { firstPayoutMznLandedAtMs?: number }).firstPayoutMznLandedAtMs === 'number'
+        ? (item as { firstPayoutMznLandedAtMs?: number }).firstPayoutMznLandedAtMs!
+        : 0
+  const paidAtMs =
+    typeof item.payoutPaidAtMs === 'number' && item.payoutPaidAtMs > 0
+      ? item.payoutPaidAtMs
+      : typeof item.createdAt === 'number'
+        ? item.createdAt
+        : Date.now()
+  const elapsedLabel =
+    arrivedAtMs > 0 ? formatAfterArrived(Math.max(60_000, paidAtMs - arrivedAtMs)) : null
+  return { zarPaid: paid, mznLeft, bankTag, bankShort, receivedClock, elapsedLabel }
 }
 
 /**
@@ -41,7 +71,8 @@ function resolvePaidOutFigures(item: ActivityItem): {
  * MZN residual peek → empty ZAR peek → white bank receipt card on top.
  */
 export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
-  const { zarPaid, mznLeft, bankTag, receivedClock } = resolvePaidOutFigures(item)
+  const { zarPaid, mznLeft, bankTag, bankShort, receivedClock } = resolvePaidOutFigures(item)
+  const payoutTile = bankTileForBankName(bankShort)
   return (
     <div className={styles.root} aria-label="Payout complete">
       <div className={styles.stack}>
@@ -59,11 +90,29 @@ export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
           <div className={styles.frontSub}>
             received{receivedClock ? ` · ${receivedClock}` : ''}
           </div>
-          <span className={styles.bankTag}>{bankTag}</span>
           <span className={styles.check} aria-hidden>
             <Check size={16} strokeWidth={2.8} />
           </span>
         </div>
+      </div>
+
+      {/* Board 52.6 — route line under the stack */}
+      <div className={styles.routeStub} aria-label="Paid route">
+        <img className={styles.routeTile} src={MOZA_TILE} alt="" width={22} height={22} draggable={false} />
+        <span className={styles.routeChevron} aria-hidden>
+          ›
+        </span>
+        {payoutTile ? (
+          <img
+            className={styles.routeTile}
+            src={payoutTile.src}
+            alt=""
+            width={22}
+            height={22}
+            draggable={false}
+          />
+        ) : null}
+        <span className={styles.routeLabel}>Paid to {bankTag}</span>
       </div>
     </div>
   )
@@ -104,15 +153,42 @@ export function paidOutDisplaySentence(
   item: ActivityItem,
   opts?: { isFirstPaidOut?: boolean }
 ): string {
-  // After the first Paid out, title alone is enough — the auto-payout line gets mechanical.
   if (opts?.isFirstPaidOut === false) return ''
-  const bankTag =
-    String((item as { payoutBankTag?: string }).payoutBankTag || '').trim() ||
-    item.deskLedgerRows?.find((row) => /^to$/i.test(row.label))?.value?.trim() ||
-    item.deskPipes?.find((pipe) => pipe.tone === 'bank' || pipe.id === 'bank')?.title?.trim() ||
-    ''
+  const { bankTag, elapsedLabel } = resolvePaidOutFigures(item)
+  if (bankTag && elapsedLabel) {
+    return `In South Africa, ${bankTag} — ${elapsedLabel} after it arrived. From now on we pay out automatically.`
+  }
   if (bankTag) {
-    return `In ${bankTag}. From now on we pay out automatically.`
+    return `In South Africa, ${bankTag}. From now on we pay out automatically.`
   }
   return item.deskSentence || item.body || ''
+}
+
+/** Board 52.6 — country flag + bank tag + real elapsed. */
+export function PaidOutSentence({
+  item,
+  isFirstPaidOut = true,
+}: {
+  item: ActivityItem
+  isFirstPaidOut?: boolean
+}) {
+  if (!isFirstPaidOut) return null
+  const { bankTag, elapsedLabel } = resolvePaidOutFigures(item)
+  if (!bankTag) {
+    const fallback = item.deskSentence || item.body
+    return fallback ? <p className={styles.sentence}>{fallback}</p> : null
+  }
+  return (
+    <p className={styles.sentence}>
+      In <CountryFlag src={FLAG_ZA} label="South Africa" size={16} /> <strong>South Africa</strong>,{' '}
+      <strong>{bankTag}</strong>
+      {elapsedLabel ? (
+        <>
+          {' '}
+          — {elapsedLabel} after it arrived
+        </>
+      ) : null}
+      . From now on we pay out automatically.
+    </p>
+  )
 }

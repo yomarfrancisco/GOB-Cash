@@ -1032,10 +1032,17 @@ export async function confirmFirstPayout(params: {
     const holder = String(details.accountHolderName || 'account holder')
     const masked = maskAccount(String(details.accountNumber || '****'))
     const bankTag = `${bankName} ${masked}`.trim()
-    const sentence = `In ${bankTag}. From now on we pay out automatically.`
+    const arrivedAtMs = Number(zarData.firstPayoutMznLandedAtMs || 0) || nowMs
+    const elapsedMs = Math.max(60_000, nowMs - arrivedAtMs)
+    const elapsedMin = Math.round(elapsedMs / 60_000)
+    const elapsedLabel =
+      elapsedMin < 60
+        ? `${Math.max(1, elapsedMin)} min`
+        : `${Math.max(1, Math.round(elapsedMin / 60))} h`
+    // Board 52.6 — country + bank + real elapsed (client adds the SA flag).
+    const sentence = `In South Africa, ${bankTag} — ${elapsedLabel} after it arrived. From now on we pay out automatically.`
     const instantLeft = roundMajor(Math.max(0, SUB_R100K_CAP - amount))
     void holder
-    void nowMs
 
     t.update(zarRef, {
       fiatBalance: 0,
@@ -1136,6 +1143,8 @@ export async function confirmFirstPayout(params: {
       routingAction: 'payout_confirmed',
       deskSpeaker: 'leo',
       payoutBankTag: bankTag,
+      payoutPaidAtMs: nowMs,
+      payoutArrivedAtMs: arrivedAtMs,
       createdAt: now,
       recordingSource: 'SYSTEM',
     })

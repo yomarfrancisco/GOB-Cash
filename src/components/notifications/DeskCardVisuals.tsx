@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ActivityItem } from '@/store/activity'
 import styles from '@/app/activity/activity.module.css'
 import { RoutingStepCard } from './RoutingStepCard'
@@ -6,8 +6,13 @@ import { DeskFundExtras, DeskStepBlock } from './DeskStepBlock'
 import { FundMznIntroCard, type FundIntroLocale } from './FundMznIntroCard'
 import { DeskPayoutAccountForm } from './DeskPayoutAccountForm'
 import { LiquidNowConvertVisual } from './LiquidNowConvertVisual'
+import { FirstPayoutPayingVisual } from './FirstPayoutPayingVisual'
 import { isMznReceivedNotice, MznReceivedVisual } from './MznReceivedVisual'
 import { PaidOutStackVisual } from './PaidOutStackVisual'
+import {
+  isFirstPayoutRoutingDone,
+  onFirstPayoutRoutingChange,
+} from '@/lib/notifications/firstPayoutRoutingGate'
 import { YoureSetUpVisual } from './YoureSetUpVisual'
 import { LiquidityOpenVisual } from './LiquidityOpenVisual'
 import { hasRoutingPlan, RoutingPlanVisual } from './RoutingPlanVisual'
@@ -196,6 +201,9 @@ export function DeskCardVisuals({
   hasPayoutAccount?: boolean
 }) {
   const [changeAccountOpen, setChangeAccountOpen] = useState(false)
+  const [routingGateTick, setRoutingGateTick] = useState(0)
+  useEffect(() => onFirstPayoutRoutingChange(() => setRoutingGateTick((n) => n + 1)), [])
+  void routingGateTick
 
   if (item.routingStepMessage) {
     return <RoutingStepCard message={item.routingStepMessage} />
@@ -267,6 +275,13 @@ export function DeskCardVisuals({
     )
   }
   if (item.routingAction === 'payout_confirmed' || isPaidLiquidPayout(item)) {
+    // Board 52.5 → 52.6: same SA Bank Liaison post morphs Paying → paid out.
+    // Only animate freshly created posts — never replay history on reopen.
+    const fresh =
+      typeof item.createdAt === 'number' && Date.now() - item.createdAt < 2 * 60_000
+    if (!isFirstPayoutRoutingDone(item.id) && fresh) {
+      return <FirstPayoutPayingVisual item={item} gateId={item.id} />
+    }
     return <PaidOutStackVisual item={item} />
   }
   if (

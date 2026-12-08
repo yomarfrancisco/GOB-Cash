@@ -82,9 +82,13 @@ import {
 } from '@/components/notifications/RoutingPlanVisual'
 import {
   isFirstPaidOutMessage,
-  paidOutDisplaySentence,
+  PaidOutSentence,
   paidOutDisplayTitle,
 } from '@/components/notifications/PaidOutStackVisual'
+import {
+  payingDisplayBankTag,
+  payingDisplayTitle,
+} from '@/components/notifications/FirstPayoutPayingVisual'
 import {
   isMznReceivedNotice,
   MznReceivedSentence,
@@ -94,7 +98,12 @@ import {
   LiquidNowSentence,
   liquidNowDisplayTitle,
 } from '@/components/notifications/LiquidNowConvertVisual'
-import { CorridorMzToZa } from '@/components/notifications/DeskCorridorFlags'
+import { CorridorMzToZa, CountryFlag, FLAG_ZA } from '@/components/notifications/DeskCorridorFlags'
+import { bankTileForBankName } from '@/lib/activity/bankTiles'
+import {
+  isFirstPayoutRoutingDone,
+  onFirstPayoutRoutingChange,
+} from '@/lib/notifications/firstPayoutRoutingGate'
 import {
   formatYoureSetUpSentence,
   resolveYoureSetUpCumulativeZar,
@@ -693,6 +702,10 @@ function ActivityItemCard({
   const askCard = isAskCard(item)
   const typing = animateEntrance === true
   const isPaidOut = isPaidOutActivity(item)
+  const paidOutFresh =
+    typeof item.createdAt === 'number' && Date.now() - item.createdAt < 2 * 60_000
+  const isPayingOut =
+    isPaidOut && !isFirstPayoutRoutingDone(item.id) && paidOutFresh
   const isMznReceived = isMznReceivedNotice(item)
   const isLiquidNow = item.routingAction === 'liquid_now'
   const isRoutingPlan = Boolean(item.routingPlan) && item.routingAction !== 'liquid_now'
@@ -709,15 +722,17 @@ function ActivityItemCard({
   const title =
     isFundIntro || isFundWire
       ? fundIntroTitle(fundLocale, item, fundIntroOpts)
-      : isPaidOut
-        ? paidOutDisplayTitle(item)
-        : isMznReceived
-          ? mznReceivedDisplayTitle(item)
-          : isLiquidNow
-            ? liquidNowDisplayTitle(item)
-            : isRoutingPlan && item.routingPlan
-              ? routingPlanDisplayTitle(item.routingPlan, item)
-              : displayDeskTitle(item.title)
+      : isPayingOut
+        ? payingDisplayTitle(item)
+        : isPaidOut
+          ? paidOutDisplayTitle(item)
+          : isMznReceived
+            ? mznReceivedDisplayTitle(item)
+            : isLiquidNow
+              ? liquidNowDisplayTitle(item)
+              : isRoutingPlan && item.routingPlan
+                ? routingPlanDisplayTitle(item.routingPlan, item)
+                : displayDeskTitle(item.title)
   const bankTile = bankTileForItem({ title: title || item.title, routingAction: item.routingAction })
   // Bank · notices keep bank tiles — not Routing Manager / liaison portraits.
   // Buy Steps 3–4 are EN_ROUTE_* with deskStep; still use desk team faces.
@@ -982,16 +997,12 @@ function ActivityItemCard({
 
   const displaySentence = isFundIntro || isFundWire
     ? fundIntroLine(fundLocale, item, fundIntroOpts)
-    : isPaidOut
-      ? paidOutDisplaySentence(item, {
-          isFirstPaidOut: isFirstPaidOutMessage(item, paidOutItems),
-        })
-      : isMznReceived || isLiquidNow
-        ? null
-        : youreSetUpSentence ||
-          routingPlanSentence ||
-          sentence ||
-          (!item.routingStepMessage && !item.deskLedgerRows ? body : '')
+    : isPayingOut || isPaidOut || isMznReceived || isLiquidNow
+      ? null
+      : youreSetUpSentence ||
+        routingPlanSentence ||
+        sentence ||
+        (!item.routingStepMessage && !item.deskLedgerRows ? body : '')
   const downloadVerb = isInvoiceDownloadItem(item)
     ? 'Download invoices'
     : /^Step\s*6\b/i.test(title)
@@ -1168,6 +1179,26 @@ function ActivityItemCard({
                 </div>
                 {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
               </>
+            ) : isPayingOut && (!typing || titleDone) ? (
+              <>
+                <div className={styles.activityBody}>
+                  <p className={styles.payingSentence}>
+                    To <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
+                    <strong>South Africa</strong>, {payingDisplayBankTag(item)}.
+                  </p>
+                </div>
+                {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
+              </>
+            ) : isPaidOut && (!typing || titleDone) ? (
+              <>
+                <div className={styles.activityBody}>
+                  <PaidOutSentence
+                    item={item}
+                    isFirstPaidOut={isFirstPaidOutMessage(item, paidOutItems)}
+                  />
+                </div>
+                {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
+              </>
             ) : displaySentence && (!typing || titleDone) ? (
               <TypewriterText
                 text={displaySentence}
@@ -1242,7 +1273,29 @@ function ActivityItemCard({
                   ) : null}
                 </div>
                 <div className={styles.activityUserReplyBody}>
-                  {highlightDeskText(item.userReply, styles.activityFigure)}
+                  {isLiquidNow ? (
+                    <span className={styles.activityUserReplyWithTile}>
+                      <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />
+                      {(() => {
+                        const tile = bankTileForBankName(
+                          String(item.payoutBankTag || item.userReply || '').split(/\s+|·/)[0]
+                        )
+                        return tile ? (
+                          <img
+                            className={styles.activityUserReplyTile}
+                            src={tile.src}
+                            alt=""
+                            width={18}
+                            height={18}
+                            draggable={false}
+                          />
+                        ) : null
+                      })()}
+                      <span>{item.userReply}</span>
+                    </span>
+                  ) : (
+                    highlightDeskText(item.userReply, styles.activityFigure)
+                  )}
                 </div>
               </div>
             ) : null}
@@ -1666,7 +1719,11 @@ export function NotificationsList({
   }, [remoteItems, thinkingItem])
   
   const localItems = useActivityStore((s) => s.all())
+  // Bumps when Paying… finishes so titles/visuals settle into paid-out.
+  const [routingGateTick, setRoutingGateTick] = useState(0)
+  useEffect(() => onFirstPayoutRoutingChange(() => setRoutingGateTick((n) => n + 1)), [])
   const allItems = useMemo(() => {
+    void routingGateTick
     const remoteIds = new Set(remoteItems.map((item) => item.id))
     const merged = [
       ...(thinkingItem ? [thinkingItem] : []),
@@ -1679,7 +1736,7 @@ export function NotificationsList({
       ),
     ]
     return merged.sort((a, b) => b.createdAt - a.createdAt)
-  }, [localItems, remoteItems, thinkingItem])
+  }, [localItems, remoteItems, thinkingItem, routingGateTick])
   const setActiveAgent = useDeskSpeakerStore((s) => s.setActive)
   const kycGateStampRef = useRef(Date.now())
   const filteredItems = useMemo(() => {

@@ -113,6 +113,8 @@ export type ActivityItem = {
   payoutCumulativeZar?: number
   payoutScheduled?: boolean
   payoutPaidAtMs?: number
+  /** MZN receive / liquid time used for “N h after it arrived”. */
+  payoutArrivedAtMs?: number
   /** Numbered next steps under a fund / intro card. */
   deskSteps?: string[]
   /** Fine print under a fund / intro card. */

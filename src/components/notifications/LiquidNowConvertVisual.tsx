@@ -164,8 +164,24 @@ export function liquidNowDisplaySentence(item: ActivityItem): string {
   return `The rest lands by ${resolveRestLandsByLabel(item)}, ready for South Africa. Where should we pay?`
 }
 
-/** Board 52.2 — SA flag in the message; bank tiles stay on the route stub. */
+function isLiquidNowSaved(item: ActivityItem): boolean {
+  return (
+    Boolean(item.userReply) ||
+    /^Payout account saved$/i.test(String(item.deskStatusChip || '')) ||
+    Boolean(item.payoutBankTag)
+  )
+}
+
+/** Board 52.2 ask / 52.4 after save — SA flag in the message. */
 export function LiquidNowSentence({ item }: { item: ActivityItem }) {
+  if (isLiquidNowSaved(item)) {
+    return (
+      <p className={styles.sentence}>
+        Paying out to <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
+        <strong>South Africa</strong> now.
+      </p>
+    )
+  }
   const { mode, mznResidual } = resolveLiquidNowFigures(item)
   const restBy =
     mode === 'full' || !(mznResidual > 0.005) ? null : resolveRestLandsByLabel(item)
@@ -278,7 +294,7 @@ export function LiquidNowConvertVisual({ item }: { item: ActivityItem }) {
           </span>
         )}
         <span className={styles.routeLabel}>
-          {payoutTile ? payoutLabel : 'Your bank goes here'}
+          {payoutTile ? `Route set · Moza › ${payoutLabel}` : 'Your bank goes here'}
         </span>
       </div>
     </div>

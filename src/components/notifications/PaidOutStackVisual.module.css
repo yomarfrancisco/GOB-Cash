@@ -131,30 +131,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bankTag {
-  position: absolute;
-  left: 16px;
-  bottom: 18px;
-  display: inline-flex;
-  align-items: center;
-  max-width: calc(100% - 72px);
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 0;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.09px;
-  box-sizing: border-box;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-
 .check {
   position: absolute;
   right: 16px;
@@ -167,4 +143,64 @@
   border-radius: 50%;
   background: var(--desk-mint, #9bdbc1);
   color: #18181b;
+}
+
+.routeStub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(122, 90, 160, 0.08);
+  animation: paidRouteIn 0.4s ease both;
+}
+
+.routeTile {
+  width: 22px;
+  height: 22px;
+  border-radius: 28%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+}
+
+.routeChevron {
+  flex-shrink: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--desk-muted, #5e5e66);
+}
+
+.routeLabel {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--desk-muted, #5e5e66);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sentence {
+  margin: 0;
+  font-size: var(--desk-body, 15px);
+  line-height: 1.45;
+  color: var(--desk-ink, #18181b);
+}
+
+.sentence strong {
+  font-weight: 700;
+}
+
+@keyframes paidRouteIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

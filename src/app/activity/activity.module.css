@@ -416,6 +416,34 @@
   padding: 0;
 }
 
+.payingSentence {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.payingSentence strong {
+  font-weight: 700;
+}
+
+.activityUserReplyWithTile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.activityUserReplyTile {
+  width: 18px;
+  height: 18px;
+  border-radius: 28%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+}
+
 .devLedgerBadge {
   display: inline-flex;
   align-items: center;
