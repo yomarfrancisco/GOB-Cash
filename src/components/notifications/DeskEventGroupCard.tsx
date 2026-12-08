@@ -181,12 +181,14 @@ export function DeskEventGroupCard({
   if (!group) return null
 
   const bankRound = group.avatarKind === 'bank' || group.avatarKind === 'digest'
-  const bankTile = bankTileForTitle(`Bank · ${group.source}`)
-  const bankAcronym =
-    bankTile?.acronym ||
-    (group.avatarKind === 'digest'
-      ? '≡'
-      : group.source.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase())
+  const bankTile =
+    bankTileForTitle(`Bank · ${group.source}`) ||
+    ({
+      id: 'POS' as const,
+      label: group.source,
+      acronym: 'POS',
+      src: '/assets/banks/bank-generic.png',
+    } as const)
   const isBankFeed = group.source !== 'wallet'
   const showPlanActions = Boolean(showRealtime)
 
@@ -206,14 +208,18 @@ export function DeskEventGroupCard({
             ⇄
           </div>
         ) : (
-          <div
-            className={styles.bankAcronymTile}
-            data-bank={bankTile?.id || 'NEUTRAL'}
-            role="img"
+          // Finished 49.2 brand tiles — shape/colour baked in; do not restyle.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            className={styles.bankBrandTile}
+            src={bankTile.src}
+            alt=""
+            width={44}
+            height={44}
+            data-bank={bankTile.id}
             aria-label={`${group.source} bank`}
-          >
-            <span>{bankAcronym}</span>
-          </div>
+            draggable={false}
+          />
         )}
       </div>
       <div className={styles.activityContent}>

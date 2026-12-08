@@ -20,6 +20,10 @@ describe('bankTileForTitle', () => {
     assert.equal(bankTileForTitle('Bank · ABSA reply')?.src, '/assets/banks/bank-absa.png')
     assert.equal(bankTileForTitle('Bank · Standard Bank reply')?.src, '/assets/banks/bank-standard.png')
     assert.equal(bankTileForTitle('Bank · Capitec paid out')?.src, '/assets/banks/bank-generic.png')
+    assert.equal(bankTileForTitle('Bank · Vista Bank reply')?.src, '/assets/banks/bank-vista.png')
+    assert.equal(bankTileForTitle('Bank · Discovery Bank reply')?.src, '/assets/banks/bank-discovery.png')
+    assert.equal(bankTileForTitle('Bank · Investec reply')?.src, '/assets/banks/bank-investec.png')
+    assert.equal(bankTileForTitle('Bank · TymeBank reply')?.src, '/assets/banks/bank-tyme.png')
   })
 
   it('ignores desk step titles and liaison cards', () => {

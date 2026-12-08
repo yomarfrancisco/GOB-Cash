@@ -1178,14 +1178,18 @@ function ActivityItemCard({
     >
       <div className={[styles.activityAvatar, bankTile ? styles.activityAvatarBank : ''].filter(Boolean).join(' ')}>
         {bankTile ? (
-          <div
-            className={styles.bankAcronymTile}
+          // Finished 49.2 brand tiles — shape/colour baked in; do not restyle.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            className={styles.bankBrandTile}
+            src={bankTile.src}
+            alt=""
+            width={44}
+            height={44}
             data-bank={bankTile.id}
-            role="img"
             aria-label={`${bankTile.label} bank`}
-          >
-            <span>{bankTile.acronym}</span>
-          </div>
+            draggable={false}
+          />
         ) : deskAgent ? (
           <SpeakerAvatar agent={deskAgent} size={44} />
         ) : showUserPlaceholder ? (

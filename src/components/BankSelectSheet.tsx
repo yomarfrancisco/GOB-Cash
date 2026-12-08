@@ -21,14 +21,14 @@ type BankSelectSheetProps = {
   countryCode: CountryCode // Which country's banks to show
 }
 
-// Bank logo paths
+// Part 49.2 finished brand tiles (baked squircle — no extra CSS chrome).
 const BANK_LOGOS: Record<string, string> = {
-  ABSA: '/assets/ABSA_logo.png',
-  BCI: '/assets/BCI_logo.png',
-  FNB: '/assets/fnb_logo.png',
-  MOZA: '/assets/moza_logo.png',
-  VISTA: '/assets/vista_logo.png',
-  BIM: '/assets/BIM_LOGO.png',
+  ABSA: '/assets/banks/bank-absa.png',
+  BCI: '/assets/banks/bank-bci.png',
+  FNB: '/assets/banks/bank-fnb.png',
+  MOZA: '/assets/banks/bank-moza.png',
+  VISTA: '/assets/banks/bank-vista.png',
+  BIM: '/assets/banks/bank-bim.png',
 }
 
 // Mozambique banks
@@ -140,37 +140,14 @@ export default function BankSelectSheet({
         <ActionSheetItem
           key={bank.code}
           icon={
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                overflow: 'hidden',
-                backgroundColor: '#E9E9EB',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '6px', // Padding to constrain logo size
-              }}
-            >
-              <Image
-                src={bank.logoPath}
-                alt={bank.name}
-                width={28}
-                height={28}
-                style={{ 
-                  objectFit: 'contain',
-                  maxWidth: '28px',
-                  maxHeight: '28px',
-                }}
-                unoptimized
-                onError={(e) => {
-                  // Fallback to placeholder if logo fails to load
-                  const target = e.target as HTMLImageElement
-                  target.style.display = 'none'
-                }}
-              />
-            </div>
+            <Image
+              src={bank.logoPath}
+              alt={bank.name}
+              width={40}
+              height={40}
+              style={{ objectFit: 'contain', display: 'block' }}
+              unoptimized
+            />
           }
           title={bank.name}
           caption={bank.subtitle}

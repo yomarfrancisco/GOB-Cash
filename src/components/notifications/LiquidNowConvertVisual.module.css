@@ -178,8 +178,8 @@
 .routeTile {
   width: 22px;
   height: 22px;
-  border-radius: 28%;
-  object-fit: cover;
+  border-radius: 0;
+  object-fit: contain;
   flex-shrink: 0;
   display: block;
 }
@@ -195,7 +195,7 @@
 .routePlaceholder {
   width: 22px;
   height: 22px;
-  border-radius: 28%;
+  border-radius: 0;
   border: 1.5px dashed var(--desk-ink, #18181b);
   box-sizing: border-box;
   display: inline-flex;

@@ -470,8 +470,8 @@
 .routeTile {
   width: 18px;
   height: 18px;
-  border-radius: 5px;
-  object-fit: cover;
+  border-radius: 0;
+  object-fit: contain;
   display: block;
 }
 

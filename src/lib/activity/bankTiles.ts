@@ -10,6 +10,9 @@ export type BankTileId =
   | 'CAP'
   | 'POS'
   | 'NEDBANK'
+  | 'DISCOVERY'
+  | 'INVESTEC'
+  | 'TYME'
 
 const BANK = {
   fnb: '/assets/banks/bank-fnb.png',
@@ -19,6 +22,10 @@ const BANK = {
   bci: '/assets/banks/bank-bci.png',
   absa: '/assets/banks/bank-absa.png',
   nedbank: '/assets/banks/bank-nedbank.png',
+  vista: '/assets/banks/bank-vista.png',
+  discovery: '/assets/banks/bank-discovery.png',
+  investec: '/assets/banks/bank-investec.png',
+  tyme: '/assets/banks/bank-tyme.png',
   generic: '/assets/banks/bank-generic.png',
 } as const
 
@@ -37,47 +44,65 @@ export type BankTile = {
   src: string
 }
 
+function tile(
+  id: BankTileId,
+  label: string,
+  acronym: string,
+  src: string
+): BankTile {
+  return { id, label, acronym, src }
+}
+
 /** Match bank-feed titles to Part 49.2 brand tiles. */
 export function bankTileForTitle(title: string | undefined | null): BankTile | null {
   if (!title) return null
   const m = title.match(
-    /^(?:Bank\s*[·.•]\s*)?(FNB(?:\s+MZ)?|Capitec|Moza|BIM|SBM|Standard(?:\s+Bank)?|Nedbank|BCI|ABSA|Vista(?:\s+Bank)?|POS)\b/i
+    /^(?:Bank\s*[·.•]\s*)?(FNB(?:\s+MZ)?|Capitec|Moza|BIM|SBM|Standard(?:\s+Bank)?|Nedbank|BCI|ABSA|Vista(?:\s+Bank)?|Discovery(?:\s+Bank)?|Investec|Tyme(?:Bank)?|POS)\b/i
   )
   if (!m) return null
   const raw = m[1].trim()
   if (/^capitec$/i.test(raw)) {
-    return { id: 'CAP', label: 'Capitec', acronym: 'CAP', src: BANK.generic }
+    return tile('CAP', 'Capitec', 'CAP', BANK.generic)
   }
   if (/^moza$/i.test(raw)) {
-    return { id: 'MOZA', label: 'Moza', acronym: 'MOZA', src: BANK.moza }
+    return tile('MOZA', 'Moza', 'MOZA', BANK.moza)
   }
   if (/^bim$/i.test(raw)) {
-    return { id: 'BIM', label: 'BIM', acronym: 'BIM', src: BANK.bim }
+    return tile('BIM', 'BIM', 'BIM', BANK.bim)
   }
   if (/^(sbm|standard(?:\s+bank)?)$/i.test(raw)) {
-    return { id: 'SBM', label: 'Standard', acronym: 'SBM', src: BANK.standard }
+    return tile('SBM', 'Standard', 'SBM', BANK.standard)
   }
   if (/^nedbank$/i.test(raw)) {
-    return { id: 'NEDBANK', label: 'Nedbank', acronym: 'NED', src: BANK.nedbank }
+    return tile('NEDBANK', 'Nedbank', 'NED', BANK.nedbank)
   }
   if (/^bci$/i.test(raw)) {
-    return { id: 'BCI', label: 'BCI', acronym: 'BCI', src: BANK.bci }
+    return tile('BCI', 'BCI', 'BCI', BANK.bci)
   }
   if (/^absa$/i.test(raw)) {
-    return { id: 'ABSA', label: 'Absa', acronym: 'ABSA', src: BANK.absa }
+    return tile('ABSA', 'Absa', 'ABSA', BANK.absa)
   }
   if (/^vista(?:\s+bank)?$/i.test(raw)) {
-    return { id: 'VISTA', label: 'Vista', acronym: 'VISTA', src: BANK.generic }
+    return tile('VISTA', 'Vista', 'VISTA', BANK.vista)
+  }
+  if (/^discovery(?:\s+bank)?$/i.test(raw)) {
+    return tile('DISCOVERY', 'Discovery', 'DIS', BANK.discovery)
+  }
+  if (/^investec$/i.test(raw)) {
+    return tile('INVESTEC', 'Investec', 'INV', BANK.investec)
+  }
+  if (/^tyme(?:bank)?$/i.test(raw)) {
+    return tile('TYME', 'TymeBank', 'TYME', BANK.tyme)
   }
   if (/^pos$/i.test(raw)) {
-    return { id: 'POS', label: 'POS', acronym: 'POS', src: BANK.generic }
+    return tile('POS', 'POS', 'POS', BANK.generic)
   }
-  return {
-    id: 'FNB',
-    label: /^FNB\s+MZ$/i.test(raw) ? 'FNB MZ' : 'FNB',
-    acronym: 'FNB',
-    src: BANK.fnb,
-  }
+  return tile(
+    'FNB',
+    /^FNB\s+MZ$/i.test(raw) ? 'FNB MZ' : 'FNB',
+    'FNB',
+    BANK.fnb
+  )
 }
 
 export function bankTileForItem(item: { title?: string; routingAction?: string }): BankTile | null {
@@ -90,14 +115,20 @@ export function bankTileForBankName(bankName: string | undefined | null): BankTi
   if (!name) return null
   const fromTitle = bankTileForTitle(`Bank · ${name}`)
   if (fromTitle) return fromTitle
+  if (/^millennium/i.test(name)) {
+    return tile('BIM', 'BIM', 'BIM', BANK.bim)
+  }
+  if (/^fnb/i.test(name)) {
+    return tile('FNB', 'FNB', 'FNB', BANK.fnb)
+  }
   if (/^discovery/i.test(name)) {
-    return { id: 'POS', label: 'Discovery', acronym: 'DIS', src: BANK.generic }
+    return tile('DISCOVERY', 'Discovery', 'DIS', BANK.discovery)
   }
   if (/^investec/i.test(name)) {
-    return { id: 'POS', label: 'Investec', acronym: 'INV', src: BANK.generic }
+    return tile('INVESTEC', 'Investec', 'INV', BANK.investec)
   }
   if (/^tyme/i.test(name)) {
-    return { id: 'POS', label: 'TymeBank', acronym: 'TYME', src: BANK.generic }
+    return tile('TYME', 'TymeBank', 'TYME', BANK.tyme)
   }
-  return { id: 'POS', label: name, acronym: name.slice(0, 3).toUpperCase(), src: BANK.generic }
+  return tile('POS', name, name.slice(0, 3).toUpperCase(), BANK.generic)
 }
