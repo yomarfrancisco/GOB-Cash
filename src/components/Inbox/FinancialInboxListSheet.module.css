@@ -64,11 +64,11 @@
   --desk-chip: 12px;
   --desk-eyebrow: 11px;
   /*
-   * Floating lamp/piggy row is 16px + 52px = 68px on screen, plus a small
+   * Floating lamp/piggy row is 16px + 55px = 71px on screen, plus a small
    * buffer so feed (Rewards Manager / routing) does not hug the buttons.
-   * .conversationList uses zoom: 0.8, so pad in local coords: ~84 / 0.8 ≈ 105.
+   * .conversationList uses zoom: 0.8, so pad in local coords: ~88 / 0.8 ≈ 110.
    */
-  --desk-header-h: 105px;
+  --desk-header-h: 110px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -391,7 +391,7 @@
   bottom: auto;
   z-index: 5;
   /* Match header button band height so the circle centres on that line. */
-  height: 52px;
+  height: 55px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -402,10 +402,10 @@
 }
 
 .deskAskClose {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -449,12 +449,12 @@
 
 /* Floating calculator on the desk bottom-right. */
 .deskAskCalc {
-  width: 52px;
-  height: 52px;
+  width: 55px;
+  height: 55px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: 17px;
   background: #ffffff;
   color: #18181b;
   display: inline-flex;

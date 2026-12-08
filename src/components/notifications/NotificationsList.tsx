@@ -2493,7 +2493,7 @@ export function NotificationsList({
               target.addEventListener('pointercancel', clear)
             }}
           >
-            <DeskLampIcon size={22} />
+            <DeskLampIcon size={23} />
           </button>
           <button
             type="button"
@@ -2508,7 +2508,7 @@ export function NotificationsList({
             aria-pressed={deskChromeMode === 'earn'}
             onClick={() => setDeskChromeMode('earn')}
           >
-            <PhantomGhostIcon width={30} />
+            <PhantomGhostIcon width={32} />
           </button>
         </div>
       )}
@@ -2524,7 +2524,7 @@ export function NotificationsList({
               closeNotifications()
             }}
           >
-            <X size={16} strokeWidth={1.8} aria-hidden />
+            <X size={17} strokeWidth={1.8} aria-hidden />
           </button>
         </div>
       )}
