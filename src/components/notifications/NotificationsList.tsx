@@ -119,7 +119,13 @@ import {
   paidOutHasResidualQueued,
   shouldHoldAiOfferAfterPaidOut,
 } from '@/lib/notifications/payoutCelebration'
+import {
+  hasShownDeskAiOffer,
+  markDeskAiOfferShown,
+  onDeskAiOfferShownChange,
+} from '@/lib/notifications/deskAiOfferOnce'
 import { prefersReducedMotion } from '@/lib/notifications/mznReceivedRowStates'
+import { getFirebaseAuth } from '@/lib/firebase'
 import {
   formatYoureSetUpSentence,
   resolveYoureSetUpCumulativeZar,
@@ -1072,26 +1078,45 @@ function ActivityItemCard({
           ? 'Download all proofs'
           : 'Download proof'
 
-  // Board 54 — if residual is still queued, the plan posts first; AI offer rides
-  // under that plan. Only attach the offer under paid-out when the journey is done.
+  // Copy-prompt post once: end of the first complete cycle only (FAB after that).
+  const authUid = getFirebaseAuth().currentUser?.uid ?? null
+  const [aiOfferShownTick, setAiOfferShownTick] = useState(0)
+  useEffect(() => onDeskAiOfferShownChange(() => setAiOfferShownTick((n) => n + 1)), [])
+  void aiOfferShownTick
+  const aiOfferAlreadyShown = hasShownDeskAiOffer(authUid)
   const residualStillQueued = isPaidOut && paidOutHasResidualQueued(item)
-  const isPostPayoutResidualPlan =
-    isRoutingPlan &&
-    item.liquidNowMode === 'partial' &&
-    Number(item.mznResidual || item.routingPlan?.mznResidual || 0) > 0.005 &&
-    Number(item.routingPlan?.zarLiquid || 0) > 0.005
+  const isPostPayoutResidualPlan = (row: ActivityItem) =>
+    Boolean(row.routingPlan) &&
+    row.routingAction !== 'liquid_now' &&
+    row.liquidNowMode === 'partial' &&
+    Number(row.mznResidual || row.routingPlan?.mznResidual || 0) > 0.005 &&
+    Number(row.routingPlan?.zarLiquid || 0) > 0.005
+  const feedHasResidualPlan = (deskFeed || []).some(isPostPayoutResidualPlan)
+  const thisIsResidualPlan = isRoutingPlan && isPostPayoutResidualPlan(item)
+  // First residual plan in the feed (large first cycle) — not every later plan.
+  const firstResidualPlanId = (deskFeed || [])
+    .filter(isPostPayoutResidualPlan)
+    .slice()
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || String(a.id).localeCompare(String(b.id)))[0]
+    ?.id
   const aiOffered =
     routingAiState === 'offered' ||
     routingAiState === 'waiting' ||
     routingAiState === 'connected'
   const wantsAiOfferOnPaidOut =
+    !aiOfferAlreadyShown &&
     isPaidOut &&
     !isPayingOut &&
     !residualStillQueued &&
+    !feedHasResidualPlan &&
     isFirstPaidOutMessage(item, paidOutItems) &&
     aiOffered
   const wantsAiOfferOnPlan =
-    isPostPayoutResidualPlan && actionsUnlocked && aiOffered
+    !aiOfferAlreadyShown &&
+    thisIsResidualPlan &&
+    item.id === firstResidualPlanId &&
+    actionsUnlocked &&
+    aiOffered
   const wantsAiOffer = wantsAiOfferOnPaidOut || wantsAiOfferOnPlan
   const [celebTick, setCelebTick] = useState(0)
   useEffect(() => onPayoutCelebrationChange(() => setCelebTick((n) => n + 1)), [])
@@ -1121,6 +1146,12 @@ function ActivityItemCard({
     const t = window.setTimeout(() => setAiOfferPhase('show'), 520)
     return () => window.clearTimeout(t)
   }, [wantsAiOffer, holdAiOffer, aiOfferPhase])
+
+  useEffect(() => {
+    if (wantsAiOffer && aiOfferPhase === 'show' && !aiOfferAlreadyShown) {
+      markDeskAiOfferShown(authUid)
+    }
+  }, [wantsAiOffer, aiOfferPhase, aiOfferAlreadyShown, authUid])
 
   if (item.deskEventGroup) {
     return (

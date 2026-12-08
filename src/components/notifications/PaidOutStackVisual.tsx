@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import type { ActivityItem } from '@/store/activity'
 import {
   formatDeskMajorMzn,
@@ -10,10 +9,6 @@ import {
 import { formatRelativeShort } from '@/lib/formatRelativeTime'
 import { bankTileForBankName } from '@/lib/activity/bankTiles'
 import { shortBankLabel } from '@/lib/notifications/mznReceivedRowStates'
-import {
-  getPayoutCelebrationState,
-  onPayoutCelebrationChange,
-} from '@/lib/notifications/payoutCelebration'
 import { CountryFlag, FLAG_ZA } from '@/components/notifications/DeskCorridorFlags'
 import { resolvePartPaidStack } from '@/components/notifications/DeskPartPosts'
 import { formatPayInDayLabel, resolvePayInShortId } from '@/lib/desk/payInRef'
@@ -105,22 +100,6 @@ export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
             ]
           : []),
       ]
-  const [stamp, setStamp] = useState(() => {
-    const s = getPayoutCelebrationState()
-    return s.active && s.mode === 'confetti' && s.payoutId === item.id
-  })
-  const [stampReduced, setStampReduced] = useState(() => getPayoutCelebrationState().reduced)
-
-  useEffect(() => {
-    return onPayoutCelebrationChange(() => {
-      const s = getPayoutCelebrationState()
-      if (s.active && s.mode === 'confetti' && s.payoutId === item.id) {
-        setStamp(true)
-        setStampReduced(s.reduced)
-      }
-    })
-  }, [item.id])
-
   return (
     <div className={styles.root} aria-label="Payout complete">
       <div className={styles.stack}>
@@ -140,19 +119,9 @@ export function PaidOutStackVisual({ item }: { item: ActivityItem }) {
           <div className={styles.frontSub}>
             received{receivedClock ? ` · ${receivedClock}` : ''}
           </div>
-          <span
-            className={[
-              styles.check,
-              stamp ? styles.checkStamp : '',
-              stamp && stampReduced ? styles.checkStampReduced : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            aria-hidden
-          >
+          <span className={styles.check} aria-hidden>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <path
-                className={stamp ? styles.checkTick : undefined}
                 d="M5 12l5 5 9-10"
                 stroke="currentColor"
                 strokeWidth="3.2"

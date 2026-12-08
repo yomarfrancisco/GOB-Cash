@@ -41,7 +41,7 @@ export type BankTile = {
 export function bankTileForTitle(title: string | undefined | null): BankTile | null {
   if (!title) return null
   const m = title.match(
-    /^(?:Bank\s*[·.•]\s*)?(FNB(?:\s+MZ)?|Capitec|Moza|BIM|SBM|Standard Bank|Nedbank|BCI|ABSA|Vista(?:\s+Bank)?|POS)\b/i
+    /^(?:Bank\s*[·.•]\s*)?(FNB(?:\s+MZ)?|Capitec|Moza|BIM|SBM|Standard(?:\s+Bank)?|Nedbank|BCI|ABSA|Vista(?:\s+Bank)?|POS)\b/i
   )
   if (!m) return null
   const raw = m[1].trim()
@@ -54,8 +54,8 @@ export function bankTileForTitle(title: string | undefined | null): BankTile | n
   if (/^bim$/i.test(raw)) {
     return { id: 'BIM', label: 'BIM', acronym: 'BIM', src: BANK.bim }
   }
-  if (/^(sbm|standard bank)$/i.test(raw)) {
-    return { id: 'SBM', label: 'SBM', acronym: 'SBM', src: BANK.standard }
+  if (/^(sbm|standard(?:\s+bank)?)$/i.test(raw)) {
+    return { id: 'SBM', label: 'Standard', acronym: 'SBM', src: BANK.standard }
   }
   if (/^nedbank$/i.test(raw)) {
     return { id: 'NEDBANK', label: 'Nedbank', acronym: 'NED', src: BANK.nedbank }

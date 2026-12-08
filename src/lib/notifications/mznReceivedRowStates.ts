@@ -33,7 +33,8 @@ export const LIQUID_HOLD_MS = 400
 /** Default in-transit wait before treating as paid when no server proof yet (UX floor). */
 export const IN_TRANSIT_FALLBACK_MS = 8_000
 
-const INTERMEDIATES = ['Absa', 'Nedbank'] as const
+/** SA clearing hops — rotate so route lines aren't always Moza › Absa › FNB. */
+const INTERMEDIATES = ['Absa', 'Nedbank', 'Standard Bank', 'Capitec'] as const
 
 export function shortBankLabel(name: string): string {
   const n = String(name || '').trim()
@@ -80,14 +81,19 @@ export function buildPartRouteTiles(params: {
     return [inbound, payout]
   }
 
-  // Pick an intermediate that isn't the payout.
-  const midName =
-    INTERMEDIATES.find((n) => !new RegExp(n, 'i').test(payoutName)) ||
-    INTERMEDIATES[params.legIndex % INTERMEDIATES.length]
+  // Pick an intermediate that isn't the payout or inbound — rotate by leg.
+  const candidates = INTERMEDIATES.filter(
+    (n) =>
+      !new RegExp(n.split(/\s+/)[0] || n, 'i').test(payoutName) &&
+      !new RegExp(n.split(/\s+/)[0] || n, 'i').test(inbound.label)
+  )
+  const pool = candidates.length ? candidates : INTERMEDIATES
+  const midName = pool[Math.abs(params.legIndex) % pool.length]!
+  const midKey = midName === 'Standard Bank' ? 'standard' : midName.toLowerCase()
   const mid = tileForBankName(
     midName,
-    midName.toLowerCase(),
-    `/assets/banks/bank-${midName.toLowerCase()}.png`
+    midKey,
+    `/assets/banks/bank-${midKey === 'capitec' ? 'generic' : midKey}.png`
   )
   if (mid.key === payout.key || mid.key === inbound.key) {
     return [inbound, payout]

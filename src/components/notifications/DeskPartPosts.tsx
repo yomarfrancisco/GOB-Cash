@@ -348,7 +348,7 @@ export function partReroutedDisplayTitle(item: ActivityItem): string {
 function estimateRowTiles(
   item: ActivityItem,
   i: number,
-  midName: 'Absa' | 'Standard Bank' | 'Nedbank'
+  midName: 'Absa' | 'Standard Bank' | 'Nedbank' | 'Capitec'
 ): RouteTile[] {
   const stored = (item as { deskRouteTilesByLeg?: RouteTile[][] }).deskRouteTilesByLeg?.[i]
   if (stored?.length) return stored
@@ -356,7 +356,9 @@ function estimateRowTiles(
   const midFallback =
     midName === 'Standard Bank'
       ? '/assets/banks/bank-standard.png'
-      : `/assets/banks/bank-${midName.toLowerCase()}.png`
+      : midName === 'Capitec'
+        ? '/assets/banks/bank-generic.png'
+        : `/assets/banks/bank-${midName.toLowerCase()}.png`
   return [
     tileOrFallback('Moza', '/assets/banks/bank-moza.png'),
     tileOrFallback(midName, midFallback),
@@ -410,10 +412,11 @@ export function PartEstimateVisual({ item }: { item: ActivityItem }) {
       chip: 'New',
     },
   ]
-  const midNames: Array<'Absa' | 'Standard Bank' | 'Nedbank'> = [
+  const midNames: Array<'Absa' | 'Standard Bank' | 'Nedbank' | 'Capitec'> = [
     'Absa',
     'Standard Bank',
-    'Absa',
+    'Nedbank',
+    'Capitec',
   ]
 
   return (

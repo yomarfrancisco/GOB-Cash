@@ -1,7 +1,5 @@
 /**
- * Payout celebration (boards 52.8 / 52.9).
- * First payout ever → white takeover once per user.
- * Later payouts → confetti + miniature card stamp.
+ * Payout celebration — white takeover on every payout (large or small).
  * Holds desk progressive reveal until the celebration + short beat finish.
  */
 
@@ -12,7 +10,7 @@ import { prefersReducedMotion } from '@/lib/notifications/mznReceivedRowStates'
 
 const STORAGE_KEY = 'gob-first-payout-celebration-v1'
 
-export type PayoutCelebrationMode = 'takeover' | 'confetti'
+export type PayoutCelebrationMode = 'takeover'
 
 export type PayoutCelebrationState = {
   active: boolean
@@ -161,7 +159,6 @@ export function shouldHoldAiOfferAfterPaidOut(item: ActivityItem): boolean {
 }
 
 const TAKEOVER_MS = 2_900
-const CONFETTI_MS = 2_700
 const BEAT_MS = 420
 const REDUCED_MS = 700
 
@@ -172,16 +169,10 @@ export type StartPayoutCelebrationInput = {
   accountMask: string
   elapsedLabel: string
   uid?: string | null
-  /**
-   * Board 54 — first desk-cap slice of a larger funding (residual still queued).
-   * Uses the white takeover even if a prior small payout already fired confetti.
-   */
-  largeFundInstantSlice?: boolean
 }
 
 /**
- * Start takeover (first ever / first R100k of a large fund) or confetti (later).
- * Keeps the desk reveal hold through the animation + short beat, then releases.
+ * White paid-out takeover for every payout. Holds desk reveal through the beat.
  */
 export function startPayoutCelebration(input: StartPayoutCelebrationInput): boolean {
   if (typeof window === 'undefined') return false
@@ -190,9 +181,7 @@ export function startPayoutCelebration(input: StartPayoutCelebrationInput): bool
   celebratedIds.add(id)
 
   const reduced = prefersReducedMotion()
-  const firstDone = hasCompletedFirstPayoutCelebration(input.uid)
-  const mode: PayoutCelebrationMode =
-    !firstDone || input.largeFundInstantSlice === true ? 'takeover' : 'confetti'
+  const mode: PayoutCelebrationMode = 'takeover'
 
   holdDeskReveal()
 
@@ -209,10 +198,10 @@ export function startPayoutCelebration(input: StartPayoutCelebrationInput): bool
   notify()
 
   if (timer) clearTimeout(timer)
-  const animMs = reduced ? REDUCED_MS : mode === 'takeover' ? TAKEOVER_MS : CONFETTI_MS
+  const animMs = reduced ? REDUCED_MS : TAKEOVER_MS
   timer = setTimeout(() => {
     timer = null
-    if (mode === 'takeover') markFirstPayoutCelebrationDone(input.uid)
+    markFirstPayoutCelebrationDone(input.uid)
     finishedIds.add(id)
     state = {
       active: false,
