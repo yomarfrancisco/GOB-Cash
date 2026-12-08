@@ -390,13 +390,14 @@ export async function downloadPayoutProofPdf(
    */
   const HERO = {
     headerTop: MARGIN,
-    headerH: 16,
-    pillTop: MARGIN + 16,
+    /** Extra air under the title/corridor line before the Paid pill. */
+    headerH: 24,
+    pillTop: MARGIN + 24,
     pillH: 7.5,
     /** Baseline for 32pt amount — keep ≥11mm below pill bottom. */
-    amountBaseline: MARGIN + 16 + 7.5 + 12,
-    amountBandBottom: MARGIN + 16 + 7.5 + 12 + 4,
-    sentenceTop: MARGIN + 16 + 7.5 + 12 + 8,
+    amountBaseline: MARGIN + 24 + 7.5 + 12,
+    amountBandBottom: MARGIN + 24 + 7.5 + 12 + 4,
+    sentenceTop: MARGIN + 24 + 7.5 + 12 + 8,
   } as const
 
   // —— Header (fixed) ——
