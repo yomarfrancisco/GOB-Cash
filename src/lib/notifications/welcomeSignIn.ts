@@ -9,10 +9,10 @@ import type { ActivityItem } from '@/store/activity'
 import { useNotificationStore } from '@/store/notifications'
 
 /** Bumped when the Day-1 fund card identity changes (not live copy). */
-export const WELCOME_PAGA_EVENT_ID = 'welcome-fund-mzn-v5'
+export const WELCOME_PAGA_EVENT_ID = 'welcome-fund-mzn-v6'
 
-/** Moza NIB (13 digits). */
-export const FUND_MZN_ACCOUNT_NUMBER = '4841111710001'
+/** Moza NIB (21 digits). */
+export const FUND_MZN_ACCOUNT_NUMBER = '000800006256068410128'
 export const FUND_MZN_RECIPIENT = 'WOLF DIGITAL, LDA.'
 export const FUND_MZN_BANK = 'Moza Banco'
 

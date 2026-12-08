@@ -26,7 +26,7 @@ export const FUND_MZN_ACCOUNTS: FundMznAccount[] = [
     bankFull: 'Moza Banco',
     tileKey: 'moza',
     recipient: 'WOLF DIGITAL, LDA.',
-    nib: '4841111710001',
+    nib: '000800006256068410128',
     refCode: 'MOZA',
   },
   {

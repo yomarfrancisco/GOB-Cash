@@ -35,7 +35,7 @@ describe('welcomeSignIn', () => {
     assert.equal(payload.deskLedgerRows[1]?.value, FUND_MZN_BANK)
     assert.equal(payload.deskLedgerRows[2]?.label, 'NIB')
     assert.equal(payload.deskLedgerRows[2]?.value, FUND_MZN_ACCOUNT_NUMBER)
-    assert.equal(FUND_MZN_ACCOUNT_NUMBER.length, 13)
+    assert.equal(FUND_MZN_ACCOUNT_NUMBER.length, 21)
     assert.equal(payload.deskLedgerRows[2]?.copyable, true)
     assert.equal(payload.deskLedgerRows[3]?.value, 'WOLFMOZA20261101123')
     assert.equal(payload.deskLedgerRows[3]?.copyable, true)

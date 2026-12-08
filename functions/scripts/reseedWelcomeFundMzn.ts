@@ -34,7 +34,7 @@ const LEGACY_IDS = [
   'welcome-paga-intro-v1',
   'welcome-paga-intro',
 ]
-const ACCOUNT = '4841111710001'
+const ACCOUNT = '000800006256068410128'
 const RECIPIENT = 'WOLF DIGITAL, LDA.'
 const BANK = 'Moza Banco'
 

@@ -64,7 +64,7 @@ export const MOZAMBIQUE_BANK_ACCOUNTS: Record<MozambiqueBank, BankAccountDetails
     countryName: 'Mozambique',
     recipient: 'WOLF DIGITAL LDA',
     bankName: 'Moza Banco',
-    accountNumber: '4841111710001',
+    accountNumber: '000800006256068410128',
     accountType: 'Empresa',
     swift: 'MOZAMZMA',
     referencePrefix: 'BRICSMOZA6Q3N',

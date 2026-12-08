@@ -18,7 +18,7 @@ export const DESK_PAYIN_ACCOUNTS = [
     bankShort: 'MOZA',
     bankFull: 'Moza Banco',
     recipient: 'WOLF DIGITAL, LDA.',
-    nib: '4841111710001',
+    nib: '000800006256068410128',
   },
   {
     id: 'BIM',
