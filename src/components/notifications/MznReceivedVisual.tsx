@@ -9,7 +9,10 @@ import {
   formatDeskRateMtPerZar,
   parseDeskMoneyToken,
 } from '@/lib/desk/deskMoneyFormat'
+import { CountryFlag, FLAG_MZ } from '@/components/notifications/DeskCorridorFlags'
 import styles from './MznReceivedVisual.module.css'
+
+const MOZA_TILE = '/assets/banks/bank-moza.png'
 
 const ANIM_MS = 2400
 
@@ -40,10 +43,10 @@ export function mznReceivedDisplaySentence(
     typeof sellMznPerZarMid === 'number' && sellMznPerZarMid > 0
       ? sellMznPerZar(sellMznPerZarMid)
       : sellMznPerZar(MZN_PER_ZAR)
-  return `At Moza Banco, at ${formatDeskRateMtPerZar(liveSell)}. Converting to rand now.`
+  return `In Mozambique, at ${formatDeskRateMtPerZar(liveSell)}. Converting to rand now.`
 }
 
-/** Board 52.1 — bank tile + rate in the opening line (matches fund intro 51.1). */
+/** Board 52.1 — country flag in the message; bank tile lives on the card. */
 export function MznReceivedSentence({
   sellMznPerZar: sellMid = null,
 }: {
@@ -54,16 +57,8 @@ export function MznReceivedSentence({
   const rate = formatDeskRateMtPerZar(liveSell)
   return (
     <p className={styles.sentence}>
-      At{' '}
-      <img
-        className={styles.inlineBankTile}
-        src="/assets/banks/bank-moza.png"
-        alt=""
-        width={18}
-        height={18}
-        draggable={false}
-      />{' '}
-      <strong>Moza Banco</strong>, at <strong>{rate}</strong>. Converting to rand now.
+      In <CountryFlag src={FLAG_MZ} label="Mozambique" size={16} /> <strong>Mozambique</strong>, at{' '}
+      <strong>{rate}</strong>. Converting to rand now.
     </p>
   )
 }
@@ -145,8 +140,21 @@ export function MznReceivedVisual({
 
   return (
     <div className={styles.root} ref={rootRef} aria-label="MZN received today">
-      <section className={styles.watch} aria-label="What landed on your card">
-        <h3 className={styles.watchTitle}>What landed on your card</h3>
+      <section className={styles.watch} aria-label="What landed">
+        <div className={styles.watchHeader}>
+          <h3 className={styles.watchTitle}>What landed</h3>
+          <div className={styles.watchBank}>
+            <img
+              className={styles.watchBankTile}
+              src={MOZA_TILE}
+              alt=""
+              width={20}
+              height={20}
+              draggable={false}
+            />
+            <span className={styles.watchBankName}>Moza Banco</span>
+          </div>
+        </div>
         <div className={styles.miniCard} aria-hidden>
           <div className={styles.lane}>MZN</div>
           <div className={styles.amt}>{formatDeskMajorMzn(shownMzn)}</div>

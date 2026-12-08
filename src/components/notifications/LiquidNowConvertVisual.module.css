@@ -150,6 +150,18 @@
   color: var(--desk-ink-2, #3a3a40);
 }
 
+.sentence {
+  margin: 0;
+  font-size: var(--desk-body, 15px);
+  line-height: 1.45;
+  color: var(--desk-ink, #18181b);
+  animation: routeStubIn 0.35s ease both;
+}
+
+.sentence strong {
+  font-weight: 700;
+}
+
 /* Board 52.2 — inbound Moza › payout bank (or ? stub). */
 .routeStub {
   display: flex;

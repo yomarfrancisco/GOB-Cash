@@ -22,6 +22,14 @@
   box-sizing: border-box;
 }
 
+.watchHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
 .watchTitle {
   margin: 0;
   font-size: 11px;
@@ -29,6 +37,35 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--desk-muted, #5e5e66);
+  flex-shrink: 0;
+}
+
+.watchBank {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  animation: mznSentenceIn 0.4s ease both;
+  animation-delay: 0.08s;
+}
+
+.watchBankTile {
+  width: 20px;
+  height: 20px;
+  border-radius: 28%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+}
+
+.watchBankName {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--desk-ink, #18181b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* MZN inventory card — same ID-1 ratio as home / fund intro. */
@@ -167,16 +204,6 @@
 
 .sentence strong {
   font-weight: 700;
-}
-
-.inlineBankTile {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  border-radius: 28%;
-  object-fit: cover;
-  vertical-align: -3px;
-  margin: 0 1px;
 }
 
 @keyframes mznSentenceIn {

@@ -91,9 +91,10 @@ import {
   mznReceivedDisplayTitle,
 } from '@/components/notifications/MznReceivedVisual'
 import {
-  liquidNowDisplaySentence,
+  LiquidNowSentence,
   liquidNowDisplayTitle,
 } from '@/components/notifications/LiquidNowConvertVisual'
+import { CorridorMzToZa } from '@/components/notifications/DeskCorridorFlags'
 import {
   formatYoureSetUpSentence,
   resolveYoureSetUpCumulativeZar,
@@ -985,14 +986,12 @@ function ActivityItemCard({
       ? paidOutDisplaySentence(item, {
           isFirstPaidOut: isFirstPaidOutMessage(item, paidOutItems),
         })
-      : isMznReceived
+      : isMznReceived || isLiquidNow
         ? null
-        : isLiquidNow
-          ? liquidNowDisplaySentence(item)
-          : youreSetUpSentence ||
-            routingPlanSentence ||
-            sentence ||
-            (!item.routingStepMessage && !item.deskLedgerRows ? body : '')
+        : youreSetUpSentence ||
+          routingPlanSentence ||
+          sentence ||
+          (!item.routingStepMessage && !item.deskLedgerRows ? body : '')
   const downloadVerb = isInvoiceDownloadItem(item)
     ? 'Download invoices'
     : /^Step\s*6\b/i.test(title)
@@ -1087,6 +1086,7 @@ function ActivityItemCard({
             <div className={styles.activityTime}>{formatRelativeShort(item.createdAt)}</div>
           </div>
         </div>
+        {isFundIntro && (!typing || titleDone) ? <CorridorMzToZa /> : null}
         {item.thinking ? (
           <div className={styles.thinkingDots} aria-label="Thinking" aria-live="polite">
             <span />
@@ -1158,6 +1158,13 @@ function ActivityItemCard({
               <>
                 <div className={styles.activityBody}>
                   <MznReceivedSentence sellMznPerZar={liveSellMznPerZar} />
+                </div>
+                {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
+              </>
+            ) : isLiquidNow && (!typing || titleDone) ? (
+              <>
+                <div className={styles.activityBody}>
+                  <LiquidNowSentence item={item} />
                 </div>
                 {typing ? <TypewriterCompleteSignal onComplete={handleBodyTyped} /> : null}
               </>

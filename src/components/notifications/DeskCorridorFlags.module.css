@@ -1,0 +1,56 @@
+.flag {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  vertical-align: -3px;
+  box-shadow: 0 0 0 1px rgba(24, 24, 27, 0.06);
+}
+
+.corridor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(122, 90, 160, 0.1);
+  animation: corridorIn 0.35s ease both;
+  max-width: 100%;
+}
+
+.corridorSide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.corridorName {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--desk-ink, #18181b);
+  white-space: nowrap;
+}
+
+.corridorArrow {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: rgba(98, 70, 140, 0.85);
+}
+
+@keyframes corridorIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

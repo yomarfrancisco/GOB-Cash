@@ -9,6 +9,7 @@ import {
   parseDeskMoneyToken,
 } from '@/lib/desk/deskMoneyFormat'
 import { bankTileForBankName } from '@/lib/activity/bankTiles'
+import { CountryFlag, FLAG_ZA } from '@/components/notifications/DeskCorridorFlags'
 import { nextSettleAt09hSastExclusive } from '@/lib/fx/transitDayClock'
 import { sastParts } from '@/lib/routing/routingTime'
 import styles from './LiquidNowConvertVisual.module.css'
@@ -158,9 +159,29 @@ export function liquidNowDisplayTitle(item: ActivityItem): string {
 export function liquidNowDisplaySentence(item: ActivityItem): string {
   const { mode, mznResidual } = resolveLiquidNowFigures(item)
   if (mode === 'full' || !(mznResidual > 0.005)) {
-    return 'All of it is in rand. Where should we pay?'
+    return 'All of it is in rand, ready for South Africa. Where should we pay?'
   }
-  return `The rest lands by ${resolveRestLandsByLabel(item)}. Where should we pay?`
+  return `The rest lands by ${resolveRestLandsByLabel(item)}, ready for South Africa. Where should we pay?`
+}
+
+/** Board 52.2 — SA flag in the message; bank tiles stay on the route stub. */
+export function LiquidNowSentence({ item }: { item: ActivityItem }) {
+  const { mode, mznResidual } = resolveLiquidNowFigures(item)
+  const restBy =
+    mode === 'full' || !(mznResidual > 0.005) ? null : resolveRestLandsByLabel(item)
+  return (
+    <p className={styles.sentence}>
+      {restBy ? (
+        <>
+          The rest lands by <strong>{restBy}</strong>, ready for{' '}
+        </>
+      ) : (
+        <>All of it is in rand, ready for </>
+      )}
+      <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
+      <strong>South Africa</strong>. Where should we pay?
+    </p>
+  )
 }
 
 function payoutBankShort(tag: string | undefined | null): string {

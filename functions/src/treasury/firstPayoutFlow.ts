@@ -225,8 +225,8 @@ export async function upsertDailyMznReceived(params: {
     { label: 'Total today', value: fmtMzn(totalMzn), valueStrong: true },
   ]
   const title = `${fmtMznMajor(totalMzn)} received.`
-  // Board 52.1 — client renders Moza brand tile inline; plain body is the fallback.
-  const body = 'At Moza Banco. Converting to rand now.'
+  // Board 52.1 — client renders MZ flag inline; plain body is the fallback.
+  const body = 'In Mozambique. Converting to rand now.'
   const payload = {
     id,
     kind: CONVERSION_ROUTING_KIND,
@@ -318,11 +318,11 @@ async function publishLiquidNow(params: {
       : null) ||
     (restByMs != null ? formatPlanWhenLabel(restByMs).replace(' · ', ' ') : null) ||
     'the next 09:00 open'
-  // Board 52.2 — "rest lands…" only when part of the deposit is still waiting.
+  // Board 52.2 — country in the message; bank tiles stay on the card route stub.
   const body =
     mode === 'full' || !(params.mznResidual > 0.005)
-      ? 'All of it is in rand. Where should we pay?'
-      : `The rest lands by ${restBy}. Where should we pay?`
+      ? 'All of it is in rand, ready for South Africa. Where should we pay?'
+      : `The rest lands by ${restBy}, ready for South Africa. Where should we pay?`
   const wantZar = params.sellRate > 0 ? roundMajor(params.mznReceived / params.sellRate) : 0
   const fillPct =
     mode === 'full'

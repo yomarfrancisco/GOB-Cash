@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { desk_savePayoutAccountAndPay } from '@/lib/transactions/clientFunctions'
 import { getPayoutBanks } from '@/config/payoutBanks'
 import { bankTileForBankName } from '@/lib/activity/bankTiles'
+import { CountryFlag, FLAG_ZA } from '@/components/notifications/DeskCorridorFlags'
 import styles from './DeskPayoutAccountForm.module.css'
 
 function formatZarBoard(n: number): string {
@@ -74,7 +75,10 @@ export function DeskPayoutAccountForm({ zarAmount }: { zarAmount: number }) {
   return (
     <div className={styles.form}>
       <div className={styles.card}>
-        <p className={styles.eyebrow}>Once only</p>
+        <p className={styles.eyebrow}>
+          <CountryFlag src={FLAG_ZA} label="South Africa" size={14} />
+          <span>South Africa</span>
+        </p>
         <h3 className={styles.title}>Your payout account</h3>
 
         <div className={styles.fields}>
