@@ -159,7 +159,7 @@ export function liquidNowDisplayTitle(item: ActivityItem): string {
 export function liquidNowDisplaySentence(item: ActivityItem): string {
   const { mode, mznResidual } = resolveLiquidNowFigures(item)
   if (mode === 'full' || !(mznResidual > 0.005)) {
-    return 'All of it is in rand, ready for South Africa. Where should we pay?'
+    return 'All of it is in Rand, ready for South Africa. Where should we pay?'
   }
   return `The rest lands by ${resolveRestLandsByLabel(item)}, ready for South Africa. Where should we pay?`
 }
@@ -176,7 +176,7 @@ export function LiquidNowSentence({ item }: { item: ActivityItem }) {
           The rest lands by <strong>{restBy}</strong>, ready for{' '}
         </>
       ) : (
-        <>All of it is in rand, ready for </>
+        <>All of it is in Rand, ready for </>
       )}
       <CountryFlag src={FLAG_ZA} label="South Africa" size={16} />{' '}
       <strong>South Africa</strong>. Where should we pay?

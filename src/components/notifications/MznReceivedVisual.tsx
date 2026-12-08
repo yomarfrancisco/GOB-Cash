@@ -43,7 +43,7 @@ export function mznReceivedDisplaySentence(
     typeof sellMznPerZarMid === 'number' && sellMznPerZarMid > 0
       ? sellMznPerZar(sellMznPerZarMid)
       : sellMznPerZar(MZN_PER_ZAR)
-  return `In Mozambique, at ${formatDeskRateMtPerZar(liveSell)}. Converting to rand now.`
+  return `In Mozambique, at ${formatDeskRateMtPerZar(liveSell)}. Converting to Rand now.`
 }
 
 /** Board 52.1 — country flag in the message; bank tile lives on the card. */
@@ -58,7 +58,7 @@ export function MznReceivedSentence({
   return (
     <p className={styles.sentence}>
       In <CountryFlag src={FLAG_MZ} label="Mozambique" size={16} /> <strong>Mozambique</strong>, at{' '}
-      <strong>{rate}</strong>. Converting to rand now.
+      <strong>{rate}</strong>. Converting to Rand now.
     </p>
   )
 }
@@ -140,20 +140,17 @@ export function MznReceivedVisual({
 
   return (
     <div className={styles.root} ref={rootRef} aria-label="MZN received today">
-      <section className={styles.watch} aria-label="What landed">
-        <div className={styles.watchHeader}>
-          <h3 className={styles.watchTitle}>What landed</h3>
-          <div className={styles.watchBank}>
-            <img
-              className={styles.watchBankTile}
-              src={MOZA_TILE}
-              alt=""
-              width={20}
-              height={20}
-              draggable={false}
-            />
-            <span className={styles.watchBankName}>Moza Banco</span>
-          </div>
+      <section className={styles.watch} aria-label="Moza Banco">
+        <div className={styles.bankLabel}>
+          <img
+            className={styles.bankTile}
+            src={MOZA_TILE}
+            alt=""
+            width={24}
+            height={24}
+            draggable={false}
+          />
+          <span className={styles.bankName}>Moza Banco</span>
         </div>
         <div className={styles.miniCard} aria-hidden>
           <div className={styles.lane}>MZN</div>
@@ -174,7 +171,7 @@ export function MznReceivedVisual({
             <span className={styles.explainIconBar} />
           </span>
           <span>
-            Today’s Moza credits count up on your <strong>MZN card</strong>. Converting to rand
+            Today’s Moza credits count up on your <strong>MZN card</strong>. Converting to Rand
             next.
           </span>
         </p>

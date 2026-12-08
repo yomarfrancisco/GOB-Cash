@@ -226,7 +226,7 @@ export async function upsertDailyMznReceived(params: {
   ]
   const title = `${fmtMznMajor(totalMzn)} received.`
   // Board 52.1 — client renders MZ flag inline; plain body is the fallback.
-  const body = 'In Mozambique. Converting to rand now.'
+  const body = 'In Mozambique. Converting to Rand now.'
   const payload = {
     id,
     kind: CONVERSION_ROUTING_KIND,
@@ -321,7 +321,7 @@ async function publishLiquidNow(params: {
   // Board 52.2 — country in the message; bank tiles stay on the card route stub.
   const body =
     mode === 'full' || !(params.mznResidual > 0.005)
-      ? 'All of it is in rand, ready for South Africa. Where should we pay?'
+      ? 'All of it is in Rand, ready for South Africa. Where should we pay?'
       : `The rest lands by ${restBy}, ready for South Africa. Where should we pay?`
   const wantZar = params.sellRate > 0 ? roundMajor(params.mznReceived / params.sellRate) : 0
   const fillPct =
