@@ -184,7 +184,7 @@ export function AiConnectSheet() {
             </div>
             <h2 className={styles.titleLg}>Connect Cursor</h2>
             <p className={styles.body}>
-              Let Cursor watch rates, liquidity and your payments for you. It can’t move money.
+              Let Cursor watch rates and put your USDC to work, within limits you set.
             </p>
             <button
               type="button"
