@@ -111,6 +111,23 @@ function mapHistory(raw: unknown): {
   return { history: deduped, deskCycles, liveUseSamples }
 }
 
+function nearestUseAt(
+  uses: RatePanelModel['usePoints'],
+  t: number
+): { bankShare: number; usdcShare: number } {
+  if (!uses.length) return { bankShare: 1, usdcShare: 0 }
+  let best = uses[0]
+  for (const u of uses) {
+    if (Math.abs(u.t - t) < Math.abs(best.t - t)) best = u
+  }
+  const bank = Number(best.bankPct) || 0
+  const usdc = Number(best.usdcPct) || 0
+  const total = bank + usdc
+  if (!(total > 0)) return { bankShare: 1, usdcShare: 0 }
+  const bankShare = bank / total
+  return { bankShare, usdcShare: 1 - bankShare }
+}
+
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
   const h = 160
@@ -121,10 +138,9 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const chartTop = model.todayChartTopPct || 1.3
   const xAt = (t: number) => padX + t * w
   const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
-  const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
   const nowT = 0.5
   const rates = model.stepPoints
-  const uses = model.usePoints?.length ? model.usePoints : model.stepPoints
+  const uses = model.usePoints || []
   const baseY = padTop + plotH
 
   const steppedRatePath = (fromT: number, toT: number) => {
@@ -139,23 +155,58 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
     return d
   }
 
-  const useLinePath = () => {
-    if (uses.length < 2) return ''
-    let d = `M ${xAt(uses[0].t)} ${yUse(uses[0].usePct)}`
-    for (let i = 1; i < uses.length; i++) {
-      d += ` L ${xAt(uses[i].t)} ${yUse(uses[i].usePct)}`
+  /** Stepped top edge under the rate, scaled by share of (bank+USDC) at each t. */
+  const layeredTopPath = (fromT: number, toT: number, shareAt: (t: number) => number) => {
+    const seg = rates.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
+    if (seg.length < 1) return ''
+    const yAt = (t: number, rate: number) => {
+      const share = Math.max(0, Math.min(1, shareAt(t)))
+      return baseY - (baseY - yRate(rate)) * share
+    }
+    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yAt(seg[0].t, seg[0].ratePct)}`
+    for (let i = 1; i < seg.length; i++) {
+      const prev = seg[i - 1]
+      const cur = seg[i]
+      d += ` L ${xAt(cur.t)} ${yAt(prev.t, prev.ratePct)} L ${xAt(cur.t)} ${yAt(cur.t, cur.ratePct)}`
     }
     return d
   }
 
+  const closeToBase = (topPath: string, fromT: number, toT: number) =>
+    topPath ? `${topPath} L ${xAt(toT)} ${baseY} L ${xAt(fromT)} ${baseY} Z` : ''
+
   const pastEnd = Math.max(0, Math.min(nowT, 1))
   const pastRatePath = steppedRatePath(0, pastEnd)
   const futureRatePath = steppedRatePath(pastEnd, 1)
-  const usePath = useLinePath()
-  const useArea = usePath ? `${usePath} L ${xAt(1)} ${baseY} L ${xAt(0)} ${baseY} Z` : ''
-  const ratePastFill = pastRatePath
-    ? `${pastRatePath} L ${xAt(pastEnd)} ${baseY} L ${xAt(0)} ${baseY} Z`
-    : ''
+
+  // Banks = base share under rate; USDC = remainder up to the rate line.
+  const bankPastTop = layeredTopPath(0, pastEnd, (t) => nearestUseAt(uses, t).bankShare)
+  const bankPastArea = closeToBase(bankPastTop, 0, pastEnd)
+
+  const usdcPastArea = (() => {
+    // Band between rate (forward) and bank top (return), matching stepped edges.
+    const seg = rates.filter((p) => p.t >= -1e-9 && p.t <= pastEnd + 1e-9)
+    if (seg.length < 1 || !pastRatePath || !bankPastTop) return ''
+    const yBank = (t: number, rate: number) => {
+      const share = nearestUseAt(uses, t).bankShare
+      return baseY - (baseY - yRate(rate)) * share
+    }
+    let d = pastRatePath
+    const last = seg[seg.length - 1]
+    d += ` L ${xAt(last.t)} ${yBank(last.t, last.ratePct)}`
+    for (let i = seg.length - 2; i >= 0; i--) {
+      const cur = seg[i]
+      const next = seg[i + 1]
+      // Reverse the stepped edge: horizontal at next's bank y, then drop to cur.
+      d += ` L ${xAt(cur.t)} ${yBank(next.t, next.ratePct)} L ${xAt(cur.t)} ${yBank(cur.t, cur.ratePct)}`
+    }
+    return `${d} Z`
+  })()
+
+  // Forecast: bank-only under rate (external USDC unknown), lighter + hatched.
+  const bankFutureTop = layeredTopPath(pastEnd, 1, () => 1)
+  const bankFutureArea = closeToBase(bankFutureTop, pastEnd, 1)
+
   const nowX = xAt(nowT)
   const nowY = yRate(model.dailyReturnPct)
   const nowFill = delayed ? '#9A5B0C' : '#AB9FF2'
@@ -170,9 +221,33 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
           role="img"
           aria-hidden
         >
-          {useArea ? <path d={useArea} fill="#C9C5BB" stroke="none" /> : null}
-          {ratePastFill ? (
-            <path d={ratePastFill} fill="rgba(171, 159, 242, 0.22)" stroke="none" />
+          <defs>
+            <pattern
+              id="vaultForecastHatch"
+              width="6"
+              height="6"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(35)"
+            >
+              <line
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="6"
+                stroke="rgba(154, 150, 143, 0.55)"
+                strokeWidth="1.5"
+              />
+            </pattern>
+          </defs>
+          {bankPastArea ? <path d={bankPastArea} fill="#C9C5BB" stroke="none" /> : null}
+          {usdcPastArea ? (
+            <path d={usdcPastArea} fill="rgba(171, 159, 242, 0.55)" stroke="none" />
+          ) : null}
+          {bankFutureArea ? (
+            <>
+              <path d={bankFutureArea} fill="rgba(201, 197, 187, 0.35)" stroke="none" />
+              <path d={bankFutureArea} fill="url(#vaultForecastHatch)" stroke="none" />
+            </>
           ) : null}
           {pastRatePath ? (
             <path
@@ -219,6 +294,31 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
         <span className={styles.axisNow}>{model.axisLabels.mid}</span>
         <span>{model.axisLabels.end}</span>
       </div>
+    </div>
+  )
+}
+
+function TodayLayersLegend({
+  usdcSharePct,
+  bankSharePct,
+}: {
+  usdcSharePct: number
+  bankSharePct: number
+}) {
+  return (
+    <div className={styles.chartLegendToday} aria-hidden>
+      <span className={styles.legendItem}>
+        <span className={styles.legendRateLine} />
+        Rate
+      </span>
+      <span className={styles.legendItem}>
+        <span className={styles.legendUsdcSwatch} />
+        USDC {Math.round(usdcSharePct)}%
+      </span>
+      <span className={styles.legendItem}>
+        <span className={styles.legendBanksSwatch} />
+        Banks {Math.round(bankSharePct)}%
+      </span>
     </div>
   )
 }
@@ -576,11 +676,11 @@ export function EarnVaultRatePanel({
                 <p className={styles.statLabel}>Daily return</p>
                 <div className={styles.statValueRow}>
                   <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
-                  <RateVaultLegend
-                    vaultUseText="Vault use"
-                    vaultUseStrong={`${model.vaultInUsePct}%`}
-                  />
                 </div>
+                <TodayLayersLegend
+                  usdcSharePct={model.usdcSharePct}
+                  bankSharePct={model.bankSharePct}
+                />
                 {model.delayed ? (
                   <p className={styles.lateLine}>
                     Up from {formatRatePct(model.onTimeRatePct)}. Deliveries are running late.

@@ -23,7 +23,12 @@ export type TodayRatePoint = {
 export type TodayUsePoint = {
   t: number
   atMs: number
+  /** Total vault use (bank base + USDC residual lift). */
   usePct: number
+  /** Bank-float base (demand curve), 0–100. */
+  bankPct: number
+  /** External USDC residual lift above bank base, 0–100. */
+  usdcPct: number
 }
 
 export type TodayChartSeries = {
@@ -32,6 +37,10 @@ export type TodayChartSeries = {
   nowT: number
   nowRatePct: number
   nowUsePct: number
+  /** Bank share of total use at now: bank ÷ (bank + USDC). */
+  nowBankSharePct: number
+  /** USDC share of total use at now: USDC ÷ (bank + USDC). */
+  nowUsdcSharePct: number
   chartTopPct: number
   axisLabels: { start: string; mid: string; end: string }
   windowStartMs: number
@@ -170,23 +179,36 @@ export function buildTodayChartSeries(
     .slice()
     .sort((a, b) => a.atMs - b.atMs)
 
-  const useAt = (atMs: number): number => {
+  const layersAt = (
+    atMs: number
+  ): { bankPct: number; usdcPct: number; usePct: number } => {
     const sp = sastParts(atMs)
     const hourFloat = sp.hour + sp.minute / 60 + sp.second / 3600
     const bankBase = vaultUseDemandPct(hourFloat)
     if (atMs > nowMs + 30_000) {
       // Forward: bank opportunity only (external fill unknown).
-      return bankBase
+      const bankPct = Math.round(bankBase * 10) / 10
+      return { bankPct, usdcPct: 0, usePct: bankPct }
     }
-    return combineBankBaseAndExternalUse(bankBase, liveExternalUseAt(atMs, sortedLive))
+    const usePct = combineBankBaseAndExternalUse(
+      bankBase,
+      liveExternalUseAt(atMs, sortedLive)
+    )
+    const bankPct = Math.round(Math.min(usePct, bankBase) * 10) / 10
+    const usdcPct = Math.round(Math.max(0, usePct - bankPct) * 10) / 10
+    return {
+      bankPct,
+      usdcPct,
+      usePct: Math.round(usePct * 10) / 10,
+    }
   }
 
   const ratePoints: TodayRatePoint[] = []
   for (let i = 0; i <= 48; i++) {
     const atMs = window.startMs + (i / 48) * span
-    const use = useAt(atMs)
+    const { usePct } = layersAt(atMs)
     const hoursToRush = (rushAt - atMs) / HOUR_MS
-    let rate = rateWithForwardPremium(use, rushUse, hoursToRush)
+    let rate = rateWithForwardPremium(usePct, rushUse, hoursToRush)
     if (delayed) rate += LIQUIDITY_LATE_BUMP_PCT
     ratePoints.push({
       t: i / 48,
@@ -198,25 +220,38 @@ export function buildTodayChartSeries(
   const usePoints: TodayUsePoint[] = []
   for (let i = 0; i <= 96; i++) {
     const atMs = window.startMs + (i / 96) * span
+    const layers = layersAt(atMs)
     usePoints.push({
       t: i / 96,
       atMs,
-      usePct: Math.round(useAt(atMs) * 10) / 10,
+      usePct: layers.usePct,
+      bankPct: layers.bankPct,
+      usdcPct: layers.usdcPct,
     })
   }
 
   const nowT = Math.max(0, Math.min(1, (nowMs - window.startMs) / span))
-  const nowUse = useAt(nowMs)
-  let nowRate = rateWithForwardPremium(nowUse, rushUse, (rushAt - nowMs) / HOUR_MS)
+  const nowLayers = layersAt(nowMs)
+  let nowRate = rateWithForwardPremium(
+    nowLayers.usePct,
+    rushUse,
+    (rushAt - nowMs) / HOUR_MS
+  )
   if (delayed) nowRate += LIQUIDITY_LATE_BUMP_PCT
   nowRate = Math.round(nowRate * 100) / 100
+
+  const nowTotal = Math.max(0.1, nowLayers.bankPct + nowLayers.usdcPct)
+  const nowBankSharePct = Math.round((nowLayers.bankPct / nowTotal) * 100)
+  const nowUsdcSharePct = Math.max(0, 100 - nowBankSharePct)
 
   return {
     ratePoints,
     usePoints,
     nowT,
     nowRatePct: nowRate,
-    nowUsePct: Math.round(nowUse),
+    nowUsePct: Math.round(nowLayers.usePct),
+    nowBankSharePct,
+    nowUsdcSharePct,
     chartTopPct: todayChartTopPct(ratePoints.map((p) => p.ratePct)),
     axisLabels: {
       start: formatLocalHm(window.startMs),

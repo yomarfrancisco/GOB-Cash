@@ -132,7 +132,7 @@
 .panelBody {
   display: flex;
   flex-direction: column;
-  height: 300px;
+  height: 328px;
 }
 
 .tabPane {
@@ -218,6 +218,26 @@
   letter-spacing: -0.01em;
 }
 
+.chartLegendToday {
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a8a92;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .legendRate,
 .legendForecast {
   display: inline-flex;
@@ -239,6 +259,20 @@
 }
 
 .legendForecastSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #c9c5bb;
+}
+
+.legendUsdcSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(171, 159, 242, 0.75);
+}
+
+.legendBanksSwatch {
   width: 10px;
   height: 10px;
   border-radius: 2px;

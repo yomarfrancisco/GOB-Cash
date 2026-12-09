@@ -91,6 +91,10 @@ export type RatePanelModel = {
    * Never collapses to 0 when the external book is empty.
    */
   vaultInUsePct: number
+  /** Bank share of total use at now: bank ÷ (bank + USDC). */
+  bankSharePct: number
+  /** USDC share of total use at now: USDC ÷ (bank + USDC). */
+  usdcSharePct: number
   /** True when at least one live float sample was available for residual lift. */
   liveFloatActive: boolean
   /** Average illustrative vault use over the 30-day history. */
@@ -404,6 +408,8 @@ export function buildRatePanelModel(params: {
     maturesLabel,
     maturesDelayed,
     vaultInUsePct: todaySeries.nowUsePct,
+    bankSharePct: todaySeries.nowBankSharePct,
+    usdcSharePct: todaySeries.nowUsdcSharePct,
     liveFloatActive,
     avgVaultUsePct30d,
     peakRatePct: rush.peakRatePct,
