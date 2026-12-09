@@ -31,11 +31,10 @@ import { useRoutingAiStore } from '@/store/routingAi'
 import { EarnVaultVisual } from '@/components/notifications/EarnVaultVisual'
 import { AiOfferMessage } from '@/components/notifications/AiOfferMessage'
 import { YourAiPage } from '@/components/notifications/YourAiPage'
-import { AiFabButton } from '@/components/notifications/AiFabButton'
+import { AgentHeaderButton } from '@/components/notifications/AgentHeaderButton'
 import { AiDeskToast } from '@/components/notifications/AiDeskToast'
 import { AiConnectSheet } from '@/components/notifications/AiConnectSheet'
 import { SignPhantomSiwsSheet } from '@/components/notifications/SignPhantomSiwsSheet'
-import { useVaultStore } from '@/store/vault'
 import { RoutingAiConnectedFeed } from '@/components/notifications/RoutingAiConnectedFeed'
 import { DESK_AI_HOLD_CONVERT_ENABLED } from '@/config/featureFlags'
 import { useRoutingPlaybackStore } from '@/store/routingPlayback'
@@ -2003,7 +2002,6 @@ export function NotificationsList({
   const listRootRef = useRef<HTMLDivElement>(null)
   const skipScrollRef = useRef(false)
   const bottomPinnedRef = useRef(true)
-  const [aiFabAtBottom, setAiFabAtBottom] = useState(true)
   const deskChromeMode = useDeskChromeStore((s) => s.mode)
   const setDeskChromeMode = useDeskChromeStore((s) => s.setMode)
   const manageAgentOpen = useEarnAgentStore((s) => s.manageOpen)
@@ -2013,7 +2011,6 @@ export function NotificationsList({
   const cycleRoutingAi = useRoutingAiStore((s) => s.cycleAiState)
   const yourAiOpen = useRoutingAiStore((s) => s.yourAiOpen)
   const setYourAiOpen = useRoutingAiStore((s) => s.setYourAiOpen)
-  const vaultSupplied = useVaultStore((s) => Number(s.position.suppliedUsdc) || 0)
   const hideHeaderChrome = deskChromeMode === 'earn' && manageAgentOpen
   const showYourAiBack = yourAiOpen && !hideHeaderChrome
   const latestAwaitingId = useMemo(
@@ -2140,7 +2137,6 @@ export function NotificationsList({
       const distanceFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight
       const atBottom = distanceFromBottom <= 48
       bottomPinnedRef.current = atBottom
-      setAiFabAtBottom(atBottom)
       if (frame) cancelAnimationFrame(frame)
       frame = requestAnimationFrame(syncFromScroll)
     }
@@ -2165,17 +2161,10 @@ export function NotificationsList({
     if (deskChromeMode === 'earn') {
       bottomPinnedRef.current = false
       feed.scrollTop = 0
-      setAiFabAtBottom(false)
-      // Short Earn content: already at bottom if nothing to scroll.
-      requestAnimationFrame(() => {
-        const distanceFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight
-        setAiFabAtBottom(distanceFromBottom <= 48)
-      })
       return
     }
     bottomPinnedRef.current = true
     feed.scrollTop = feed.scrollHeight
-    setAiFabAtBottom(true)
   }, [deskChromeMode, setManageAgentOpen, setYourAiOpen])
 
   // Keep the latest post pinned while the desk opens and while content grows
@@ -2379,17 +2368,8 @@ export function NotificationsList({
     deskFeed: allItems,
   }
 
-  const hasFirstPaidOut = paidOutItems.length > 0
-  const hasVaultDeposit = vaultSupplied > 0
-  // Vault FAB always on earn. Desk FAB after first paid-out/deposit + bottom of scroll.
-  const showAiFab =
-    !yourAiOpen &&
-    !manageAgentOpen &&
-    (deskChromeMode === 'earn'
-      ? true
-      : routingAiState !== 'none' &&
-        (hasFirstPaidOut || hasVaultDeposit) &&
-        aiFabAtBottom)
+  const showAgentHeader =
+    !yourAiOpen && !manageAgentOpen && !hideHeaderChrome
 
   return (
     <>
@@ -2526,6 +2506,7 @@ export function NotificationsList({
       )}
       {hideHeaderChrome || showYourAiBack ? null : (
         <div className={listStyles.deskCloseDock}>
+          {showAgentHeader ? <AgentHeaderButton /> : null}
           <button
             type="button"
             className={listStyles.deskAskClose}
@@ -2540,8 +2521,7 @@ export function NotificationsList({
           </button>
         </div>
       )}
-      {showAiFab ? <AiFabButton /> : null}
-      {showAiFab || aiSheet !== 'none' ? <AiConnectSheet /> : null}
+      {aiSheet !== 'none' ? <AiConnectSheet /> : null}
       {deskChromeMode === 'earn' ? <SignPhantomSiwsSheet /> : null}
       <AiDeskToast />
     </>

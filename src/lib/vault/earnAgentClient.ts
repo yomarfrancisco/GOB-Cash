@@ -10,29 +10,44 @@ function functionsUsCentral() {
 }
 
 export async function createAgentPairing(): Promise<{
-  code: string
+  code: string | null
   prompt: string
-  expiresAtMs: number
+  expiresAtMs: number | null
   wallet: string
   agent: EarnAgentState
+  upgraded?: boolean
 } | null> {
   try {
     const fn = httpsCallable(functionsUsCentral(), 'vault_createAgentPairing')
     const res = await fn({})
     const data = res.data as {
-      code?: string
+      code?: string | null
       prompt?: string
-      expiresAtMs?: number
+      expiresAtMs?: number | null
       wallet?: string
       agent?: unknown
+      upgraded?: boolean
     }
-    if (!data.code || !data.prompt || !data.expiresAtMs) return null
+    if (!data.prompt) return null
+    // Upgrade path: already paired — prompt only, no new code.
+    if (data.upgraded) {
+      return {
+        code: null,
+        prompt: String(data.prompt),
+        expiresAtMs: null,
+        wallet: String(data.wallet || ''),
+        agent: parseEarnAgent(data.agent),
+        upgraded: true,
+      }
+    }
+    if (!data.code || !data.expiresAtMs) return null
     return {
       code: String(data.code),
       prompt: String(data.prompt),
       expiresAtMs: Number(data.expiresAtMs),
       wallet: String(data.wallet || ''),
       agent: parseEarnAgent(data.agent),
+      upgraded: false,
     }
   } catch (err) {
     console.warn('[Vault] createAgentPairing failed', err)

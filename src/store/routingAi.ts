@@ -15,7 +15,7 @@ export type DeskAgentMeta = {
 
 const CYCLE: RoutingAiState[] = ['none', 'offered', 'waiting', 'connected']
 
-export type RoutingAiSheet = 'none' | 'offer' | 'waiting'
+export type RoutingAiSheet = 'none' | 'offer' | 'waiting' | 'agent' | 'limits'
 
 export type RoutingAiToast = {
   id: string
@@ -89,8 +89,12 @@ export const useRoutingAiStore = create<RoutingAiStore>((set, get) => ({
       aiState,
       yourAiOpen: aiState === 'connected' ? get().yourAiOpen : false,
       pairingExpiresAtMs: aiState === 'waiting' ? get().pairingExpiresAtMs : null,
-      // Connected closes waiting sheet; disconnect/expire leave sheet to callers.
-      aiSheet: aiState === 'connected' ? 'none' : get().aiSheet,
+      // Pairing landed → open Your agent; other transitions leave sheet to callers.
+      aiSheet:
+        aiState === 'connected' &&
+        (get().aiSheet === 'waiting' || get().aiSheet === 'offer')
+          ? 'agent'
+          : get().aiSheet,
     }),
   setAgentMeta: (meta) => {
     const next = { ...get().agentMeta, ...meta }

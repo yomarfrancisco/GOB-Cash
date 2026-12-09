@@ -393,8 +393,10 @@
   /* Match header button band height so the circle centres on that line. */
   height: 57px;
   display: flex;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+  gap: 0;
   padding: 0;
   margin: 0;
   box-sizing: border-box;

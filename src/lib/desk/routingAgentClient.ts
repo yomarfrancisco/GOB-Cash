@@ -9,19 +9,23 @@ function functionsUsCentral() {
 
 export async function createDeskAgentPairing(): Promise<{
   ok: boolean
-  code: string
+  code: string | null
   prompt: string
-  expiresAtMs: number
+  expiresAtMs: number | null
+  upgraded?: boolean
   httpUrl?: string
+  mcpUrl?: string
 }> {
   const fn = httpsCallable(functionsUsCentral(), 'desk_createAgentPairing')
   const res = await fn({})
   return res.data as {
     ok: boolean
-    code: string
+    code: string | null
     prompt: string
-    expiresAtMs: number
+    expiresAtMs: number | null
+    upgraded?: boolean
     httpUrl?: string
+    mcpUrl?: string
   }
 }
 

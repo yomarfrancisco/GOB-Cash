@@ -43,6 +43,7 @@ async function copyText(value: string): Promise<boolean> {
 export type CopyVaultAiResult = {
   paired: boolean
   copied: boolean
+  upgraded?: boolean
 }
 
 /** Clear vault waiting pairing and local waiting prompt. */
@@ -67,6 +68,7 @@ export async function copyVaultAiPrompt(opts?: {
   const sheet = useRoutingAiStore.getState()
   const advanceSheet = opts?.advanceSheet !== false
   let prompt = earn.waitingPrompt
+  let upgraded = false
 
   try {
     const needsFresh =
@@ -87,14 +89,19 @@ export async function copyVaultAiPrompt(opts?: {
         return { paired: false, copied: false }
       }
       prompt = res.prompt
-      earn.setWaiting({ prompt: res.prompt, code: res.code })
-      if (res.agent) earn.setAgent(res.agent)
+      upgraded = Boolean(res.upgraded)
+      if (res.upgraded) {
+        if (res.agent) earn.setAgent(res.agent)
+      } else if (res.code) {
+        earn.setWaiting({ prompt: res.prompt, code: res.code })
+        if (res.agent) earn.setAgent(res.agent)
+      }
     }
 
     const copied = await copyText(prompt || '')
 
     if (advanceSheet) {
-      sheet.setAiSheet('waiting')
+      sheet.setAiSheet(upgraded ? 'agent' : 'waiting')
     }
 
     if (copied) {
@@ -115,7 +122,7 @@ export async function copyVaultAiPrompt(opts?: {
       })
     }
 
-    return { paired: true, copied }
+    return { paired: true, copied, upgraded }
   } catch (err: unknown) {
     useNotificationStore.getState().pushNotification({
       kind: 'payment_sent',

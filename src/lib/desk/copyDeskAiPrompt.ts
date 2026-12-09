@@ -57,6 +57,8 @@ export type CopyDeskAiResult = {
   paired: boolean
   /** Clipboard write succeeded. */
   copied: boolean
+  /** Already connected — prompt is an upgrade/focus refresh, not a new code. */
+  upgraded?: boolean
 }
 
 /** Clear a waiting pairing on the server and reset local AI offer state. */
@@ -84,12 +86,18 @@ export async function copyDeskAiPrompt(opts?: {
   const advanceSheet = opts?.advanceSheet !== false
   let prompt = store.lastPrompt
 
+  let upgraded = false
   try {
     if (needsNewPairing(opts) && DESK_ROUTING_AI_ENABLED) {
       const res = await createDeskAgentPairing()
       prompt = res.prompt
+      upgraded = Boolean(res.upgraded)
       store.setLastPrompt(res.prompt)
-      store.setPairingExpiresAtMs(Number(res.expiresAtMs) || Date.now() + 15 * 60 * 1000)
+      if (res.upgraded) {
+        store.setPairingExpiresAtMs(null)
+      } else {
+        store.setPairingExpiresAtMs(Number(res.expiresAtMs) || Date.now() + 15 * 60 * 1000)
+      }
     } else if (!prompt) {
       if (!DESK_ROUTING_AI_ENABLED) {
         prompt =
@@ -104,10 +112,12 @@ export async function copyDeskAiPrompt(opts?: {
 
     const copied = await copyText(prompt || '')
 
-    // Pairing is live on the server once created — mirror that in UI even if clipboard failed.
-    store.setAiState('waiting')
-    if (advanceSheet) {
-      store.setAiSheet('waiting')
+    if (upgraded) {
+      if (advanceSheet) store.setAiSheet('agent')
+    } else {
+      // Pairing is live on the server once created — mirror that in UI even if clipboard failed.
+      store.setAiState('waiting')
+      if (advanceSheet) store.setAiSheet('waiting')
     }
 
     if (copied) {
@@ -128,7 +138,7 @@ export async function copyDeskAiPrompt(opts?: {
       })
     }
 
-    return { paired: true, copied }
+    return { paired: true, copied, upgraded }
   } catch (err: unknown) {
     useNotificationStore.getState().pushNotification({
       kind: 'payment_sent',

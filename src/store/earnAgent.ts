@@ -35,6 +35,20 @@ export const useEarnAgentStore = create<EarnAgentStore>((set, get) => ({
     const nextSiws = agent.pendingSiws?.message || null
     set({ agent })
     if (!wasMode && nextMode) {
+      // Keep desk AI store in sync — one pairing, one header state.
+      void import('@/store/routingAi').then(({ useRoutingAiStore }) => {
+        const ai = useRoutingAiStore.getState()
+        ai.setAiState('connected')
+        ai.setAgentMeta({
+          name: agent.name,
+          status: agent.status === 'paused' ? 'paused' : 'active',
+          keySuffix: agent.keySuffix,
+          connectedAtMs: Date.now(),
+        })
+        if (ai.aiSheet === 'waiting' || ai.aiSheet === 'offer') {
+          ai.setAiSheet('agent')
+        }
+      })
       // Lazy import avoids store ↔ toast cycles at module load.
       void Promise.all([
         import('@/lib/vault/showVaultAgentModeToast'),
