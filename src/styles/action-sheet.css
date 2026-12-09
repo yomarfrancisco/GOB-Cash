@@ -24,6 +24,10 @@
   z-index: 10020;
 }
 
+.as-root:has(.ai-connect-sheet) {
+  z-index: 10020;
+}
+
 .as-overlay {
   position: absolute;
   inset: 0;

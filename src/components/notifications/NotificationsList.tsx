@@ -2530,7 +2530,7 @@ export function NotificationsList({
           </button>
         </div>
       )}
-      {aiSheet !== 'none' ? <AiConnectSheet /> : null}
+      <AiConnectSheet />
       {deskChromeMode === 'earn' ? <SignPhantomSiwsSheet /> : null}
       <AiDeskToast />
     </>

@@ -21,6 +21,7 @@ import {
   isAgentWaiting,
   isVaultAllocateOn,
 } from '@/lib/agent/agentConnection'
+import ActionSheet from '@/components/ActionSheet'
 import { CursorTile } from './AgentLogoStack'
 import styles from './AiConnectSheet.module.css'
 
@@ -91,8 +92,6 @@ export function AiConnectSheet() {
     }, 1000)
     return () => window.clearInterval(id)
   }, [aiSheet, waiting, pairingExpiresAtMs, chromeMode, setAiSheet])
-
-  if (aiSheet === 'none') return null
 
   const copyPrompt = async (forceFresh?: boolean) => {
     if (chromeMode === 'earn') {
@@ -168,15 +167,15 @@ export function AiConnectSheet() {
   }
 
   return (
-    <div className={styles.scrim} role="presentation" onClick={closeSheet}>
-      <div
-        className={styles.card}
-        role="dialog"
-        aria-modal="true"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={styles.handle} aria-hidden />
-
+    <ActionSheet
+      open={aiSheet !== 'none'}
+      onClose={closeSheet}
+      title=""
+      chrome="grab"
+      size="compact"
+      className="ai-connect-sheet"
+    >
+      <div className={styles.inner}>
         {aiSheet === 'offer' ? (
           <>
             <div className={styles.logoBlock}>
@@ -381,6 +380,6 @@ export function AiConnectSheet() {
           </>
         ) : null}
       </div>
-    </div>
+    </ActionSheet>
   )
 }

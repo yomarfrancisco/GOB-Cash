@@ -1,32 +1,7 @@
-.scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  background: rgba(24, 24, 27, 0.28);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 16px calc(28px + env(safe-area-inset-bottom, 0px));
-  box-sizing: border-box;
-}
-
-.card {
-  width: 100%;
-  max-width: 600px;
-  background: #fff;
-  border-radius: 22px 22px 18px 18px;
-  padding: 10px 20px 22px;
-  box-shadow: 0 12px 40px rgba(24, 24, 27, 0.18);
+.inner {
+  padding: 8px 0 22px;
   font-family: var(--desk-font, var(--font-dm-sans), 'DM Sans', system-ui, sans-serif);
   color: #18181b;
-}
-
-.handle {
-  width: 36px;
-  height: 4px;
-  border-radius: 999px;
-  background: #e4e4e7;
-  margin: 2px auto 16px;
 }
 
 .logoBlock {
@@ -254,17 +229,21 @@
 
 .scopeList {
   list-style: none;
-  margin: 18px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
 .scopeRow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
+  padding: 14px 0;
+}
+
+.scopeRow + .scopeRow {
+  border-top: 1px solid #ece8dd;
 }
 
 .scopeIcon {
@@ -304,7 +283,6 @@
   font-weight: 700;
   color: #16a34a;
   flex: 0 0 auto;
-  padding-top: 2px;
 }
 
 .scopeOff,
@@ -313,7 +291,6 @@
   font-weight: 700;
   color: #a1a1aa;
   flex: 0 0 auto;
-  padding-top: 2px;
 }
 
 .limitsList {
