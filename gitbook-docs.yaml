@@ -1,0 +1,14 @@
+# Schema: https://api.gitbook.com/gitbook-docs.yaml
+# Single space: docs/gitbook is one book (SUMMARY.md + pages).
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+version: 1
+site:
+  title: PAGA developer docs
+  structure:
+    - type: space
+      key: space-developer
+      title: Developer docs
+      path: docs
+      default: true
+      content:
+        directory: ./docs/gitbook
