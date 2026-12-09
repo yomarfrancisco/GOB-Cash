@@ -4,12 +4,13 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  // Ensure gitbook markdown is available when tracing server/static pages.
-  outputFileTracingIncludes: {
-    '/docs': ['./docs/gitbook/**/*'],
-    '/docs/[[...slug]]': ['./docs/gitbook/**/*'],
+  experimental: {
+    // Keep gitbook markdown in the serverless/static trace for /docs.
+    outputFileTracingIncludes: {
+      '/docs': ['./docs/gitbook/**/*'],
+      '/docs/[[...slug]]': ['./docs/gitbook/**/*'],
+    },
   },
-}
   images: {
     // Enable automatic image optimization (default: true)
     // Next.js automatically converts images to WebP/AVIF when supported
@@ -36,4 +37,3 @@ const nextConfig = {
 }
 
 module.exports = nextConfig
-
