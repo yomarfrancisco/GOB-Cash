@@ -20,7 +20,6 @@ import {
   routingPlanDripCeilingZar,
   zarLiquidityJourneyBarPercent,
 } from '@/lib/fx/transitDayClock'
-import { inventoryDominantCard } from '@/lib/fx/inventoryDominant'
 import { sellMznPerZar } from '@/lib/mznZar'
 import { useWalletStore } from '@/store/wallets'
 import { useAppModeStore } from '@/store/appMode'
@@ -143,11 +142,12 @@ function cardByType(type: CardType): CardData | undefined {
 
 function homeCardsForMode(deskMode: DeskChromeMode): CardData[] {
   if (deskMode === 'earn') {
-    const earn = cardByType('earn')
+    // Phantom: Vault on top, Rewards behind.
     const vault = cardByType('vault')
-    return [earn, vault].filter((c): c is CardData => Boolean(c))
+    const earn = cardByType('earn')
+    return [vault, earn].filter((c): c is CardData => Boolean(c))
   }
-  // Route/Desk: MZN + ZAR only (no static Rewards behind).
+  // Route/Desk: MZN on top, ZAR behind.
   const visible = allCardsData.filter(
     (card) =>
       !ALWAYS_HIDDEN_CARD_TYPES.includes(card.type) &&
@@ -172,14 +172,19 @@ function cycleStackOrder(prevOrder: number[]): number[] {
 
 function pinModeStack(order: number[], cardsData: CardData[], deskMode: DeskChromeMode): number[] {
   if (deskMode === 'earn') {
-    const earnIdx = indexOfType(cardsData, 'earn')
     const vaultIdx = indexOfType(cardsData, 'vault')
-    const front = [earnIdx, vaultIdx].filter((i) => i >= 0)
+    const earnIdx = indexOfType(cardsData, 'earn')
+    const front = [vaultIdx, earnIdx].filter((i) => i >= 0)
     const rest = order.filter((i) => !front.includes(i))
     return [...front, ...rest]
   }
-  // Route: keep MZN / ZAR order; no pinned Rewards.
-  return order
+  // Route: MZN on top, ZAR behind.
+  const mznIdx = indexOfType(cardsData, 'mzn')
+  const zarIdx = indexOfType(cardsData, 'savings')
+  const front = [mznIdx, zarIdx].filter((i) => i >= 0)
+  if (front.length === 0) return order
+  const rest = order.filter((i) => !front.includes(i))
+  return [...front, ...rest]
 }
 
 // Card labels mapping
@@ -370,32 +375,22 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
     inventoryOrderAppliedRef.current = false
   }, [cardsData])
 
-  // Land with the heavier inventory card on top (MZN vs ZAR in ZAR terms).
+  // Land with the mode’s default front card (Send → MZN, Fund → Vault).
   useEffect(() => {
     if (!isAuthed) {
       inventoryOrderAppliedRef.current = false
       return
     }
     if (!isBalanceReady || demoMode || inventoryOrderAppliedRef.current) return
-    if (!(liveMzn > 0) && walletMzn > 0) return
     inventoryOrderAppliedRef.current = true
-    // Inventory @ sell: MZN card + ZAR book (liquid + in-route) = total corridor stock.
-    const zarBook = walletZar + walletTransitZar
-    const dominant = inventoryDominantCard(walletMzn, zarBook, sellMznPerZar(liveMzn))
-    const dominantIdx = cardsData.findIndex((c) => c.type === dominant)
-    if (dominantIdx < 0) return
-    setOrder(() => {
-      if (deskModeRef.current === 'earn') {
-        return pinModeStack(
-          Array.from({ length: cardsData.length }, (_, i) => i),
-          cardsData,
-          'earn'
-        )
-      }
-      const middle = cardsData.map((_, i) => i).filter((i) => i !== dominantIdx)
-      return [dominantIdx, ...middle]
-    })
-  }, [isAuthed, isBalanceReady, demoMode, liveMzn, walletMzn, walletZar, walletTransitZar, cardsData])
+    setOrder(() =>
+      pinModeStack(
+        Array.from({ length: cardsData.length }, (_, i) => i),
+        cardsData,
+        deskModeRef.current
+      )
+    )
+  }, [isAuthed, isBalanceReady, demoMode, cardsData])
 
   // FAB chrome mode owns which card family is reachable.
   useEffect(() => {
