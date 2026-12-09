@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { Check, Copy, Eye, Coins, ArrowRight } from 'lucide-react'
 import { useDeskChromeStore } from '@/store/deskChrome'
@@ -16,13 +16,12 @@ import {
 } from '@/lib/vault/earnAgentClient'
 import { formatUsdNbsp } from '@/lib/vault/earnAgent'
 import { shortenSolanaAddress } from '@/lib/vault/solanaPayUrl'
-import { displayAiClientName, inferAiClientKind } from '@/lib/desk/aiClientKind'
 import {
   isAgentConnected,
   isAgentWaiting,
   isVaultAllocateOn,
 } from '@/lib/agent/agentConnection'
-import { AgentLogoStack } from './AgentLogoStack'
+import { CursorTile } from './AgentLogoStack'
 import styles from './AiConnectSheet.module.css'
 
 type CopyPhase = 'idle' | 'preparing' | 'copied'
@@ -32,15 +31,15 @@ function CopyIcon() {
 }
 
 /**
- * Unified agent journey from the header button (same UI on every desk).
- * Steps: Connect → Waiting → Your agent → Set limits.
+ * Cursor-first agent journey from the header button (same UI on every desk).
+ * Steps: Connect Cursor → Paste / Connecting → Your agent → Set limits.
  */
 export function AiConnectSheet() {
   const chromeMode = useDeskChromeStore((s) => s.mode)
   const aiSheet = useRoutingAiStore((s) => s.aiSheet)
   const setAiSheet = useRoutingAiStore((s) => s.setAiSheet)
   const deskAiState = useRoutingAiStore((s) => s.aiState)
-  const deskMeta = useRoutingAiStore((s) => s.agentMeta)
+  const lastPrompt = useRoutingAiStore((s) => s.lastPrompt)
   const deskExpiresAtMs = useRoutingAiStore((s) => s.pairingExpiresAtMs)
   const disconnectDesk = useRoutingAiStore((s) => s.disconnect)
   const earnAgent = useEarnAgentStore((s) => s.agent)
@@ -49,7 +48,7 @@ export function AiConnectSheet() {
   const setWaiting = useEarnAgentStore((s) => s.setWaiting)
 
   const [offerPhase, setOfferPhase] = useState<CopyPhase>('idle')
-  const [againPhase, setAgainPhase] = useState<CopyPhase>('idle')
+  const [panelCopied, setPanelCopied] = useState(true)
   const [busy, setBusy] = useState(false)
   const [maxAlloc, setMaxAlloc] = useState('20000')
   const [cycleHours, setCycleHours] = useState('24')
@@ -57,16 +56,8 @@ export function AiConnectSheet() {
   const connected = isAgentConnected({ deskAiState, earnAgent })
   const waiting = isAgentWaiting({ deskAiState, earnAgent, waitingPrompt })
   const allocateOn = isVaultAllocateOn(earnAgent)
-  const pairingExpiresAtMs =
-    earnAgent.pairingExpiresAtMs ?? deskExpiresAtMs
-
-  const clientName = useMemo(() => {
-    const kind =
-      deskMeta.clientKind !== 'unknown'
-        ? deskMeta.clientKind
-        : inferAiClientKind(earnAgent.name || deskMeta.name)
-    return displayAiClientName(kind, earnAgent.name || deskMeta.name)
-  }, [deskMeta, earnAgent.name])
+  const pairingExpiresAtMs = earnAgent.pairingExpiresAtMs ?? deskExpiresAtMs
+  const promptText = (waitingPrompt || lastPrompt || '').trim()
 
   const walletShort = earnAgent.agentWallet
     ? shortenSolanaAddress(earnAgent.agentWallet)
@@ -82,7 +73,7 @@ export function AiConnectSheet() {
 
   useEffect(() => {
     if (aiSheet === 'offer') setOfferPhase('idle')
-    if (aiSheet === 'waiting') setAgainPhase('idle')
+    if (aiSheet === 'waiting') setPanelCopied(true)
     if (aiSheet === 'limits') {
       setMaxAlloc(String(earnAgent.mandate.maxAllocationUsdc || 20000))
       setCycleHours(String(earnAgent.mandate.maxCommitmentHours || 24))
@@ -121,27 +112,16 @@ export function AiConnectSheet() {
     setOfferPhase('copied')
     window.setTimeout(() => {
       setOfferPhase('idle')
+      setPanelCopied(true)
       setAiSheet(result.upgraded || connected ? 'agent' : 'waiting')
-    }, 700)
+    }, 450)
   }
 
-  const onCopyAgain = async () => {
-    if (againPhase !== 'idle') return
-    setAgainPhase('preparing')
-    await copyPrompt(true)
-    setAgainPhase('copied')
-    window.setTimeout(() => setAgainPhase('idle'), 1200)
-  }
-
-  const dismissWaiting = async () => {
-    setBusy(true)
-    try {
-      if (chromeMode === 'earn') await cancelVaultAiWaiting()
-      else await cancelDeskAiWaiting()
-      setAiSheet('none')
-    } finally {
-      setBusy(false)
-    }
+  const onPanelCopy = async () => {
+    setPanelCopied(false)
+    const result = await copyPrompt(Boolean(!promptText))
+    if (result.copied || result.paired) setPanelCopied(true)
+    else setPanelCopied(false)
   }
 
   const onDisconnect = async () => {
@@ -169,7 +149,6 @@ export function AiConnectSheet() {
     if (busy) return
     setBusy(true)
     try {
-      // Ensure capital role on the same pairing (upgrade if already connected).
       await createAgentPairing()
       const next = await updateAgentMandate({
         maxAllocationUsdc: Math.max(0, Number(maxAlloc) || 0),
@@ -201,12 +180,11 @@ export function AiConnectSheet() {
         {aiSheet === 'offer' ? (
           <>
             <div className={styles.logoBlock}>
-              <AgentLogoStack />
+              <CursorTile size={44} />
             </div>
-            <h2 className={styles.titleLg}>Connect your AI</h2>
+            <h2 className={styles.titleLg}>Connect Cursor</h2>
             <p className={styles.body}>
-              Let your agent watch rates, liquidity and your payments for you. It can’t move
-              money.
+              Let Cursor watch rates, liquidity and your payments for you. It can’t move money.
             </p>
             <button
               type="button"
@@ -227,39 +205,40 @@ export function AiConnectSheet() {
                 ? 'Preparing…'
                 : offerPhase === 'copied'
                   ? 'Copied'
-                  : 'Copy setup prompt'}
+                  : 'Copy prompt'}
             </button>
-            <p className={styles.footnote}>Works with Cursor, OpenClaw and Claude Code.</p>
           </>
         ) : null}
 
         {aiSheet === 'waiting' ? (
           <>
             <div className={styles.logoBlock}>
-              <AgentLogoStack />
+              <CursorTile size={44} />
             </div>
-            <h2 className={styles.titleLg}>Paste it into your AI</h2>
-            <p className={styles.body}>We’ll connect as soon as your agent says hello.</p>
-            <div className={styles.waitingPill}>
+            <h2 className={styles.titleLg}>Paste it into Cursor</h2>
+            <p className={styles.body}>Tap the prompt to copy it again.</p>
+            <button
+              type="button"
+              className={styles.promptPanel}
+              onClick={() => void onPanelCopy()}
+              aria-label="Copy prompt again"
+            >
+              {panelCopied ? (
+                <span className={styles.copiedTag}>
+                  <Check size={12} strokeWidth={3} aria-hidden />
+                  Copied
+                </span>
+              ) : null}
+              <pre className={styles.promptText}>
+                {promptText ||
+                  'Connect to my PAGA desk.\nMCP mozpaga.xyz/api/paga/mcp\nPair with code …'}
+              </pre>
+              <span className={styles.promptFade} aria-hidden />
+            </button>
+            <div className={styles.connectingLine}>
               <span className={styles.spinner} aria-hidden />
-              Waiting for your agent…
+              Connecting
             </div>
-            <button
-              type="button"
-              className={styles.quietLink}
-              disabled={againPhase === 'preparing' || busy}
-              onClick={() => void onCopyAgain()}
-            >
-              {againPhase === 'copied' ? 'Copied' : 'Copy prompt again'}
-            </button>
-            <button
-              type="button"
-              className={styles.quietLinkMuted}
-              disabled={busy}
-              onClick={() => void dismissWaiting()}
-            >
-              Cancel
-            </button>
           </>
         ) : null}
 
@@ -278,7 +257,7 @@ export function AiConnectSheet() {
                 <h2 className={styles.titleLgTight}>Your agent</h2>
                 <p className={styles.connectedVia}>
                   <span className={styles.greenDot} aria-hidden />
-                  Connected via {clientName}
+                  Connected
                 </p>
               </div>
             </div>
@@ -328,7 +307,7 @@ export function AiConnectSheet() {
               disabled={busy}
               onClick={() => setAiSheet('limits')}
             >
-              {allocateOn ? 'Edit limits' : 'Unlock vault allocation'}
+              {allocateOn ? 'Edit limits' : 'Unlock vault'}
             </button>
             <button
               type="button"
@@ -343,7 +322,7 @@ export function AiConnectSheet() {
 
         {aiSheet === 'limits' ? (
           <>
-            <h2 className={styles.titleLg}>Set your agent’s limits</h2>
+            <h2 className={styles.titleLg}>Set limits</h2>
             <p className={styles.body}>
               Your agent can allocate USDC from your vault up to these limits. Withdrawals only go
               back to your wallet.
@@ -376,7 +355,7 @@ export function AiConnectSheet() {
               <div className={styles.limitRow}>
                 <span className={styles.limitLabelCol}>
                   <span className={styles.limitLabel}>Agent wallet</span>
-                  <span className={styles.limitHint}>From {clientName}</span>
+                  <span className={styles.limitHint}>From Cursor</span>
                 </span>
                 <span className={styles.limitValue}>
                   {walletShort || 'Sign in Earn to register'}
@@ -389,7 +368,7 @@ export function AiConnectSheet() {
               disabled={busy}
               onClick={() => void onApproveLimits()}
             >
-              {busy ? 'Saving…' : 'Approve limits'}
+              {busy ? 'Saving…' : 'Approve'}
             </button>
             <button
               type="button"
