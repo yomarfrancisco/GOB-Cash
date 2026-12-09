@@ -162,6 +162,26 @@ export function combineBankBaseAndExternalUse(
 }
 
 /**
+ * Legend shares for the Today chart — same geometry as the SVG:
+ * Banks = vault-use (demand) fill height; USDC = gap from that fill up to the rate.
+ */
+export function bankUsdcFillShares(
+  bankUsePct: number,
+  ratePct: number,
+  chartTopPct: number
+): { bankSharePct: number; usdcSharePct: number } {
+  const top = Math.max(0.1, chartTopPct)
+  const rateH = Math.max(1e-6, Math.min(1, ratePct / top))
+  const bankH = Math.max(0, Math.min(1, bankUsePct / 100))
+  const bankUnder = Math.min(bankH, rateH)
+  const bankSharePct = Math.round((bankUnder / rateH) * 100)
+  return {
+    bankSharePct,
+    usdcSharePct: Math.max(0, 100 - bankSharePct),
+  }
+}
+
+/**
  * Half-hour rates + 15-min vault-use over ±12 h centred on now.
  * Base path = bank demand. Live float snapshots only lift residual capacity.
  */
@@ -179,26 +199,29 @@ export function buildTodayChartSeries(
     .slice()
     .sort((a, b) => a.atMs - b.atMs)
 
+  /**
+   * Banks grey = demand-curve vault use (the old fill shape).
+   * Rate still prices off bank + optional live residual lift.
+   * USDC on the chart = visual gap from bank fill up to the rate line
+   * (allocation view — not a separate live residual series).
+   */
   const layersAt = (
     atMs: number
   ): { bankPct: number; usdcPct: number; usePct: number } => {
     const sp = sastParts(atMs)
     const hourFloat = sp.hour + sp.minute / 60 + sp.second / 3600
     const bankBase = vaultUseDemandPct(hourFloat)
+    const bankPct = Math.round(bankBase * 10) / 10
     if (atMs > nowMs + 30_000) {
-      // Forward: bank opportunity only (external fill unknown).
-      const bankPct = Math.round(bankBase * 10) / 10
       return { bankPct, usdcPct: 0, usePct: bankPct }
     }
     const usePct = combineBankBaseAndExternalUse(
       bankBase,
       liveExternalUseAt(atMs, sortedLive)
     )
-    const bankPct = Math.round(Math.min(usePct, bankBase) * 10) / 10
-    const usdcPct = Math.round(Math.max(0, usePct - bankPct) * 10) / 10
     return {
       bankPct,
-      usdcPct,
+      usdcPct: 0,
       usePct: Math.round(usePct * 10) / 10,
     }
   }
@@ -240,9 +263,8 @@ export function buildTodayChartSeries(
   if (delayed) nowRate += LIQUIDITY_LATE_BUMP_PCT
   nowRate = Math.round(nowRate * 100) / 100
 
-  const nowTotal = Math.max(0.1, nowLayers.bankPct + nowLayers.usdcPct)
-  const nowBankSharePct = Math.round((nowLayers.bankPct / nowTotal) * 100)
-  const nowUsdcSharePct = Math.max(0, 100 - nowBankSharePct)
+  const chartTopPct = todayChartTopPct(ratePoints.map((p) => p.ratePct))
+  const shares = bankUsdcFillShares(nowLayers.bankPct, nowRate, chartTopPct)
 
   return {
     ratePoints,
@@ -250,9 +272,9 @@ export function buildTodayChartSeries(
     nowT,
     nowRatePct: nowRate,
     nowUsePct: Math.round(nowLayers.usePct),
-    nowBankSharePct,
-    nowUsdcSharePct,
-    chartTopPct: todayChartTopPct(ratePoints.map((p) => p.ratePct)),
+    nowBankSharePct: shares.bankSharePct,
+    nowUsdcSharePct: shares.usdcSharePct,
+    chartTopPct,
     axisLabels: {
       start: formatLocalHm(window.startMs),
       mid: `Now ${formatLocalHm(window.centerMs)}`,

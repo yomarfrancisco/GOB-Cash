@@ -91,9 +91,9 @@ export type RatePanelModel = {
    * Never collapses to 0 when the external book is empty.
    */
   vaultInUsePct: number
-  /** Bank share of total use at now: bank ÷ (bank + USDC). */
+  /** Bank share of fill under the rate at now (vault-use height ÷ rate height). */
   bankSharePct: number
-  /** USDC share of total use at now: USDC ÷ (bank + USDC). */
+  /** USDC share of fill under the rate at now (gap above banks ÷ rate height). */
   usdcSharePct: number
   /** True when at least one live float sample was available for residual lift. */
   liveFloatActive: boolean

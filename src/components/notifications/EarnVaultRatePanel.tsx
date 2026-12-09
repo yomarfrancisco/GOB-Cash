@@ -111,23 +111,6 @@ function mapHistory(raw: unknown): {
   return { history: deduped, deskCycles, liveUseSamples }
 }
 
-function nearestUseAt(
-  uses: RatePanelModel['usePoints'],
-  t: number
-): { bankShare: number; usdcShare: number } {
-  if (!uses.length) return { bankShare: 1, usdcShare: 0 }
-  let best = uses[0]
-  for (const u of uses) {
-    if (Math.abs(u.t - t) < Math.abs(best.t - t)) best = u
-  }
-  const bank = Number(best.bankPct) || 0
-  const usdc = Number(best.usdcPct) || 0
-  const total = bank + usdc
-  if (!(total > 0)) return { bankShare: 1, usdcShare: 0 }
-  const bankShare = bank / total
-  return { bankShare, usdcShare: 1 - bankShare }
-}
-
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
   const h = 160
@@ -138,6 +121,7 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const chartTop = model.todayChartTopPct || 1.3
   const xAt = (t: number) => padX + t * w
   const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
+  const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
   const nowT = 0.5
   const rates = model.stepPoints
   const uses = model.usePoints || []
@@ -155,19 +139,12 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
     return d
   }
 
-  /** Stepped top edge under the rate, scaled by share of (bank+USDC) at each t. */
-  const layeredTopPath = (fromT: number, toT: number, shareAt: (t: number) => number) => {
-    const seg = rates.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
+  const bankLinePath = (fromT: number, toT: number) => {
+    const seg = uses.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
     if (seg.length < 1) return ''
-    const yAt = (t: number, rate: number) => {
-      const share = Math.max(0, Math.min(1, shareAt(t)))
-      return baseY - (baseY - yRate(rate)) * share
-    }
-    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yAt(seg[0].t, seg[0].ratePct)}`
+    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yUse(seg[0].bankPct)}`
     for (let i = 1; i < seg.length; i++) {
-      const prev = seg[i - 1]
-      const cur = seg[i]
-      d += ` L ${xAt(cur.t)} ${yAt(prev.t, prev.ratePct)} L ${xAt(cur.t)} ${yAt(cur.t, cur.ratePct)}`
+      d += ` L ${xAt(seg[i].t)} ${yUse(seg[i].bankPct)}`
     }
     return d
   }
@@ -175,37 +152,45 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const closeToBase = (topPath: string, fromT: number, toT: number) =>
     topPath ? `${topPath} L ${xAt(toT)} ${baseY} L ${xAt(fromT)} ${baseY} Z` : ''
 
+  /** Stepped rate at t — holds prior step value (same as the rate polyline). */
+  const ratePctAt = (t: number) => {
+    if (!rates.length) return model.dailyReturnPct
+    let held = rates[0].ratePct
+    for (const p of rates) {
+      if (p.t > t + 1e-9) break
+      held = p.ratePct
+    }
+    return held
+  }
+
+  /**
+   * USDC band: rate line down to bank fill top.
+   * Clip bank edge so it never sits above the rate (zero-thickness when bank ≥ rate).
+   */
+  const usdcBandArea = (fromT: number, toT: number, ratePath: string) => {
+    const seg = uses.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
+    if (seg.length < 1 || !ratePath) return ''
+    let d = ratePath
+    for (let i = seg.length - 1; i >= 0; i--) {
+      const u = seg[i]
+      const bankY = yUse(u.bankPct)
+      const rateY = yRate(ratePctAt(u.t))
+      d += ` L ${xAt(u.t)} ${Math.max(bankY, rateY)}`
+    }
+    return `${d} Z`
+  }
+
   const pastEnd = Math.max(0, Math.min(nowT, 1))
   const pastRatePath = steppedRatePath(0, pastEnd)
   const futureRatePath = steppedRatePath(pastEnd, 1)
 
-  // Banks = base share under rate; USDC = remainder up to the rate line.
-  const bankPastTop = layeredTopPath(0, pastEnd, (t) => nearestUseAt(uses, t).bankShare)
-  const bankPastArea = closeToBase(bankPastTop, 0, pastEnd)
+  // Banks = old vault-use fill shape (demand curve on the 0–100 use scale).
+  const bankPastArea = closeToBase(bankLinePath(0, pastEnd), 0, pastEnd)
+  const bankFutureArea = closeToBase(bankLinePath(pastEnd, 1), pastEnd, 1)
 
-  const usdcPastArea = (() => {
-    // Band between rate (forward) and bank top (return), matching stepped edges.
-    const seg = rates.filter((p) => p.t >= -1e-9 && p.t <= pastEnd + 1e-9)
-    if (seg.length < 1 || !pastRatePath || !bankPastTop) return ''
-    const yBank = (t: number, rate: number) => {
-      const share = nearestUseAt(uses, t).bankShare
-      return baseY - (baseY - yRate(rate)) * share
-    }
-    let d = pastRatePath
-    const last = seg[seg.length - 1]
-    d += ` L ${xAt(last.t)} ${yBank(last.t, last.ratePct)}`
-    for (let i = seg.length - 2; i >= 0; i--) {
-      const cur = seg[i]
-      const next = seg[i + 1]
-      // Reverse the stepped edge: horizontal at next's bank y, then drop to cur.
-      d += ` L ${xAt(cur.t)} ${yBank(next.t, next.ratePct)} L ${xAt(cur.t)} ${yBank(cur.t, cur.ratePct)}`
-    }
-    return `${d} Z`
-  })()
-
-  // Forecast: bank-only under rate (external USDC unknown), lighter + hatched.
-  const bankFutureTop = layeredTopPath(pastEnd, 1, () => 1)
-  const bankFutureArea = closeToBase(bankFutureTop, pastEnd, 1)
+  // USDC = gap from that grey top up to the rate line.
+  const usdcPastArea = usdcBandArea(0, pastEnd, pastRatePath)
+  const usdcFutureArea = usdcBandArea(pastEnd, 1, futureRatePath)
 
   const nowX = xAt(nowT)
   const nowY = yRate(model.dailyReturnPct)
@@ -247,6 +232,12 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
             <>
               <path d={bankFutureArea} fill="rgba(201, 197, 187, 0.35)" stroke="none" />
               <path d={bankFutureArea} fill="url(#vaultForecastHatch)" stroke="none" />
+            </>
+          ) : null}
+          {usdcFutureArea ? (
+            <>
+              <path d={usdcFutureArea} fill="rgba(171, 159, 242, 0.18)" stroke="none" />
+              <path d={usdcFutureArea} fill="url(#vaultForecastHatch)" stroke="none" />
             </>
           ) : null}
           {pastRatePath ? (
