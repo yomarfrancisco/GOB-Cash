@@ -8,8 +8,49 @@ import { vaultCardAgentKind } from '@/lib/vault/vaultCardAgentMode'
 import { ConnectedAiTile } from './AgentLogoStack'
 import styles from './AiFabButton.module.css'
 
+/** Shared Cursor → OpenClaw → Claude stack (both desks). */
+function ThreeAiStack({ waiting }: { waiting?: boolean }) {
+  return (
+    <span className={styles.stack}>
+      <span className={styles.stackTile} style={{ left: 32, zIndex: 1 }}>
+        <Image
+          src="/assets/agents/claude.png"
+          alt=""
+          width={48}
+          height={48}
+          className={styles.stackTileImg}
+          unoptimized
+        />
+      </span>
+      <span className={styles.stackTile} style={{ left: 16, zIndex: 2 }}>
+        <Image
+          src="/assets/agents/logo-openclaw.png"
+          alt=""
+          width={48}
+          height={48}
+          className={styles.stackTileImg}
+          unoptimized
+        />
+      </span>
+      <span className={styles.stackTile} style={{ left: 0, zIndex: 3 }}>
+        <Image
+          src="/assets/agents/cursor.png"
+          alt=""
+          width={48}
+          height={48}
+          className={styles.stackTileImg}
+          unoptimized
+        />
+        {waiting ? (
+          <span className={`${styles.dot} ${styles.dotWaiting}`} aria-hidden />
+        ) : null}
+      </span>
+    </span>
+  )
+}
+
 /**
- * Part 28 — same FAB spot. Desk = ChatGPT + Claude. Vault = Cursor + OpenClaw + Claude Code.
+ * Same FAB spot on both desks — Cursor, OpenClaw, Claude until connected.
  */
 export function AiFabButton() {
   const chromeMode = useDeskChromeStore((s) => s.mode)
@@ -50,41 +91,7 @@ export function AiFabButton() {
         aria-label={waiting ? 'Waiting for vault agent' : 'Connect a vault agent'}
         onClick={() => setAiSheet(waiting ? 'waiting' : 'offer')}
       >
-        <span className={styles.stack}>
-          <span className={styles.stackTile} style={{ left: 32, zIndex: 1 }}>
-            <Image
-              src="/assets/agents/claude.png"
-              alt=""
-              width={48}
-              height={48}
-              className={styles.stackTileImg}
-              unoptimized
-            />
-          </span>
-          <span className={styles.stackTile} style={{ left: 16, zIndex: 2 }}>
-            <Image
-              src="/assets/agents/logo-openclaw.png"
-              alt=""
-              width={48}
-              height={48}
-              className={styles.stackTileImg}
-              unoptimized
-            />
-          </span>
-          <span className={styles.stackTile} style={{ left: 0, zIndex: 3 }}>
-            <Image
-              src="/assets/agents/cursor.png"
-              alt=""
-              width={48}
-              height={48}
-              className={styles.stackTileImg}
-              unoptimized
-            />
-            {waiting ? (
-              <span className={`${styles.dot} ${styles.dotWaiting}`} aria-hidden />
-            ) : null}
-          </span>
-        </span>
+        <ThreeAiStack waiting={waiting} />
       </button>
     )
   }
@@ -118,31 +125,7 @@ export function AiFabButton() {
       aria-label={waiting ? 'Waiting for your AI' : 'Connect your AI'}
       onClick={() => setAiSheet(waiting ? 'waiting' : 'offer')}
     >
-      <span className={styles.stackTwo}>
-        <span className={`${styles.stackTile} ${styles.stackTileChatgpt}`} style={{ left: 16, zIndex: 1 }}>
-          <Image
-            src="/assets/agents/chatgpt.jpg"
-            alt=""
-            width={34}
-            height={34}
-            className={styles.stackTileChatgptImg}
-            unoptimized
-          />
-        </span>
-        <span className={styles.stackTile} style={{ left: 0, zIndex: 2 }}>
-          <Image
-            src="/assets/agents/claude.png"
-            alt=""
-            width={48}
-            height={48}
-            className={styles.stackTileImg}
-            unoptimized
-          />
-          {waiting ? (
-            <span className={`${styles.dot} ${styles.dotWaiting}`} aria-hidden />
-          ) : null}
-        </span>
-      </span>
+      <ThreeAiStack waiting={waiting} />
     </button>
   )
 }
