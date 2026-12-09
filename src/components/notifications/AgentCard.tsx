@@ -113,7 +113,11 @@ export function AgentCard({ onManage }: { onManage: () => void }) {
         return
       }
       setAgent(created.agent)
-      setWaiting({ prompt: created.prompt, code: created.code })
+      if (created.upgraded || !created.code) {
+        // Already paired — prompt refresh only; stay on manage/active UI.
+      } else {
+        setWaiting({ prompt: created.prompt, code: created.code })
+      }
       const ok = await copyText(created.prompt)
       if (ok) toastCopied()
     } finally {
