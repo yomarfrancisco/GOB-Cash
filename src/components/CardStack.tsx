@@ -78,15 +78,15 @@ interface CardData {
 const allCardsData: CardData[] = [
   {
     type: 'savings',
-    image: '/assets/cards/card-ZAR_231026.jpg',
-    alt: 'Cash Card',
+    image: '/assets/cards/card-zar-payout.jpg',
+    alt: 'Payout Card',
     width: 342,
     height: 213,
   },
   {
     type: 'mzn',
-    image: '/assets/cards/card-MZN_231026.jpg',
-    alt: 'MZN Cash Card',
+    image: '/assets/cards/card-mzn-send.jpg',
+    alt: 'Send Card',
     width: 342,
     height: 213,
   },
