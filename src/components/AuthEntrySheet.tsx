@@ -10,7 +10,7 @@
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import clsx from 'clsx'
-import { ArrowUp, Check, ChevronDown, Github, Mail } from 'lucide-react'
+import { ArrowUp, BookOpen, Check, ChevronDown, Github, Mail } from 'lucide-react'
 import { useAuthStore } from '@/store/auth'
 import { useFirebaseAuth } from '@/hooks/useFirebaseAuth'
 import { useNotificationStore } from '@/store/notifications'
@@ -33,6 +33,7 @@ import styles from './AuthModal.module.css'
 type AuthMode = 'loginEntry' | 'signup'
 
 const DOCS_URL = 'https://zenodo.org/records/24773733'
+const DEVELOPER_DOCS_URL = 'https://docs.mozpaga.xyz'
 
 const TEAR_FOOTER_LINKS = [
   {
@@ -54,6 +55,11 @@ const TEAR_FOOTER_LINKS = [
     href: 'mailto:info@mozpaga.xyz',
     label: 'Email PAGA',
     icon: 'email' as const,
+  },
+  {
+    href: DEVELOPER_DOCS_URL,
+    label: 'Developer docs',
+    icon: 'docs' as const,
   },
 ] as const
 
@@ -505,8 +511,10 @@ export default function AuthEntrySheet() {
                     <TelegramLineIcon />
                   ) : item.icon === 'github' ? (
                     <Github size={20} strokeWidth={1.7} aria-hidden />
-                  ) : (
+                  ) : item.icon === 'email' ? (
                     <Mail size={20} strokeWidth={1.7} aria-hidden />
+                  ) : (
+                    <BookOpen size={20} strokeWidth={1.7} aria-hidden />
                   )}
                 </a>
               ))}
