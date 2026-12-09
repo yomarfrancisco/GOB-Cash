@@ -88,6 +88,40 @@ describe('routingPlan', () => {
     assert.ok(Math.abs(sum - 5_000_000) < 0.02)
   })
 
+  it('packWithin24hBankWindows varies amounts (not equal slices) and still sums', () => {
+    // Mirrors the live desk case: ~R1.09m residual → 5 windows must not be equal.
+    const residualZar = 1_090_766
+    const slots = packWithin24hBankWindows({ residualZar, nowMs: MORNING })
+    assert.ok(slots.length >= 4)
+    const sum = slots.reduce((s, row) => s + row.amountZar, 0)
+    assert.ok(Math.abs(sum - residualZar) < 0.02, `sum=${sum}`)
+    const amounts = slots.map((s) => s.amountZar)
+    const unique = new Set(amounts.map((a) => Math.round(a * 100) / 100))
+    assert.ok(
+      unique.size >= 2,
+      `expected uneven probing amounts, got ${amounts.join(', ')}`
+    )
+    // No two consecutive non-final equal slices at the old equal-split size.
+    const equalSlice = residualZar / slots.length
+    const nearEqual = amounts.filter((a) => Math.abs(a - equalSlice) < 1).length
+    assert.ok(
+      nearEqual < slots.length,
+      `all slots near equal ${equalSlice}: ${amounts.join(', ')}`
+    )
+    for (const a of amounts) {
+      assert.ok(a >= 400 - 0.02, `probe floor violated: ${a}`)
+    }
+  })
+
+  it('packWithin24hBankWindows is stable for the same residual+minute', () => {
+    const a = packWithin24hBankWindows({ residualZar: 1_090_766, nowMs: MORNING })
+    const b = packWithin24hBankWindows({ residualZar: 1_090_766, nowMs: MORNING + 15_000 })
+    assert.deepEqual(
+      a.map((s) => s.amountZar),
+      b.map((s) => s.amountZar)
+    )
+  })
+
   it('packDualRailResidual still matches ops R1m doctrine numbers', () => {
     const packed = packDualRailResidual({
       residualZar: 1_000_000,

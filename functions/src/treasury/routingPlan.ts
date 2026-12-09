@@ -299,9 +299,84 @@ export function packDualRailResidual(params: {
   }
 }
 
+/** Deterministic 0–1 RNG so republished plans stay stable for the same residual+clock. */
+function mulberry32(seed: number): () => number {
+  let t = seed >>> 0
+  return () => {
+    t += 0x6d2b79f5
+    let r = Math.imul(t ^ (t >>> 15), 1 | t)
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r)
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function packSeed(residualZar: number, nowMs: number): number {
+  const a = Math.round(Math.abs(residualZar) * 100) >>> 0
+  const b = Math.floor(nowMs / 60_000) >>> 0 // stable within the minute
+  let h = (a ^ Math.imul(b, 0x9e3779b1)) >>> 0
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
+  return (h ^ (h >>> 16)) >>> 0
+}
+
+/**
+ * Uneven probing take for one window. Not equal shares — desk learning needs
+ * varied ticket sizes (small probes through larger pushes) while leaving
+ * enough for the remaining slots and summing to residual on the last slot.
+ */
+function probingWindowTake(params: {
+  left: number
+  remainingSlots: number
+  residualTotal: number
+  rng: () => number
+}): number {
+  const { left, remainingSlots, residualTotal, rng } = params
+  if (remainingSlots <= 1) return left
+
+  const slotsAfter = remainingSlots - 1
+  // Small corridor probes are real (R400–R5k); keep a floor so leftovers stay payable.
+  const minProbe =
+    residualTotal >= 50_000 ? 400 : residualTotal >= 5_000 ? 100 : 50
+  const minLeave = minProbe * slotsAfter
+  const maxTake = roundMajor(Math.max(minProbe, left - minLeave))
+  if (!(maxTake > minProbe + 0.005)) {
+    return roundMajor(Math.min(left, Math.max(minProbe, left / remainingSlots)))
+  }
+
+  const equal = left / remainingSlots
+  let take: number
+
+  // ~18% of windows: deliberate small probe (learning / path test).
+  if (rng() < 0.18 && maxTake >= minProbe * 2) {
+    const probeHi = Math.min(
+      maxTake,
+      Math.max(minProbe * 2, Math.min(8_000, equal * 0.22))
+    )
+    take = minProbe + rng() * Math.max(0, probeHi - minProbe)
+  } else {
+    // Stick-breaking around equal: 0.28×–1.95×, clipped to leave room after.
+    const weight = 0.28 + rng() * 1.67
+    take = equal * weight
+    // Occasional heavy push into one window (still below maxTake).
+    if (rng() < 0.12) take = equal * (1.6 + rng() * 1.1)
+  }
+
+  take = roundMajor(Math.min(maxTake, Math.max(minProbe, take)))
+  // Avoid landing exactly on the equal slice (the bug we're fixing).
+  if (Math.abs(take - roundMajor(equal)) < 0.5 && maxTake > minProbe * 3) {
+    const bump = roundMajor(Math.max(minProbe, equal * (0.35 + rng() * 0.5)))
+    take = roundMajor(Math.min(maxTake, Math.max(minProbe, equal - bump)))
+    if (take < minProbe + 0.005 || Math.abs(take - roundMajor(equal)) < 0.5) {
+      take = roundMajor(Math.min(maxTake, equal + bump))
+    }
+  }
+  return take
+}
+
 /**
  * Part 56 — split residual across bank windows inside the next ~24 h
  * (today afternoon/evening + overnight → next 09:00), not across days.
+ * Amounts are probing-varied (not equal); last slot absorbs remainder.
  */
 export function packWithin24hBankWindows(params: {
   residualZar: number
@@ -338,6 +413,7 @@ export function packWithin24hBankWindows(params: {
     residual > 5_000_000 ? 6 : residual > 1_000_000 ? 5 : residual > 200_000 ? 4 : Math.min(3, slots.length)
   )
   const use = slots.slice(0, Math.max(1, targetSlots))
+  const rng = mulberry32(packSeed(residual, params.nowMs))
   const out: Array<{ amountZar: number; landsAtMs: number; slotIndex: number }> = []
   let left = residual
   for (let i = 0; i < use.length; i++) {
@@ -345,7 +421,12 @@ export function packWithin24hBankWindows(params: {
     const take =
       i === use.length - 1
         ? left
-        : roundMajor(Math.min(left, Math.max(50_000, left / remainingSlots)))
+        : probingWindowTake({
+            left,
+            remainingSlots,
+            residualTotal: residual,
+            rng,
+          })
     if (take > 0.005) {
       out.push({ amountZar: take, landsAtMs: use[i]!, slotIndex: i })
       left = roundMajor(left - take)
