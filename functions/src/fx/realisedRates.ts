@@ -40,7 +40,7 @@ export type RealisedRateObservation = {
   apiMid: number
   /** mid × 1.05 at observation time. */
   bciCostRate: number
-  /** mid × 1.155 at observation time. */
+  /** mid × MZN_ZAR_MARKUP (1.05 × 1.12) at observation time. */
   sellRate: number
   /** (sell − effective) / effective. */
   marginOnCost: number

@@ -1,11 +1,11 @@
 // Quoted MZN per ZAR = ExchangeRate-API mid × corridor markup.
-// SELL (all cards): mid × 1.05 × 1.10
+// SELL (all cards): mid × 1.05 × 1.12
 // COST by Moz issuing bank: BCI mid×1.05, FNB/Std mid×1.06, BIM mid×1.07
 export const MZN_ZAR_MARKUP_RECEIVE_MZN = 1.05
 export const COST_MARKUP_BCI = 1.05
 export const COST_MARKUP_FNB_STD = 1.06
 export const COST_MARKUP_BIM = 1.07
-export const MARGIN_ON_COST = 0.10
+export const MARGIN_ON_COST = 0.12
 export const MZN_ZAR_MARKUP = MZN_ZAR_MARKUP_RECEIVE_MZN * (1 + MARGIN_ON_COST)
 export const MZN_ZAR_API_RATE_AT_CALIBRATION = 3.98793
 export const MZN_PER_ZAR = MZN_ZAR_API_RATE_AT_CALIBRATION * MZN_ZAR_MARKUP
@@ -151,7 +151,7 @@ export function zarPerUsdc(
 }
 
 /**
- * SELL MZN per 1 USD — same corridor as ZAR sell (API mid × 1.05 × 1.10),
+ * SELL MZN per 1 USD — same corridor as ZAR sell (API mid × 1.05 × 1.12),
  * expressed per dollar via live USD/ZAR.
  * `sellMznPerZarQuote` is the `/api/fx/latest` MZN sell quote.
  */

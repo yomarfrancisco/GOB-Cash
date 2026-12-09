@@ -56,7 +56,7 @@ describe('desk copy display', () => {
   })
 
   it('overlays bank-specific live COST Mt on recycle swipe lines', () => {
-    // SELL = mid × 1.155. Choose sell so mid = 4, BCI COST = 4.20, FNB = 4.24, BIM = 4.28
+    // SELL = mid × 1.176. Choose sell so mid = 4, BCI COST = 4.20, FNB = 4.24, BIM = 4.28
     const mid = 4
     const sell = mid * MZN_ZAR_MARKUP
     const fnbCost = costMznPerZarForBank(sell, 'FNB Moz')
