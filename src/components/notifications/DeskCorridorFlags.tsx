@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import styles from './DeskCorridorFlags.module.css'
 
 export const FLAG_MZ = '/assets/mozambique.png'
@@ -15,6 +16,18 @@ export function CountryFlag({
   label: string
   size?: number
 }) {
+  const [broken, setBroken] = useState(false)
+  if (broken) {
+    return (
+      <span
+        className={styles.flagFallback}
+        title={label}
+        style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.45)) }}
+      >
+        {label}
+      </span>
+    )
+  }
   return (
     <img
       className={styles.flag}
@@ -26,6 +39,7 @@ export function CountryFlag({
       aria-hidden
       title={label}
       style={{ width: size, height: size }}
+      onError={() => setBroken(true)}
     />
   )
 }
