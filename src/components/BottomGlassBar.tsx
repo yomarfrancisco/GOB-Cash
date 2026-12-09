@@ -12,6 +12,7 @@ import { prefetchAuthImages } from '@/lib/prefetchAuthImages'
 import { useNotificationsStore } from '@/state/notifications'
 import { useDeskChromeStore } from '@/store/deskChrome'
 import '@/styles/bottom-glass.css'
+import '@/styles/home-card-sides.css'
 
 interface BottomGlassBarProps {
   currentPath?: string
@@ -27,9 +28,12 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
   const { isAuthed, requireAuth } = useAuthStore()
   const openNotifications = useNotificationsStore((state) => state.openNotifications)
   const deskMode = useDeskChromeStore((s) => s.mode)
-  const isEarnFab = deskMode === 'earn'
+  const homeSideProgress = useDeskChromeStore((s) => s.homeSideProgress)
+  const isEarnFab = deskMode === 'earn' || homeSideProgress >= 0.5
   const isHighlighted = useAiFabHighlightStore((state) => state.isHighlighted)
   const lastAvatar = useAiFabHighlightStore((state) => state.lastAvatar)
+  const lampOpacity = 1 - homeSideProgress
+  const ghostOpacity = homeSideProgress
 
   const openRoutingDesk = () => {
     if (!isHome) {
@@ -74,12 +78,13 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
         }}
         type="button"
       >
-        <div className="fab-content-base">
-          {isEarnFab ? (
-            <PhantomGhostIcon width={34} className="fab-desk-glyph" />
-          ) : (
+        <div className="fab-content-base fab-icon-crossfade" aria-hidden>
+          <span className="fab-icon-layer" style={{ opacity: lampOpacity }}>
             <DeskLampIcon size={32} className="fab-desk-glyph" />
-          )}
+          </span>
+          <span className="fab-icon-layer" style={{ opacity: ghostOpacity }}>
+            <PhantomGhostIcon width={34} className="fab-desk-glyph" />
+          </span>
         </div>
         <div
           className={clsx('fab-content-overlay', {

@@ -229,6 +229,10 @@ interface CardStackProps {
   onCreditSurprise?: (amountZAR: number) => void // Callback for credit surprise animation
   onApyPillClick?: (cardType: CardType, amount: number) => void
   fxRates?: FxRates | null // Exchange rates from server
+  /** Pin this stack to Send (desk) or Fund (earn) cards — used by the home dual-side carousel. */
+  modeOverride?: DeskChromeMode
+  /** When false, ignore tap / vertical cycle (inactive side of the carousel). */
+  interactive?: boolean
 }
 
 export type CardStackHandle = {
@@ -250,11 +254,14 @@ function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms))
 }
 
-const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack({ onTopCardChange, flipControllerRef: externalFlipControllerRef, aiCycleControllerRef, onCardClick, onCreditSurprise, onApyPillClick, fxRates }, ref) {
+const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack({ onTopCardChange, flipControllerRef: externalFlipControllerRef, aiCycleControllerRef, onCardClick, onCreditSurprise, onApyPillClick, fxRates, modeOverride, interactive = true }, ref) {
   const isAdmin = useIsAdminUser()
-  const deskMode = useDeskChromeStore((s) => s.mode)
+  const storeMode = useDeskChromeStore((s) => s.mode)
+  const deskMode = modeOverride ?? storeMode
   const deskModeRef = useRef(deskMode)
   deskModeRef.current = deskMode
+  const interactiveRef = useRef(interactive)
+  interactiveRef.current = interactive
   const cardsData = useMemo(() => homeCardsForMode(deskMode), [deskMode, isAdmin])
   const VISIBLE_COUNT = Math.min(5, cardsData.length)
   const initialOrder = Array.from({ length: cardsData.length }, (_, i) => i)
@@ -925,6 +932,7 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   }))
 
   const handleCardClick = (index: number) => {
+    if (!interactiveRef.current) return
     // Only respond if this card is the top card (order[0])
     if (order[0] === index && !isAnimating) {
       // If parent provides onCardClick (auth guard), call it first
@@ -937,12 +945,14 @@ const CardStack = forwardRef<CardStackHandle, CardStackProps>(function CardStack
   }
 
   const handleTouchStart = (e: React.TouchEvent, index: number) => {
+    if (!interactiveRef.current) return
     if (order[0] === index) {
       touchStartY.current = e.touches[0].clientY
     }
   }
 
   const handleTouchEnd = (e: React.TouchEvent, index: number) => {
+    if (!interactiveRef.current) return
     if (order[0] === index) {
       touchEndY.current = e.changedTouches[0].clientY
       const swipeDistance = touchStartY.current - touchEndY.current

@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import CardStack, { type CardStackHandle, type CardType } from '@/components/CardStack'
+import { type CardStackHandle, type CardType } from '@/components/CardStack'
+import HomeCardSides from '@/components/HomeCardSides'
 import TopGlassBar from '@/components/TopGlassBar'
 import BottomGlassBar from '@/components/BottomGlassBar'
 import DepositSheet from '@/components/DepositSheet'
@@ -698,9 +699,9 @@ function HomeContent() {
                   </div>
                 </div>
 
-                {/* Card Stack */}
-                <CardStack 
-                  ref={cardStackRef} 
+                {/* Send ↔ Fund card stacks (swipe / markers) */}
+                <HomeCardSides
+                  ref={cardStackRef}
                   onTopCardChange={(cardType: CardType) => {
                     setTopCardType(cardType)
                   }}

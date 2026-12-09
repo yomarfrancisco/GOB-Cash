@@ -32,7 +32,6 @@ import {
 import { resolveEnRouteBook } from '@/lib/fx/enRouteBook'
 import { useActivityStore } from '@/store/activity'
 import { useVaultStore } from '@/store/vault'
-import { useDeskChromeStore } from '@/store/deskChrome'
 import { homeEarnExpectedUsdRaw } from '@/lib/vault/deliveryNote'
 import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
 import {
@@ -482,15 +481,16 @@ export default function CardStackCard({
   }
 
   const vaultPosition = useVaultStore((s) => s.position)
-  const deskChromeMode = useDeskChromeStore((s) => s.mode)
+  // Phantom minor line belongs on earn/vault cards (Fund stack), not chrome mode alone —
+  // both stacks stay mounted during the home side swipe.
   const phantomSaLocale = usePhantomSaLocale()
   const isEarnCard = card.type === 'earn'
   const isVaultCard = card.type === 'vault'
   // Rewards (earn) always shows a major when on top — $0.00 until anything accrues.
   const showEarnAmounts = isEarnCard && isTop
   const showVaultAmounts = isVaultCard && isTop
-  // Phantom desk (earn chrome): home Rewards + Vault show a live minor line.
-  const showPhantomMinor = deskChromeMode === 'earn' && (showEarnAmounts || showVaultAmounts)
+  // Fund-stack cards always show the Phantom minor line when on top.
+  const showPhantomMinor = showEarnAmounts || showVaultAmounts
   // SA phone: ZAR major + USDC minor. Default: $ major + ZAR minor.
   const saPhantomFlip = phantomSaLocale && showPhantomMinor
   const liveUsdcPerZar =
