@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ActivityItem } from '@/store/activity'
+import { useVisibleNowMs } from '@/hooks/useVisibleNowMs'
 import { formatDeskMajorZar } from '@/lib/desk/deskMoneyFormat'
 import { bankTileForBankName } from '@/lib/activity/bankTiles'
 import {
@@ -74,14 +75,9 @@ export function FirstPayoutPayingVisual({
     settledOnMount.current ? 'done' : 'instructing'
   )
   const [sentAtMs] = useState(() => Date.now())
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const rootRef = useRef<HTMLDivElement>(null)
+  const nowMs = useVisibleNowMs(rootRef, 200, phase !== 'done')
   const timersRef = useRef<number[]>([])
-
-  useEffect(() => {
-    if (phase === 'done') return
-    const id = window.setInterval(() => setNowMs(Date.now()), 200)
-    return () => window.clearInterval(id)
-  }, [phase])
 
   useEffect(() => {
     if (settledOnMount.current) {
@@ -142,7 +138,7 @@ export function FirstPayoutPayingVisual({
       : `Sent ${formatSentClock(sentAtMs)} · waiting for ${bankShort} proof`
 
   return (
-    <div className={styles.root} aria-label="Paying out">
+    <div ref={rootRef} className={styles.root} aria-label="Paying out">
       <section className={styles.box}>
         <ul className={styles.list}>
           <li className={styles.row}>

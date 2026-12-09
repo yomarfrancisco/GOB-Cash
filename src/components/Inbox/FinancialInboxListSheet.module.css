@@ -66,9 +66,9 @@
   /*
    * Floating lamp/piggy row is 16px + 57px = 73px on screen (+10% vs original 52),
    * plus a small buffer so feed does not hug the buttons.
-   * .conversationList uses zoom: 0.8, so pad in local coords: ~93 / 0.8 ≈ 116.
+   * Feed zoom lives on the inner content (not the scroller), so pad in screen px.
    */
-  --desk-header-h: 116px;
+  --desk-header-h: 93px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -86,7 +86,24 @@
   content: none;
 }
 
-/* Overlay fade removed — scroll mask on .conversationList handles soft edges. */
+/* Soft top fade as a fixed overlay — keeps mask/zoom off the scrolling layer. */
+.deskContent::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 148px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--desk-bg-page, #ffffff) 0,
+    var(--desk-bg-page, #ffffff) 72px,
+    rgba(255, 255, 255, 0) 148px
+  );
+}
+
 .deskTopFade {
   display: none;
 }
@@ -510,14 +527,18 @@
 }
 
 .activityContent .conversationList[data-earn-panel='true'] {
-  zoom: 1;
   /* Bottom clears AI FAB (~48px + 28px inset) with a slim gap. */
   padding: 92px 20px calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
+.activityContent .conversationList[data-earn-panel='true'] > :first-child {
+  zoom: 1;
+  width: 100%;
+}
+
 /* Extra top clear when the slim AI connected bar is pinned under the docks. */
 .activityContent .conversationList[data-ai-bar='true'] {
-  padding-top: calc(var(--desk-header-h, 105px) + 48px);
+  padding-top: calc(var(--desk-header-h, 93px) + 48px);
 }
 
 .activityContent .conversationList {
@@ -528,32 +549,12 @@
   bottom: 0;
   z-index: 1;
   /*
-   * Clear floating header chrome; soft edges via mask (no overlay behind buttons).
-   * Bottom pad is slim — AI lives in the header now, so the feed can sit on the floor.
+   * Clean scroller: no zoom/mask here (those kill WebKit scroll smoothness).
+   * Scale lives on the inner feed; top fade is deskContent::before.
    */
-  padding: var(--desk-header-h, 68px) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: var(--desk-header-h, 93px) 16px calc(24px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   background: var(--desk-bg-page, #ffffff);
-  zoom: 0.8;
-  /* Top: clear header band, then soft fade into feed. */
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 88px,
-    #000 148px,
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 88px,
-    #000 148px,
-    #000 100%
-  );
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
 }
 
 /* Routing desk: pin short feeds to the bottom (chat-style). Earn stays top-anchored. */
@@ -564,7 +565,9 @@
 
 .activityContent .conversationList:not([data-earn-panel='true']) > :first-child {
   margin-top: auto;
-  width: 100%;
+  /* zoom shrinks layout box — widen so the scaled feed still fills the scroller. */
+  width: 125%;
+  zoom: 0.8;
 }
 
 .activityContent::after {

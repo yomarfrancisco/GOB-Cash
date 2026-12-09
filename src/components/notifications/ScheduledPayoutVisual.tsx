@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useRef } from 'react'
 import type { ActivityItem } from '@/store/activity'
 import { formatDeskMajorZar } from '@/lib/desk/deskMoneyFormat'
+import { useVisibleNowMs } from '@/hooks/useVisibleNowMs'
 import styles from './ScheduledPayoutVisual.module.css'
 
 function formatCountdown(ms: number): string {
@@ -61,11 +62,8 @@ export function ScheduledPayoutVisual({
     (typeof item.createdAt === 'number' ? item.createdAt : Date.now())
   const sendAt = readMs(item, 'payoutSendAtMs') || liquidAt + 15 * 60 * 1000
 
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 250)
-    return () => window.clearInterval(id)
-  }, [])
+  const rootRef = useRef<HTMLDivElement>(null)
+  const nowMs = useVisibleNowMs(rootRef, 250)
 
   const remaining = Math.max(0, sendAt - nowMs)
   const span = Math.max(1, sendAt - liquidAt)
@@ -73,7 +71,7 @@ export function ScheduledPayoutVisual({
   const done = remaining <= 0
 
   return (
-    <div className={styles.root} aria-label="Scheduled payout">
+    <div ref={rootRef} className={styles.root} aria-label="Scheduled payout">
       <section className={styles.watch} aria-label="Liquid ZAR leaving at 09:15">
         <h3 className={styles.watchTitle}>Leaving at 09:15</h3>
         <div className={styles.miniCard}>

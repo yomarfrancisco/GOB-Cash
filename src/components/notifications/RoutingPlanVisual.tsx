@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, CircleDashed, Clock, Lightbulb } from 'lucide-react'
 import type { ActivityItem } from '@/store/activity'
+import { useVisibleNowMs } from '@/hooks/useVisibleNowMs'
 import {
   formatDeskMajorMzn,
   formatDeskMajorZar,
@@ -601,12 +602,8 @@ function RoutingPartsList({
  */
 export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
   const plan = item.routingPlan
-  const [nowMs, setNowMs] = useState(() => Date.now())
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 250)
-    return () => window.clearInterval(id)
-  }, [])
+  const rootRef = useRef<HTMLDivElement>(null)
+  const nowMs = useVisibleNowMs(rootRef, 250)
 
   if (!plan) return null
 
@@ -703,7 +700,7 @@ export function RoutingPlanVisual({ item }: { item: ActivityItem }) {
       : 'Planned from past settlements on this corridor.'
 
   return (
-    <div className={styles.root} aria-label="Arrival plan">
+    <div ref={rootRef} className={styles.root} aria-label="Arrival plan">
       <div className={styles.stackWrap}>
         <div className={styles.stack}>
           <div className={[styles.peek, styles.peekMzn].join(' ')} aria-hidden>

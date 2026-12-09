@@ -2095,13 +2095,19 @@ export function NotificationsList({
   ])
 
   // Settled + manual scroll: date focus + header speaker from the bubble on the focus line.
+  // Throttled — measuring every item every scroll frame was a main-thread hitch.
   useEffect(() => {
     const feed = listRootRef.current?.closest('[data-desk-feed]')
     if (!(feed instanceof HTMLElement)) return
 
     let frame = 0
-    const syncFromScroll = () => {
+    let lastSyncMs = 0
+    const SYNC_MIN_MS = 100
+    const syncFromScroll = (force = false) => {
       if (reveal.typingId || reveal.showDots) return
+      const now = performance.now()
+      if (!force && now - lastSyncMs < SYNC_MIN_MS) return
+      lastSyncMs = now
       const nodes = feed.querySelectorAll<HTMLElement>('[data-desk-item-at]')
       if (!nodes.length) return
       const feedRect = feed.getBoundingClientRect()
@@ -2110,13 +2116,14 @@ export function NotificationsList({
       let bestCycle: number | null = null
       let bestSpeaker: DeskAgent | null = null
       let bestDist = Number.POSITIVE_INFINITY
-      nodes.forEach((node) => {
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i]
         const rect = node.getBoundingClientRect()
         const mid = rect.top + rect.height / 2
         const dist = Math.abs(mid - focusY)
-        if (dist >= bestDist) return
+        if (dist >= bestDist) continue
         const at = Number(node.getAttribute('data-desk-item-at'))
-        if (!Number.isFinite(at)) return
+        if (!Number.isFinite(at)) continue
         const cycleRaw = node.getAttribute('data-desk-item-cycle')
         const cycle = cycleRaw ? Number(cycleRaw) : NaN
         const speakerRaw = node.getAttribute('data-desk-speaker')
@@ -2128,20 +2135,22 @@ export function NotificationsList({
         bestAt = at
         bestCycle = Number.isFinite(cycle) && cycle > 0 ? cycle : null
         bestSpeaker = speaker
-      })
+      }
       if (bestAt != null) setDeskFocus(bestAt, bestCycle)
       if (bestSpeaker) setActiveAgent(bestSpeaker)
     }
 
     const onScroll = () => {
       const distanceFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight
-      const atBottom = distanceFromBottom <= 48
-      bottomPinnedRef.current = atBottom
-      if (frame) cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(syncFromScroll)
+      bottomPinnedRef.current = distanceFromBottom <= 48
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        syncFromScroll(false)
+      })
     }
     feed.addEventListener('scroll', onScroll, { passive: true })
-    syncFromScroll()
+    syncFromScroll(true)
     onScroll()
     return () => {
       feed.removeEventListener('scroll', onScroll)
