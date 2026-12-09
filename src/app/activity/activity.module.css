@@ -33,7 +33,7 @@
 }
 
 .deskFeed {
-  /* Slim trail — list padding already clears the AI FAB. */
+  /* Slim trail under the last post. */
   padding-bottom: 8px;
   margin-top: 0;
 }

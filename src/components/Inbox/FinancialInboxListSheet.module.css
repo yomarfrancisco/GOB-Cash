@@ -529,14 +529,13 @@
   z-index: 1;
   /*
    * Clear floating header chrome; soft edges via mask (no overlay behind buttons).
-   * Bottom pad is in zoomed coords (zoom 0.8); FAB is outside that layer —
-   * 112px ≈ ~90px on screen so the last post sits just above the AI icons.
+   * Bottom pad is slim — AI lives in the header now, so the feed can sit on the floor.
    */
-  padding: var(--desk-header-h, 68px) 16px calc(112px + env(safe-area-inset-bottom, 0px));
+  padding: var(--desk-header-h, 68px) 16px calc(24px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   background: var(--desk-bg-page, #ffffff);
   zoom: 0.8;
-  /* Top: clear header band, then soft fade into feed. No bottom fade (AI FAB sits there). */
+  /* Top: clear header band, then soft fade into feed. */
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,
@@ -555,6 +554,17 @@
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
+}
+
+/* Routing desk: pin short feeds to the bottom (chat-style). Earn stays top-anchored. */
+.activityContent .conversationList:not([data-earn-panel='true']) {
+  display: flex;
+  flex-direction: column;
+}
+
+.activityContent .conversationList:not([data-earn-panel='true']) > :first-child {
+  margin-top: auto;
+  width: 100%;
 }
 
 .activityContent::after {
