@@ -15,7 +15,7 @@ Mobile-first Next.js client plus Cloud Functions for:
 - **Routing desk** — MZN / ZAR inventory, live sell Mt/R, multi-part settlement plans, bank-rail payouts, desk AI feed
 - **Phantom desk** — Rewards + USDC vault, rate panel, Phantom SIWS / agent pairing
 - **Auth & profiles** — invite-gated phone / WhatsApp sign-in, payout accounts, activity timeline
-- **Agent surfaces** — public MCP / OAuth connectors for desk and vault agents (`mozpaga.xyz`)
+- **Agent surfaces** — one unified MCP (`/api/paga/mcp`) with scope-gated corridor + vault tools; desk/vault REST twins remain
 
 ## Stack
 

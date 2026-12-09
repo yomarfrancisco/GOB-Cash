@@ -103,7 +103,7 @@ export function AiOfferMessage() {
           </div>
         </div>
         <p className={activity.activityBody}>
-          Ask it about your rates and payments. Paste into ChatGPT or Claude.
+          Ask it about your rates and payments. Paste into Cursor, OpenClaw or Claude.
         </p>
         <div className={styles.panel}>
           <div className={styles.panelTop}>
@@ -112,7 +112,7 @@ export function AiOfferMessage() {
               <p className={styles.panelHint}>Connected to {connectedName}</p>
             ) : (
               <p className={styles.panelHint}>
-                Paste the prompt into ChatGPT or Claude.
+                Paste the prompt into Cursor, OpenClaw or Claude.
               </p>
             )}
             {connected ? <span className={styles.connectedPill}>Connected</span> : null}

@@ -1,55 +1,63 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-const MCP_URL =
-  process.env.DESK_CHATGPT_MCP_URL ||
-  'https://us-central1-gobankless-dev.cloudfunctions.net/desk_chatgptActions/mcp'
+/**
+ * Legacy desk MCP URL — proxies to the unified PAGA MCP so one install works
+ * whether the host was given /api/desk/mcp or /api/paga/mcp.
+ */
+const UNIFIED = 'https://www.mozpaga.xyz/api/paga/mcp'
+
+function corsHeaders() {
+  return {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers':
+      'Authorization, Content-Type, Accept, Idempotency-Key, Mcp-Session-Id',
+  }
+}
 
 export async function OPTIONS() {
-  return new NextResponse(null, {
-    status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Session-Id',
-    },
-  })
+  return new NextResponse(null, { status: 204, headers: corsHeaders() })
 }
 
 export async function GET() {
   return NextResponse.json(
-    { error: 'Use POST for MCP JSON-RPC (Streamable HTTP)' },
     {
-      status: 405,
-      headers: {
-        Allow: 'POST',
-        'Access-Control-Allow-Origin': '*',
-      },
-    }
+      ok: true,
+      service: 'paga-unified-agent',
+      successor: UNIFIED,
+      note: 'Desk MCP URL aliases the unified server. Prefer registering ' + UNIFIED,
+    },
+    { headers: corsHeaders() }
   )
 }
 
-/** Proxy Streamable HTTP MCP to Firebase so ChatGPT can use mozpaga.xyz. */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.text()
-    const res = await fetch(MCP_URL, {
-      method: 'POST',
-      headers: {
-        'content-type': req.headers.get('content-type') || 'application/json',
-        accept: req.headers.get('accept') || 'application/json',
-      },
-      body,
-      cache: 'no-store',
-    })
+    const res = await fetch(
+      process.env.PAGA_UNIFIED_MCP_URL ||
+        `${req.nextUrl.origin}/api/paga/mcp`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': req.headers.get('content-type') || 'application/json',
+          accept: req.headers.get('accept') || 'application/json',
+          authorization: req.headers.get('authorization') || '',
+          'idempotency-key': req.headers.get('idempotency-key') || '',
+        },
+        body,
+        cache: 'no-store',
+      }
+    )
     const text = await res.text()
     return new NextResponse(text, {
       status: res.status,
       headers: {
         'content-type': res.headers.get('content-type') || 'application/json',
-        'Access-Control-Allow-Origin': '*',
+        ...corsHeaders(),
       },
     })
   } catch {
-    return NextResponse.json({ error: 'MCP proxy unavailable' }, { status: 502 })
+    return NextResponse.json({ error: 'MCP proxy unavailable' }, { status: 502, headers: corsHeaders() })
   }
 }

@@ -101,7 +101,7 @@ export async function copyVaultAiPrompt(opts?: {
       useNotificationStore.getState().pushNotification({
         kind: 'payment_sent',
         title: 'Prompt copied',
-        body: 'Paste into Cursor, OpenClaw or Claude Code.',
+        body: 'Paste into Cursor, OpenClaw or Claude.',
         skipActivityStore: true,
         actor: { type: 'system', name: 'PAGA' },
       })

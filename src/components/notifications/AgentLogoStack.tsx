@@ -5,6 +5,7 @@ import type { AiClientKind } from '@/lib/desk/aiClientKind'
 import styles from './AgentLogoStack.module.css'
 
 type StackSize = 'md' | 'sm'
+/** @deprecated Both desks use the same Cursor + OpenClaw + Claude stack. */
 export type AgentLogoVariant = 'desk' | 'vault'
 
 const STACK: Record<StackSize, { tile: number; overlap: number; containScale: number }> = {
@@ -12,128 +13,80 @@ const STACK: Record<StackSize, { tile: number; overlap: number; containScale: nu
   sm: { tile: 22, overlap: 10, containScale: 0.72 },
 }
 
-/** Desk = ChatGPT + Claude. Vault = Cursor + OpenClaw + Claude Code. */
+/** Same three logos on Routing and Phantom: Cursor, OpenClaw, Claude. */
 export function AgentLogoStack({
   size = 'md',
-  variant = 'desk',
+  variant: _variant = 'desk',
 }: {
   size?: StackSize
   variant?: AgentLogoVariant
 }) {
+  void _variant
   const s = STACK[size]
   const radius = Math.round(s.tile * 0.26)
-  const desk = variant === 'desk'
 
   return (
     <span
       className={styles.logoStack}
       style={{ height: s.tile }}
-      aria-label={
-        desk
-          ? 'Works with ChatGPT or Claude'
-          : 'Works with Cursor, OpenClaw or Claude Code'
-      }
+      aria-label="Works with Cursor, OpenClaw or Claude"
     >
-      {desk ? (
-        <>
-          <span
-            className={`${styles.logoTile} ${styles.logoChatgpt}`}
-            style={{
-              zIndex: 2,
-              width: s.tile,
-              height: s.tile,
-              borderRadius: radius,
-            }}
-          >
-            <Image
-              src="/assets/agents/chatgpt.jpg"
-              alt=""
-              width={Math.round(s.tile * s.containScale)}
-              height={Math.round(s.tile * s.containScale)}
-              className={styles.logoChatgptImg}
-              unoptimized
-            />
-          </span>
-          <span
-            className={`${styles.logoTile} ${styles.logoOverlap}`}
-            style={{
-              zIndex: 1,
-              width: s.tile,
-              height: s.tile,
-              borderRadius: radius,
-              marginLeft: -s.overlap,
-            }}
-          >
-            <Image
-              src="/assets/agents/claude.png"
-              alt=""
-              width={s.tile}
-              height={s.tile}
-              className={styles.logoImg}
-              unoptimized
-            />
-          </span>
-        </>
-      ) : (
-        <>
-          <span
-            className={styles.logoTile}
-            style={{
-              zIndex: 3,
-              width: s.tile,
-              height: s.tile,
-              borderRadius: radius,
-            }}
-          >
-            <Image
-              src="/assets/agents/cursor.png"
-              alt=""
-              width={s.tile}
-              height={s.tile}
-              className={styles.logoImg}
-              unoptimized
-            />
-          </span>
-          <span
-            className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoOpenclaw}`}
-            style={{
-              zIndex: 2,
-              width: s.tile,
-              height: s.tile,
-              borderRadius: radius,
-              marginLeft: -s.overlap,
-            }}
-          >
-            <Image
-              src="/assets/agents/logo-openclaw.png"
-              alt=""
-              width={s.tile}
-              height={s.tile}
-              className={styles.logoImg}
-              unoptimized
-            />
-          </span>
-          <span
-            className={`${styles.logoTile} ${styles.logoOverlap}`}
-            style={{
-              zIndex: 1,
-              width: s.tile,
-              height: s.tile,
-              borderRadius: radius,
-              marginLeft: -s.overlap,
-            }}
-          >
-            <Image
-              src="/assets/agents/claude.png"
-              alt=""
-              width={s.tile}
-              height={s.tile}
-              className={styles.logoImg}
-              unoptimized
-            />
-          </span>
-        </>
-      )}
+      <span
+        className={styles.logoTile}
+        style={{
+          zIndex: 3,
+          width: s.tile,
+          height: s.tile,
+          borderRadius: radius,
+        }}
+      >
+        <Image
+          src="/assets/agents/cursor.png"
+          alt=""
+          width={s.tile}
+          height={s.tile}
+          className={styles.logoImg}
+          unoptimized
+        />
+      </span>
+      <span
+        className={`${styles.logoTile} ${styles.logoOverlap} ${styles.logoOpenclaw}`}
+        style={{
+          zIndex: 2,
+          width: s.tile,
+          height: s.tile,
+          borderRadius: radius,
+          marginLeft: -s.overlap,
+        }}
+      >
+        <Image
+          src="/assets/agents/logo-openclaw.png"
+          alt=""
+          width={s.tile}
+          height={s.tile}
+          className={styles.logoImg}
+          unoptimized
+        />
+      </span>
+      <span
+        className={`${styles.logoTile} ${styles.logoOverlap}`}
+        style={{
+          zIndex: 1,
+          width: s.tile,
+          height: s.tile,
+          borderRadius: radius,
+          marginLeft: -s.overlap,
+        }}
+      >
+        <Image
+          src="/assets/agents/claude.png"
+          alt=""
+          width={s.tile}
+          height={s.tile}
+          className={styles.logoImg}
+          unoptimized
+        />
+      </span>
     </span>
   )
 }

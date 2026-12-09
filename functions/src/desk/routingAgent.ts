@@ -184,7 +184,7 @@ async function loadLinkedBanks(uid: string): Promise<DeskLinkedBank[]> {
   return banks
 }
 
-/** Create / refresh a 15-minute pairing code + copyable prompt. */
+/** Create / refresh a 15-minute pairing code + copyable prompt (unified MCP). */
 export const desk_createAgentPairing = functions
   .region('us-central1')
   .https.onCall(async (_data, context) => {
@@ -192,59 +192,21 @@ export const desk_createAgentPairing = functions
     if (!context.auth?.uid) {
       throw new functions.https.HttpsError('unauthenticated', 'Sign in required')
     }
-    const uid = context.auth.uid
-    const code = randomCode()
-    const codeHash = hashSecret(code)
-    const now = Date.now()
-    const expiresAtMs = now + PAIRING_TTL_MS
-
-    const existing = await agentRef(uid).get()
-    const existingStatus = String(existing.data()?.status || 'none')
-    if (existingStatus === 'active' || existingStatus === 'paused') {
-      throw new functions.https.HttpsError(
-        'failed-precondition',
-        'An AI is already connected. Disconnect it before pairing a new one.'
-      )
-    }
-
-    const prevHash = existing.data()?.pairingCodeHash
-    if (prevHash) {
-      await db()
-        .collection('deskAgentPairings')
-        .doc(String(prevHash))
-        .delete()
-        .catch(() => undefined)
-    }
-
-    const mandate = asMandate(existing.data()?.mandate)
-    await db().collection('deskAgentPairings').doc(codeHash).set({
-      uid,
-      expiresAtMs,
-      createdAtMs: now,
+    const { createOrUpgradeUnifiedPairing } = await import('../paga/unifiedAgentCore')
+    const out = await createOrUpgradeUnifiedPairing({
+      uid: context.auth.uid,
+      focus: 'routing',
     })
-
-    const agentDoc = {
-      status: 'waiting',
-      name: null,
-      keySuffix: null,
-      keyHash: null,
-      pairingCodeHash: codeHash,
-      pairingExpiresAtMs: expiresAtMs,
-      lastActionText: null,
-      lastActionAtMs: null,
-      mandate,
-      updatedAtMs: now,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    }
-    await agentRef(uid).set(agentDoc, { merge: true })
-
     return {
       ok: true,
-      code,
-      prompt: buildPrompt(code),
-      expiresAtMs,
-      agent: publicAgent(agentDoc),
+      code: out.code,
+      prompt: out.prompt,
+      expiresAtMs: out.expiresAtMs,
+      upgraded: out.upgraded,
+      scopes: out.scopes,
+      agent: out.agent,
       httpUrl: DESK_PUBLIC_HTTP_BASE,
+      mcpUrl: 'https://www.mozpaga.xyz/api/paga/mcp',
     }
   })
 
@@ -376,7 +338,9 @@ async function resolveAgentFromApiKey(
   }
 
   const keyHash = hashSecret(key)
-  const keySnap = await db().collection('deskAgentKeys').doc(keyHash).get()
+  let keySnap = await db().collection('pagaAgentKeys').doc(keyHash).get()
+  if (!keySnap.exists) keySnap = await db().collection('deskAgentKeys').doc(keyHash).get()
+  if (!keySnap.exists) keySnap = await db().collection('agentKeys').doc(keyHash).get()
   if (!keySnap.exists) {
     throw Object.assign(new Error('Invalid agent key'), { status: 401 })
   }
@@ -387,8 +351,15 @@ async function resolveAgentFromApiKey(
   if (String(keySnap.data()?.status || '') === 'revoked') {
     throw Object.assign(new Error('Agent key revoked'), { status: 401 })
   }
-  const agentSnap = await agentRef(uid).get()
-  return { uid, agent: agentSnap.data() || {}, authMode: 'pair' }
+  // Prefer unified agent doc; fall back to desk.
+  const pagaSnap = await db().collection('users').doc(uid).collection('paga').doc('agent').get()
+  const agentSnap = pagaSnap.exists ? pagaSnap : await agentRef(uid).get()
+  const agent = agentSnap.data() || {}
+  // Corridor tools use desk mandate shape.
+  if (agent.deskMandate && !agent.mandate) {
+    agent.mandate = agent.deskMandate
+  }
+  return { uid, agent, authMode: 'pair' }
 }
 
 export type DeskToolResult = { status: number; json: Record<string, unknown> }
@@ -411,89 +382,10 @@ export async function executeDeskRoutingTool(params: {
 
   try {
     if (tool === 'pair' || tool === 'exchange_pairing') {
+      const { exchangeUnifiedPairing } = await import('../paga/unifiedAgentCore')
       const code = String(body.code || body.pairing_code || '').trim().toUpperCase()
       const name = String(body.name || body.agent_name || 'Routing AI').slice(0, 64)
-      if (!code) return { status: 400, json: { error: 'pairing code required' } }
-
-      const codeHash = hashSecret(code)
-      const pairingRef = db().collection('deskAgentPairings').doc(codeHash)
-      const pairingSnap = await pairingRef.get()
-      if (!pairingSnap.exists) {
-        return { status: 400, json: { error: 'Invalid or used pairing code' } }
-      }
-      const pairing = pairingSnap.data() || {}
-      const expiresAtMs = Number(pairing.expiresAtMs) || 0
-      if (Date.now() > expiresAtMs) {
-        await pairingRef.delete().catch(() => undefined)
-        return { status: 400, json: { error: 'Pairing code expired' } }
-      }
-      const uid = String(pairing.uid || '')
-      if (!uid) return { status: 400, json: { error: 'Invalid pairing code' } }
-
-      const apiKey = randomApiKey()
-      const keyHash = hashSecret(apiKey)
-      const keySuffix = apiKey.slice(-4)
-      const now = Date.now()
-      const agentSnap = await agentRef(uid).get()
-      const mandate = asMandate(agentSnap.data()?.mandate)
-      const nameLower = name.toLowerCase()
-      const clientKind =
-        nameLower.includes('claude') || nameLower.includes('anthropic')
-          ? 'claude'
-          : nameLower.includes('cursor')
-            ? 'cursor'
-            : nameLower.includes('chatgpt') ||
-                nameLower.includes('openai') ||
-                /\bgpt\b/.test(nameLower)
-              ? 'chatgpt'
-              : 'unknown'
-
-      await db().runTransaction(async (tx) => {
-        const fresh = await tx.get(pairingRef)
-        if (!fresh.exists) throw new Error('Pairing already used')
-        tx.delete(pairingRef)
-        tx.set(
-          agentRef(uid),
-          {
-            status: 'active',
-            name,
-            clientKind,
-            keySuffix,
-            keyHash,
-            pairingCodeHash: null,
-            pairingExpiresAtMs: null,
-            mandate,
-            connectedAtMs: now,
-            lastActionText: 'paired',
-            lastActionAtMs: now,
-            updatedAtMs: now,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        )
-        tx.set(db().collection('deskAgentKeys').doc(keyHash), {
-          uid,
-          status: 'active',
-          name,
-          clientKind,
-          createdAtMs: now,
-        })
-      })
-
-      return {
-        status: 200,
-        json: {
-          ok: true,
-          api_key: apiKey,
-          agent_name: name,
-          mandate,
-          http_url: DESK_PUBLIC_HTTP_BASE,
-          chatgpt_openapi_url: CHATGPT_PUBLIC_OPENAPI_URL,
-          chatgpt_mcp_url: CHATGPT_PUBLIC_MCP_URL,
-          note:
-            'Store api_key. Prefer www.mozpaga.xyz. Pass api_key in each tool body (MCP/Actions) or Bearer on HTTP.',
-        },
-      }
+      return exchangeUnifiedPairing({ code, name })
     }
 
     const token =
@@ -513,15 +405,22 @@ export async function executeDeskRoutingTool(params: {
     }
 
     if (tool === 'get_mandate') {
+      const { computeScopes } = await import('../paga/unifiedAgentCore')
+      const scopes = computeScopes(agent)
       return {
         status: 200,
         json: {
           ok: true,
           mandate,
+          desk_mandate: mandate,
+          vault_mandate: agent.vaultMandate || null,
+          scopes,
           status: agent.status,
           name: agent.name,
           authMode,
           holdConvertEnabled: deskAiHoldConvertEnabled(),
+          mcp_server: 'https://www.mozpaga.xyz/api/paga/mcp',
+          note: 'Payouts disabled. USDC tools appear when scopes include vault.allocate.',
         },
       }
     }

@@ -438,67 +438,32 @@ function checkSupplyAgainstMandate(mandate: Mandate, amountUsdc: number) {
   }
 }
 
-/** Create / refresh a 15-minute pairing code and return the copyable prompt. */
+/** Create / upgrade unified pairing with Phantom-focused prompt (same MCP as routing). */
 export const vault_createAgentPairing = functions
   .region('us-central1')
   .https.onCall(async (_data, context) => {
     if (!context.auth?.uid) {
       throw new functions.https.HttpsError('unauthenticated', 'Sign in required')
     }
+    const { createOrUpgradeUnifiedPairing, resolveSupplyWallet: resolveWallet } = await import(
+      '../paga/unifiedAgentCore'
+    )
     const uid = context.auth.uid
-    const wallet = (await resolveSupplyWallet(uid)) || ''
-    const code = randomCode()
-    const codeHash = hashSecret(code)
-    const now = Date.now()
-    const expiresAtMs = now + PAIRING_TTL_MS
-
-    const existing = await agentRef(uid).get()
-    const existingStatus = String(existing.data()?.status || 'none')
-    if (existingStatus === 'active' || existingStatus === 'paused') {
-      throw new functions.https.HttpsError(
-        'failed-precondition',
-        'An agent is already connected. Revoke it before pairing a new one.'
-      )
-    }
-
-    // Clear any previous pairing index for this user (best-effort).
-    const prevHash = existing.data()?.pairingCodeHash
-    if (prevHash) {
-      await db().collection('agentPairings').doc(String(prevHash)).delete().catch(() => undefined)
-    }
-
-    const mandate = asMandate(existing.data()?.mandate, wallet || null)
-    if (wallet) mandate.redeemToWallet = wallet
-
-    await db().collection('agentPairings').doc(codeHash).set({
+    const wallet = (await resolveWallet(uid)) || ''
+    const out = await createOrUpgradeUnifiedPairing({
       uid,
-      expiresAtMs,
-      redeemToWallet: wallet || null,
-      createdAtMs: now,
+      focus: 'phantom',
     })
-
-    const agentDoc = {
-      status: 'waiting',
-      name: null,
-      keySuffix: null,
-      keyHash: null,
-      pairingCodeHash: codeHash,
-      pairingExpiresAtMs: expiresAtMs,
-      lastActionText: null,
-      lastActionAtMs: null,
-      mandate,
-      updatedAtMs: now,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    }
-    await agentRef(uid).set(agentDoc, { merge: true })
-
     return {
       ok: true,
-      code,
-      prompt: buildPrompt(code, wallet || '{WALLET}'),
-      expiresAtMs,
+      code: out.code,
+      prompt: out.prompt,
+      expiresAtMs: out.expiresAtMs,
+      upgraded: out.upgraded,
+      scopes: out.scopes,
       wallet,
-      agent: publicAgent(agentDoc),
+      agent: out.agent,
+      mcpUrl: 'https://www.mozpaga.xyz/api/paga/mcp',
     }
   })
 
@@ -854,7 +819,9 @@ async function resolveAgentFromBearer(
   }
 
   const keyHash = hashSecret(key)
-  const keySnap = await db().collection('agentKeys').doc(keyHash).get()
+  let keySnap = await db().collection('pagaAgentKeys').doc(keyHash).get()
+  if (!keySnap.exists) keySnap = await db().collection('agentKeys').doc(keyHash).get()
+  if (!keySnap.exists) keySnap = await db().collection('deskAgentKeys').doc(keyHash).get()
   if (!keySnap.exists) {
     throw Object.assign(new Error('Invalid agent key'), { status: 401 })
   }
@@ -862,11 +829,22 @@ async function resolveAgentFromBearer(
   if (!uid) {
     throw Object.assign(new Error('Invalid agent key'), { status: 401 })
   }
-  const agentSnap = await agentRef(uid).get()
-  if (!agentSnap.exists || String(agentSnap.data()?.keyHash) !== keyHash) {
+  if (String(keySnap.data()?.status || '') === 'revoked') {
     throw Object.assign(new Error('Agent key revoked'), { status: 401 })
   }
-  return { uid, agent: agentSnap.data() || {}, authMode: 'pair' }
+  const pagaSnap = await db().collection('users').doc(uid).collection('paga').doc('agent').get()
+  let agentSnap = pagaSnap.exists ? pagaSnap : await agentRef(uid).get()
+  const agent = { ...(agentSnap.data() || {}) }
+  // Vault tools expect mandate on agent.mandate
+  if (agent.vaultMandate && !agent.mandate) {
+    agent.mandate = agent.vaultMandate
+  }
+  // Allow unified keys that were mirrored (keyHash may match paga or vault doc).
+  const storedHash = agent.keyHash == null ? null : String(agent.keyHash)
+  if (storedHash && storedHash !== keyHash) {
+    throw Object.assign(new Error('Agent key revoked'), { status: 401 })
+  }
+  return { uid, agent, authMode: 'pair' }
 }
 
 const OAUTH_READ_TOOLS = new Set([
@@ -925,89 +903,18 @@ export const vault_mcpEarnAgent = functions
       }
       const tool = String(body.tool || body.method || req.query.tool || '').replace(/^tools\//, '')
 
-      // Pairing: exchange single-use code for scoped API key (no prior Bearer).
+      // Pairing: exchange single-use code for scoped API key (unified MCP).
       if (tool === 'pair' || tool === 'exchange_pairing') {
+        const { exchangeUnifiedPairing } = await import('../paga/unifiedAgentCore')
         const code = String(body.code || body.pairing_code || '').trim().toUpperCase()
         const name = String(body.name || body.agent_name || 'Treasury bot').slice(0, 64)
-        if (!code) {
-          res.status(400).json({ error: 'pairing code required' })
-          return
-        }
-        const codeHash = hashSecret(code)
-        const pairingRef = db().collection('agentPairings').doc(codeHash)
-        const pairingSnap = await pairingRef.get()
-        if (!pairingSnap.exists) {
-          res.status(400).json({ error: 'Invalid or used pairing code' })
-          return
-        }
-        const pairing = pairingSnap.data() || {}
-        const expiresAtMs = Number(pairing.expiresAtMs) || 0
-        if (Date.now() > expiresAtMs) {
-          await pairingRef.delete().catch(() => undefined)
-          res.status(400).json({ error: 'Pairing code expired' })
-          return
-        }
-        const uid = String(pairing.uid || '')
-        if (!uid) {
-          res.status(400).json({ error: 'Invalid pairing code' })
-          return
-        }
-
-        const apiKey = randomApiKey()
-        const keyHash = hashSecret(apiKey)
-        const keySuffix = apiKey.slice(-4)
-        const now = Date.now()
-        const wallet =
-          pairing.redeemToWallet == null
-            ? (await resolveSupplyWallet(uid)) || null
-            : String(pairing.redeemToWallet)
-
-        const agentSnap = await agentRef(uid).get()
-        const mandate = asMandate(agentSnap.data()?.mandate, wallet)
-        mandate.redeemToWallet = wallet
-
-        await db().runTransaction(async (tx) => {
-          const fresh = await tx.get(pairingRef)
-          if (!fresh.exists) throw new Error('Pairing already used')
-          tx.delete(pairingRef)
-          tx.set(
-            agentRef(uid),
-            {
-              status: 'active',
-              name,
-              keySuffix,
-              keyHash,
-              pairingCodeHash: null,
-              pairingExpiresAtMs: null,
-              mandate,
-              lastActionText: 'paired',
-              lastActionAtMs: now,
-              updatedAtMs: now,
-              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            },
-            { merge: true }
-          )
-          tx.set(db().collection('agentKeys').doc(keyHash), {
-            uid,
-            status: 'active',
-            name,
-            createdAtMs: now,
-          })
-        })
-
-        res.status(200).json({
-          ok: true,
-          api_key: apiKey,
-          agent_name: name,
-          mandate,
-          mcp_server: MCP_URL_PUBLIC,
-          rest_base: REST_URL_PUBLIC,
-          openapi: OPENAPI_URL_PUBLIC,
+        const out = await exchangeUnifiedPairing({ code, name })
+        res.status(out.status).json({
+          ...out.json,
           treasury: VAULT_USDC_TREASURY,
           mint: VAULT_USDC_MINT,
           fundFirst:
             'Tell the human the treasury address and call deposit_instructions for solanaPayUrl before expecting a funded position.',
-          note: 'Store api_key securely. Same key for MCP and REST. Authorization: Bearer <api_key>.',
         })
         return
       }
@@ -1026,6 +933,57 @@ export const vault_mcpEarnAgent = functions
           authMode: 'oauth',
         })
         return
+      }
+
+      // Server-side token scope: USDC allocation tools need vault.allocate.
+      // register_agent_wallet stays allowed so a corridor pairing can unlock capital.
+      const ALLOCATE_TOOLS = new Set([
+        'deposit_instructions',
+        'create_deposit_intent',
+        'supply',
+        'commit_to_cycle',
+        'request_withdrawal',
+        'request_redemption',
+        'cancel_offer',
+        'get_capacity',
+        'get_utilization',
+        'get_position',
+        'get_terms',
+        'get_vault_terms',
+        'get_risk_disclosure',
+        'get_risk',
+        'get_withdrawal_status',
+        'get_withdrawals',
+        'get_withdrawal',
+        'get_cycle_history',
+        'get_cycle_risk',
+        'get_opportunity',
+        'get_data_catalog',
+        'get_float_series',
+        'get_market_risk',
+      ])
+      if (authMode === 'pair' && ALLOCATE_TOOLS.has(tool)) {
+        const {
+          computeScopes,
+          SCOPE_VAULT_ALLOCATE,
+          resolveUnifiedApiKey,
+        } = await import('../paga/unifiedAgentCore')
+        let keyScopes = computeScopes(agent)
+        const header = String(req.get('authorization') || '')
+        const match = header.match(/^Bearer\s+(.+)$/i)
+        if (match?.[1]) {
+          const resolved = await resolveUnifiedApiKey(match[1])
+          if (resolved?.scopes?.length) keyScopes = resolved.scopes
+        }
+        if (!keyScopes.includes(SCOPE_VAULT_ALLOCATE)) {
+          res.status(403).json({
+            ok: false,
+            error:
+              'vault.allocate scope required. Approve a wallet and activate a capital mandate on this pairing (no new install).',
+            scopes: keyScopes,
+          })
+          return
+        }
       }
 
       if (tool === 'get_mandate') {
@@ -1221,27 +1179,41 @@ export const vault_mcpEarnAgent = functions
         })
         await assertWalletCleared(address)
         const now = Date.now()
-        await agentRef(uid).set(
-          {
-            agentWallet: address,
-            agentWalletRegisteredAtMs: now,
-            pendingSiws: admin.firestore.FieldValue.delete(),
-            lastActionText: 'registered_agent_wallet',
-            lastActionAtMs: now,
-            updatedAtMs: now,
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            mandate: {
-              ...mandate,
-              // Prefer agent wallet as redeem target when registering.
-              redeemToWallet: address,
-            },
-          },
-          { merge: true }
-        )
+        const vaultMandateNext = {
+          maxAllocationUsdc: Math.max(0, Number(mandate.maxAllocationUsdc) || 5000),
+          corridors: Array.isArray(mandate.corridors) && mandate.corridors.length
+            ? mandate.corridors.map(String)
+            : ['MZN_ZAR'],
+          minReturnPct: Math.max(0, Number(mandate.minReturnPct) || 2.5),
+          maxCommitmentHours: Math.max(1, Number(mandate.maxCommitmentHours) || 48),
+          redeemToWallet: address,
+        }
+        const walletPatch = {
+          agentWallet: address,
+          agentWalletRegisteredAtMs: now,
+          pendingSiws: admin.firestore.FieldValue.delete(),
+          lastActionText: 'registered_agent_wallet',
+          lastActionAtMs: now,
+          updatedAtMs: now,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          mandate: vaultMandateNext,
+          vaultMandate: vaultMandateNext,
+          capitalRole: 'provider',
+        }
+        await agentRef(uid).set(walletPatch, { merge: true })
+        await db()
+          .collection('users')
+          .doc(uid)
+          .collection('paga')
+          .doc('agent')
+          .set(walletPatch, { merge: true })
+        const { refreshUnifiedKeyScopes } = await import('../paga/unifiedAgentCore')
+        const scopes = await refreshUnifiedKeyScopes(uid)
         const next = await agentRef(uid).get()
         res.status(200).json({
           ok: true,
           agentWallet: address,
+          scopes,
           agent: publicAgent(next.data()),
         })
         return
