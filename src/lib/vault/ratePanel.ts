@@ -25,7 +25,10 @@ import {
   buildTodayChartSeries,
   type TodayUsePoint,
 } from '@/lib/vault/rateChartSeries'
+import { VAULT_HISTORY_UI_VEIL } from '@/lib/vault/historyUiVeil'
 import type { VaultPosition } from '@/store/vault'
+
+export { VAULT_HISTORY_UI_VEIL } from '@/lib/vault/historyUiVeil'
 
 export const RATE_PANEL_MIN_USDC = LIQUIDITY_MIN_USDC
 export const RATE_PANEL_LATE_BUMP_PCT = LIQUIDITY_LATE_BUMP_PCT
@@ -182,14 +185,17 @@ export function resolveHistoryForPanel(
   nowMs: number,
   liveHistory: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
 ): RatePanelHistoryDay[] {
+  void liveHistory
+  // Veil on: always hypothesized calm AR(1) month (board 43.5).
+  if (VAULT_HISTORY_UI_VEIL) {
+    return buildCalm30dSeries(nowMs, 30)
+  }
+
   const calm = buildCalm30dSeries(nowMs, 30)
   const plausible = liveHistory.filter((h) => {
     const r = Number(h.cycleReturnPct)
     return Number.isFinite(r) && r > 0 && r < 3
   })
-  // Sparse / short live books used to replace the whole series once ≥7 days
-  // existed — that drew a flat week-long line. Keep the 30-day calm frame and
-  // overlay live prints only on days we actually have (same idea as Cycle pad).
   if (plausible.length === 0) return calm
 
   const byDay = new Map<string, (typeof plausible)[number]>()

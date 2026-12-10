@@ -7,6 +7,7 @@ import {
   noteLiveOpsCycleWindow,
   DELIVERY_NOTE,
 } from '@/lib/vault/deliveryNote'
+import { VAULT_HISTORY_UI_VEIL } from '@/lib/vault/historyUiVeil'
 import { sastParts } from '@/lib/routing/routingTime'
 
 export const CYCLE_TARGET_HOURS = 24
@@ -317,8 +318,8 @@ export type RawCycleHint = {
 
 /**
  * Pad sparse desk history to ~30 days with the varied on-time placeholder
- * series (Part 38 seed hours). A constant 23.5 h pad made older bars look flat
- * once any live rows existed. Missing rows ≠ failure — still assumed on time.
+ * series (Part 38 seed hours). Used after the history UI veil is lifted.
+ * Missing rows ≠ failure — still assumed on time.
  */
 export function padCompletedCycles(
   real: CompletedCycle[],
@@ -330,7 +331,6 @@ export function padCompletedCycles(
   return frame.map((ph) => {
     const existing = byDate.get(ph.date)
     if (existing) return existing
-    // Keep visual variation from the seed series; never invent a late without evidence.
     const hours = Math.min(ph.hours, CYCLE_TARGET_HOURS)
     return {
       date: ph.date,
@@ -346,6 +346,12 @@ export function resolveCompletedCycles(
   nowMs: number,
   hints: RawCycleHint[]
 ): CompletedCycle[] {
+  // Veil on: hypothesized Part 38 bars only. Live hints still fetched/recorded.
+  if (VAULT_HISTORY_UI_VEIL) {
+    void hints
+    return placeholderCompletedCycles(nowMs, 30)
+  }
+
   const fromHints: CompletedCycle[] = []
   for (const h of hints) {
     const date = String(h.cycleDay || '').trim()
