@@ -19,7 +19,7 @@
 
 ## Private path (unchanged)
 
-Copy-prompt pairing remains at `https://www.mozpaga.xyz/api/desk/mcp` (api_key). Do **not** submit that URL to the directory.
+Copy-prompt pairing uses the unified MCP at `https://www.mozpaga.xyz/api/paga/mcp` with `https://www.mozpaga.xyz/api/paga/pair` (api_key). Legacy `/api/desk/mcp` and `/api/vault/mcp` alias that server. Do **not** submit the private MCP URL to the directory.
 
 ## Portal steps (short)
 

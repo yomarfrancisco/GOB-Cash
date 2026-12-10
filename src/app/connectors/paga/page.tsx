@@ -78,9 +78,11 @@ export default function PagaConnectorDocsPage() {
 
       <h2 style={h2}>Private / advanced</h2>
       <p style={body}>
-        Operators who need the Copy-prompt flow (pairing code) can still use the private desk MCP at{' '}
-        <code>https://www.mozpaga.xyz/api/desk/mcp</code>. That path stays invite-style and is
-        separate from this directory listing.
+        Operators who need the Copy-prompt flow (pairing code) should use the unified private MCP at{' '}
+        <code>https://www.mozpaga.xyz/api/paga/mcp</code> (pair via{' '}
+        <code>https://www.mozpaga.xyz/api/paga/pair</code>). That path stays invite-style and is
+        separate from this directory listing. Legacy aliases{' '}
+        <code>/api/desk/mcp</code> and <code>/api/vault/mcp</code> still resolve to the same server.
       </p>
 
       <h2 style={h2}>Privacy</h2>
