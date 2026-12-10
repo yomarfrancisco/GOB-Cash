@@ -696,7 +696,7 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
   const cyclesSnap = await db()
     .collection('vaultCycles')
     .orderBy('committedAtMs', 'desc')
-    .limit(14)
+    .limit(30)
     .get()
   const cycles = cyclesSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
 

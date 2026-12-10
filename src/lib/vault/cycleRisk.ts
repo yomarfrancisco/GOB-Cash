@@ -316,8 +316,9 @@ export type RawCycleHint = {
 }
 
 /**
- * Pad sparse desk history to ~30 days with assumed on-time bank-base cycles.
- * Missing rows ≠ failure — corridor runs on bank float even without external USDC.
+ * Pad sparse desk history to ~30 days with the varied on-time placeholder
+ * series (Part 38 seed hours). A constant 23.5 h pad made older bars look flat
+ * once any live rows existed. Missing rows ≠ failure — still assumed on time.
  */
 export function padCompletedCycles(
   real: CompletedCycle[],
@@ -325,25 +326,19 @@ export function padCompletedCycles(
   count = 30
 ): CompletedCycle[] {
   const byDate = new Map(real.map((c) => [c.date, c]))
-  const out: CompletedCycle[] = []
-  for (let i = count; i >= 1; i--) {
-    const atMs = nowMs - i * 24 * 3600_000
-    const p = sastParts(atMs)
-    const date = `${p.year}-${pad2(p.month)}-${pad2(p.day)}`
-    const existing = byDate.get(date)
-    if (existing) {
-      out.push(existing)
-      continue
-    }
-    // Assumed on-time (~23.5 h): do not mark late without evidence.
-    out.push({
-      date,
-      hours: 23.5,
+  const frame = placeholderCompletedCycles(nowMs, count)
+  return frame.map((ph) => {
+    const existing = byDate.get(ph.date)
+    if (existing) return existing
+    // Keep visual variation from the seed series; never invent a late without evidence.
+    const hours = Math.min(ph.hours, CYCLE_TARGET_HOURS)
+    return {
+      date: ph.date,
+      hours: Math.round(hours * 100) / 100,
       onTime: true,
-      atMs,
-    })
-  }
-  return out
+      atMs: ph.atMs,
+    }
+  })
 }
 
 /** Prefer settlement / lockHours when the desk has them; pad to a month. */
