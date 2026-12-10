@@ -197,7 +197,7 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const nowFill = delayed ? '#9A5B0C' : '#AB9FF2'
 
   return (
-    <div className={styles.chartStage}>
+    <div className={[styles.chartStage, styles.chartStageTight].join(' ')}>
       <div className={styles.chartPlot}>
         <svg
           className={styles.chart}

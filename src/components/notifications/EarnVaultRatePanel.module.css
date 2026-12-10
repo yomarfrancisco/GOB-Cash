@@ -148,6 +148,11 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+  margin-top: 12px;
+}
+
+/* Today only — room for the Banks/USDC legend under the % without growing the cell. */
+.chartStageTight {
   margin-top: 8px;
 }
 
