@@ -706,7 +706,7 @@ export async function capitalMetricsSnapshot(): Promise<Record<string, unknown>>
   const rateSnaps = await db()
     .collection('vaultRateSnapshots')
     .orderBy('atMs', 'desc')
-    .limit(14)
+    .limit(30)
     .get()
 
   const { loadLatestFloatSnapshot, loadRecentFloatSnapshots } = await import(

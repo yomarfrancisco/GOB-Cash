@@ -182,15 +182,34 @@ export function resolveHistoryForPanel(
   nowMs: number,
   liveHistory: Array<{ cycleDay: string; atMs: number; cycleReturnPct: number; usePct?: number }>
 ): RatePanelHistoryDay[] {
+  const calm = buildCalm30dSeries(nowMs, 30)
   const plausible = liveHistory.filter((h) => {
     const r = Number(h.cycleReturnPct)
     return Number.isFinite(r) && r > 0 && r < 3
   })
-  // Live snapshots when they look real; otherwise calm AR(1) mock (board 43.5).
-  if (plausible.length >= 7) {
-    return enrichHistoryWithVaultUse(plausible.slice(0, 30))
+  // Sparse / short live books used to replace the whole series once ≥7 days
+  // existed — that drew a flat week-long line. Keep the 30-day calm frame and
+  // overlay live prints only on days we actually have (same idea as Cycle pad).
+  if (plausible.length === 0) return calm
+
+  const byDay = new Map<string, (typeof plausible)[number]>()
+  for (const h of plausible) {
+    const key = String(h.cycleDay || '').trim()
+    if (!key || byDay.has(key)) continue
+    byDay.set(key, h)
   }
-  return buildCalm30dSeries(nowMs, 30)
+
+  const merged = calm.map((day) => {
+    const live = byDay.get(day.cycleDay)
+    if (!live) return day
+    return {
+      cycleDay: day.cycleDay,
+      atMs: Number(live.atMs) > 0 ? Number(live.atMs) : day.atMs,
+      cycleReturnPct: Number(live.cycleReturnPct),
+      usePct: typeof live.usePct === 'number' ? live.usePct : day.usePct,
+    }
+  })
+  return enrichHistoryWithVaultUse(merged)
 }
 
 /** Map rate pressure → placeholder utilisation % until live U_t exists. */
