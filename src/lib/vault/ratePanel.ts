@@ -21,8 +21,10 @@ import {
   rollingChartWindow,
 } from '@/lib/vault/liquidityRateCurve'
 import {
+  bankUsdcFillShares,
   buildCalm30dSeries,
   buildTodayChartSeries,
+  thirtyDayChartTopPct,
   type TodayUsePoint,
 } from '@/lib/vault/rateChartSeries'
 import { VAULT_HISTORY_UI_VEIL } from '@/lib/vault/historyUiVeil'
@@ -102,6 +104,10 @@ export type RatePanelModel = {
   liveFloatActive: boolean
   /** Average illustrative vault use over the 30-day history. */
   avgVaultUsePct30d: number | null
+  /** 30-day average bank share of fill under the rate (matches chart). */
+  avgBankSharePct30d: number | null
+  /** 30-day average USDC share of fill under the rate (matches chart). */
+  avgUsdcSharePct30d: number | null
   peakRatePct: number
   peakRateAtMs: number
   rushPhase: RatePanelRushPhase
@@ -333,6 +339,17 @@ export function buildRatePanelModel(params: {
     history.length > 0
       ? Math.round(history.reduce((s, h) => s + h.usePct, 0) / history.length)
       : null
+  const chartTop30 = thirtyDayChartTopPct(history.map((h) => h.cycleReturnPct))
+  let avgBankSharePct30d: number | null = null
+  let avgUsdcSharePct30d: number | null = null
+  if (history.length > 0) {
+    let bankSum = 0
+    for (const h of history) {
+      bankSum += bankUsdcFillShares(h.usePct, h.cycleReturnPct, chartTop30).bankSharePct
+    }
+    avgBankSharePct30d = Math.round(bankSum / history.length)
+    avgUsdcSharePct30d = Math.max(0, 100 - avgBankSharePct30d)
+  }
 
   const balanceUsdc = Math.max(0, Number(params.position.suppliedUsdc) || 0)
   // $5k scenario only when empty; any funded balance uses that balance.
@@ -437,6 +454,8 @@ export function buildRatePanelModel(params: {
     usdcSharePct: todaySeries.nowUsdcSharePct,
     liveFloatActive,
     avgVaultUsePct30d,
+    avgBankSharePct30d,
+    avgUsdcSharePct30d,
     peakRatePct: rush.peakRatePct,
     peakRateAtMs: rush.peakRateAtMs,
     rushPhase: rush.rushPhase,

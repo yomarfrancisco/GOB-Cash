@@ -13,7 +13,7 @@ import {
   formatRatePct,
   type RatePanelModel,
 } from '@/lib/vault/ratePanel'
-import { thirtyDayChartTopPct } from '@/lib/vault/rateChartSeries'
+import { bankUsdcFillShares, thirtyDayChartTopPct } from '@/lib/vault/rateChartSeries'
 import { useFxRates } from '@/lib/exchangeRates/useFxRates'
 import { usdToZar } from '@/lib/mznZar'
 import { usePhantomSaLocale } from '@/lib/vault/phantomSaLocale'
@@ -111,6 +111,44 @@ function mapHistory(raw: unknown): {
   return { history: deduped, deskCycles, liveUseSamples }
 }
 
+/** Darker warm grey — banks as primary float. */
+const BANK_FILL = '#8A8580'
+const BANK_FILL_FUTURE = 'rgba(138, 133, 128, 0.38)'
+const USDC_FILL = 'rgba(171, 159, 242, 0.58)'
+const USDC_FILL_FUTURE = 'rgba(171, 159, 242, 0.2)'
+/** Thin tile-background gap between stack layers (SVG viewBox units). */
+const STACK_GAP = 3.2
+
+type StackEdge = { x: number; rateY: number; bankTop: number; usdcTop: number; usdcBottom: number }
+
+function stackEdgesAt(
+  x: number,
+  rateY: number,
+  baseY: number,
+  bankShare01: number
+): StackEdge {
+  const share = Math.max(0, Math.min(1, bankShare01))
+  const H = Math.max(0, baseY - rateY)
+  const usable = Math.max(0, H - 2 * STACK_GAP)
+  const bankH = usable * share
+  const usdcH = usable * (1 - share)
+  const bankTop = baseY - bankH
+  const usdcBottom = bankTop - STACK_GAP
+  const usdcTop = usdcBottom - usdcH
+  return { x, rateY, bankTop, usdcTop, usdcBottom }
+}
+
+function areaFromTop(edges: StackEdge[], topKey: 'bankTop' | 'usdcTop', bottomKey: 'base' | 'usdcBottom', baseY: number) {
+  if (edges.length < 2) return ''
+  let d = `M ${edges[0].x} ${edges[0][topKey]}`
+  for (let i = 1; i < edges.length; i++) d += ` L ${edges[i].x} ${edges[i][topKey]}`
+  for (let i = edges.length - 1; i >= 0; i--) {
+    const y = bottomKey === 'base' ? baseY : edges[i].usdcBottom
+    d += ` L ${edges[i].x} ${y}`
+  }
+  return `${d} Z`
+}
+
 function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolean }) {
   const w = 320
   const h = 160
@@ -121,11 +159,19 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   const chartTop = model.todayChartTopPct || 1.3
   const xAt = (t: number) => padX + t * w
   const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
-  const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
   const nowT = 0.5
   const rates = model.stepPoints
   const uses = model.usePoints || []
   const baseY = padTop + plotH
+
+  const bankShareAt = (t: number, ratePct: number) => {
+    let best = uses[0]
+    for (const u of uses) {
+      if (!best || Math.abs(u.t - t) < Math.abs(best.t - t)) best = u
+    }
+    const bankPct = best ? Number(best.bankPct) || 0 : 0
+    return bankUsdcFillShares(bankPct, ratePct, chartTop).bankSharePct / 100
+  }
 
   const steppedRatePath = (fromT: number, toT: number) => {
     const seg = rates.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
@@ -139,58 +185,36 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
     return d
   }
 
-  const bankLinePath = (fromT: number, toT: number) => {
-    const seg = uses.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
-    if (seg.length < 1) return ''
-    let d = `M ${xAt(Math.max(seg[0].t, fromT))} ${yUse(seg[0].bankPct)}`
+  /** Stepped stack edges under the rate (banks + USDC with gaps). */
+  const stackEdges = (fromT: number, toT: number): StackEdge[] => {
+    const seg = rates.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
+    if (seg.length < 1) return []
+    const edges: StackEdge[] = []
+    const push = (t: number, rate: number) => {
+      edges.push(
+        stackEdgesAt(xAt(t), yRate(rate), baseY, bankShareAt(t, rate))
+      )
+    }
+    push(Math.max(seg[0].t, fromT), seg[0].ratePct)
     for (let i = 1; i < seg.length; i++) {
-      d += ` L ${xAt(seg[i].t)} ${yUse(seg[i].bankPct)}`
+      const prev = seg[i - 1]
+      const cur = seg[i]
+      // Horizontal step at prev rate, then vertical to cur.
+      push(cur.t, prev.ratePct)
+      push(cur.t, cur.ratePct)
     }
-    return d
-  }
-
-  const closeToBase = (topPath: string, fromT: number, toT: number) =>
-    topPath ? `${topPath} L ${xAt(toT)} ${baseY} L ${xAt(fromT)} ${baseY} Z` : ''
-
-  /** Stepped rate at t — holds prior step value (same as the rate polyline). */
-  const ratePctAt = (t: number) => {
-    if (!rates.length) return model.dailyReturnPct
-    let held = rates[0].ratePct
-    for (const p of rates) {
-      if (p.t > t + 1e-9) break
-      held = p.ratePct
-    }
-    return held
-  }
-
-  /**
-   * USDC band: rate line down to bank fill top.
-   * Clip bank edge so it never sits above the rate (zero-thickness when bank ≥ rate).
-   */
-  const usdcBandArea = (fromT: number, toT: number, ratePath: string) => {
-    const seg = uses.filter((p) => p.t >= fromT - 1e-9 && p.t <= toT + 1e-9)
-    if (seg.length < 1 || !ratePath) return ''
-    let d = ratePath
-    for (let i = seg.length - 1; i >= 0; i--) {
-      const u = seg[i]
-      const bankY = yUse(u.bankPct)
-      const rateY = yRate(ratePctAt(u.t))
-      d += ` L ${xAt(u.t)} ${Math.max(bankY, rateY)}`
-    }
-    return `${d} Z`
+    return edges
   }
 
   const pastEnd = Math.max(0, Math.min(nowT, 1))
   const pastRatePath = steppedRatePath(0, pastEnd)
   const futureRatePath = steppedRatePath(pastEnd, 1)
-
-  // Banks = old vault-use fill shape (demand curve on the 0–100 use scale).
-  const bankPastArea = closeToBase(bankLinePath(0, pastEnd), 0, pastEnd)
-  const bankFutureArea = closeToBase(bankLinePath(pastEnd, 1), pastEnd, 1)
-
-  // USDC = gap from that grey top up to the rate line.
-  const usdcPastArea = usdcBandArea(0, pastEnd, pastRatePath)
-  const usdcFutureArea = usdcBandArea(pastEnd, 1, futureRatePath)
+  const pastEdges = stackEdges(0, pastEnd)
+  const futureEdges = stackEdges(pastEnd, 1)
+  const bankPastArea = areaFromTop(pastEdges, 'bankTop', 'base', baseY)
+  const usdcPastArea = areaFromTop(pastEdges, 'usdcTop', 'usdcBottom', baseY)
+  const bankFutureArea = areaFromTop(futureEdges, 'bankTop', 'base', baseY)
+  const usdcFutureArea = areaFromTop(futureEdges, 'usdcTop', 'usdcBottom', baseY)
 
   const nowX = xAt(nowT)
   const nowY = yRate(model.dailyReturnPct)
@@ -224,19 +248,17 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
               />
             </pattern>
           </defs>
-          {bankPastArea ? <path d={bankPastArea} fill="#C9C5BB" stroke="none" /> : null}
-          {usdcPastArea ? (
-            <path d={usdcPastArea} fill="rgba(171, 159, 242, 0.55)" stroke="none" />
-          ) : null}
+          {bankPastArea ? <path d={bankPastArea} fill={BANK_FILL} stroke="none" /> : null}
+          {usdcPastArea ? <path d={usdcPastArea} fill={USDC_FILL} stroke="none" /> : null}
           {bankFutureArea ? (
             <>
-              <path d={bankFutureArea} fill="rgba(201, 197, 187, 0.35)" stroke="none" />
+              <path d={bankFutureArea} fill={BANK_FILL_FUTURE} stroke="none" />
               <path d={bankFutureArea} fill="url(#vaultForecastHatch)" stroke="none" />
             </>
           ) : null}
           {usdcFutureArea ? (
             <>
-              <path d={usdcFutureArea} fill="rgba(171, 159, 242, 0.18)" stroke="none" />
+              <path d={usdcFutureArea} fill={USDC_FILL_FUTURE} stroke="none" />
               <path d={usdcFutureArea} fill="url(#vaultForecastHatch)" stroke="none" />
             </>
           ) : null}
@@ -289,7 +311,7 @@ function TodayChart({ model, delayed }: { model: RatePanelModel; delayed: boolea
   )
 }
 
-function TodayLayersLegend({
+function LayersLegend({
   usdcSharePct,
   bankSharePct,
 }: {
@@ -314,28 +336,6 @@ function TodayLayersLegend({
   )
 }
 
-function RateVaultLegend({
-  vaultUseText,
-  vaultUseStrong,
-}: {
-  vaultUseText: string
-  vaultUseStrong: string
-}) {
-  return (
-    <div className={styles.chartLegend} aria-hidden>
-      <span className={styles.legendRate}>
-        <span className={styles.legendRateLine} />
-        Rate
-      </span>
-      <span className={styles.legendForecast}>
-        <span className={styles.legendForecastSwatch} />
-        {vaultUseText}{' '}
-        <span className={styles.legendUsePct}>{vaultUseStrong}</span>
-      </span>
-    </div>
-  )
-}
-
 function Days30Chart({ model }: { model: RatePanelModel }) {
   const days = [...model.history].sort((a, b) => a.atMs - b.atMs)
   if (days.length < 2) return null
@@ -349,15 +349,20 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   const chartTop = thirtyDayChartTopPct(rates)
   const xAt = (i: number) => padX + (i / Math.max(1, days.length - 1)) * w
   const yRate = (rate: number) => padTop + (1 - rate / chartTop) * plotH
-  const yUse = (usePct: number) => padTop + (1 - usePct / 100) * plotH
   const baseY = padTop + plotH
-  let rateLine = `M ${xAt(0)} ${yRate(days[0].cycleReturnPct)}`
-  let useLine = `M ${xAt(0)} ${yUse(days[0].usePct)}`
-  for (let i = 1; i < days.length; i++) {
-    rateLine += ` L ${xAt(i)} ${yRate(days[i].cycleReturnPct)}`
-    useLine += ` L ${xAt(i)} ${yUse(days[i].usePct)}`
+
+  const edges: StackEdge[] = days.map((d, i) => {
+    const share =
+      bankUsdcFillShares(d.usePct, d.cycleReturnPct, chartTop).bankSharePct / 100
+    return stackEdgesAt(xAt(i), yRate(d.cycleReturnPct), baseY, share)
+  })
+
+  let rateLine = `M ${edges[0].x} ${edges[0].rateY}`
+  for (let i = 1; i < edges.length; i++) {
+    rateLine += ` L ${edges[i].x} ${edges[i].rateY}`
   }
-  const useArea = `${useLine} L ${xAt(days.length - 1)} ${baseY} L ${xAt(0)} ${baseY} Z`
+  const bankArea = areaFromTop(edges, 'bankTop', 'base', baseY)
+  const usdcArea = areaFromTop(edges, 'usdcTop', 'usdcBottom', baseY)
   const first = days[0]
   const mid = days[Math.floor(days.length / 2)]
   const last = days[days.length - 1]
@@ -369,7 +374,7 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
   }
 
   return (
-    <div className={styles.chartStage}>
+    <div className={[styles.chartStage, styles.chartStageTight].join(' ')}>
       <div className={styles.chartPlot}>
         <svg
           className={styles.chart}
@@ -378,7 +383,8 @@ function Days30Chart({ model }: { model: RatePanelModel }) {
           role="img"
           aria-hidden
         >
-          <path d={useArea} fill="rgba(201, 197, 187, 0.5)" stroke="none" />
+          {bankArea ? <path d={bankArea} fill={BANK_FILL} stroke="none" /> : null}
+          {usdcArea ? <path d={usdcArea} fill={USDC_FILL} stroke="none" /> : null}
           <path
             d={rateLine}
             fill="none"
@@ -668,7 +674,7 @@ export function EarnVaultRatePanel({
                 <div className={styles.statValueRow}>
                   <p className={styles.statValue}>{formatRatePct(model.dailyReturnPct)}</p>
                 </div>
-                <TodayLayersLegend
+                <LayersLegend
                   usdcSharePct={model.usdcSharePct}
                   bankSharePct={model.bankSharePct}
                 />
@@ -690,13 +696,13 @@ export function EarnVaultRatePanel({
                   <p className={styles.statValue}>
                     {model.total30dPct != null ? formatRatePct(model.total30dPct) : '—'}
                   </p>
-                  {model.avgVaultUsePct30d != null ? (
-                    <RateVaultLegend
-                      vaultUseText="Vault use"
-                      vaultUseStrong={`${model.avgVaultUsePct30d}% avg`}
-                    />
-                  ) : null}
                 </div>
+                {model.avgUsdcSharePct30d != null && model.avgBankSharePct30d != null ? (
+                  <LayersLegend
+                    usdcSharePct={model.avgUsdcSharePct30d}
+                    bankSharePct={model.avgBankSharePct30d}
+                  />
+                ) : null}
               </div>
               <Days30Chart model={model} />
             </div>
