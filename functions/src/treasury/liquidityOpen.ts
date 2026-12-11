@@ -16,7 +16,11 @@ import { planReserveSplit, payInstantFromReserve } from './reserveConvert'
 import { DAILY_LIQUID_ZAR_CAP } from './dailyLiquidZar'
 import { readUserNextOpenBooking, refreshNextOpenBookings } from './nextOpenBooking'
 import { assembleRoutingPlan } from './routingPlan'
-import { refreshUserRoutingPlans, subsumePaidOutsIntoRoutingPlan } from './firstPayoutFlow'
+import {
+  CANONICAL_ROUTING_PLAN_ID,
+  refreshUserRoutingPlans,
+  repairDeskRoutingPlanFeed,
+} from './firstPayoutFlow'
 import { liquidCycleKeyAt } from './liquidZarCycle'
 import { sendResidualEftBankEmail } from './residualEftBankEmail'
 
@@ -151,14 +155,13 @@ async function publishResidualQueueNotice(params: {
   }
   const rate = sellRate > 0 ? sellRate : 4.47
 
-  // If a routing plan already exists, never post another plan-shaped card.
-  // refreshUserRoutingPlans (caller) updates the existing plan in place.
+  // Live plan status is one card — never window-key a second "All of it lands by…".
   const existingPlans = await db()
     .collection('users')
     .doc(params.userId)
     .collection('activityEvents')
     .where('routingAction', '==', 'routing_plan')
-    .limit(1)
+    .limit(5)
     .get()
   if (!existingPlans.empty) {
     void sendResidualEftBankEmail({
@@ -176,9 +179,7 @@ async function publishResidualQueueNotice(params: {
       : 'the next 09:00 open'
   const mznLabel = fmtMzn(params.residualMzn)
   const fallbackSentence = `${mznLabel} queued for ${when} · waiting on reserve`
-  const eventId = `liquidity-queue-residual-${params.windowKey}-${params.userId}`
-    .replace(/[^\w.-]+/g, '-')
-    .slice(0, 180)
+  const eventId = CANONICAL_ROUTING_PLAN_ID
 
   const booking = await readUserNextOpenBooking(params.userId)
   const zarSnap = await db()
@@ -669,11 +670,11 @@ export async function drainLiquidityQueues(params?: {
         })
       }
     } else if (!(r.skipped) && r.zarAmount > 0.005) {
-      // Cleared residual — still fold paid-outs into any multi-part plan.
+      // Cleared residual — restore any mistaken paid-out hides + dedupe plan cards.
       try {
-        await subsumePaidOutsIntoRoutingPlan(r.userId)
+        await repairDeskRoutingPlanFeed(r.userId)
       } catch (error) {
-        functions.logger.warn('[drainLiquidityQueues] subsume paid-outs failed', {
+        functions.logger.warn('[drainLiquidityQueues] repair routing plan feed failed', {
           userId: r.userId,
           error: error instanceof Error ? error.message : String(error),
         })

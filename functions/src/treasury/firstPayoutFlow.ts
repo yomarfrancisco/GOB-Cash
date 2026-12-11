@@ -485,7 +485,7 @@ async function publishPostPayoutRoutingPlan(params: {
     })
     return
   }
-  const id = `routing-plan-${params.groupId}`.replace(/[^\w.-]+/g, '-').slice(0, 180)
+  const id = CANONICAL_ROUTING_PLAN_ID
   // Title is overridden client-side by routingPlanDisplayTitle.
   await upsertRoutingPlanActivity(params.userId, id, {
     kind: CONVERSION_ROUTING_KIND,
@@ -507,71 +507,155 @@ async function publishPostPayoutRoutingPlan(params: {
     status: 'recorded',
     routingAction: 'routing_plan',
     deskSpeaker: 'sam',
+    deskHidden: false,
     mznResidual: roundMajor(params.mznResidual),
     mznConverted: roundMajor(Math.max(0, params.fundedMzn - params.mznResidual)),
     liquidNowMode: 'partial',
     routingPlan,
   })
+  await dedupeUserRoutingPlans(params.userId)
+}
+
+/** Stable desk id for the live residual routing plan (one card, refreshed in place). */
+export const CANONICAL_ROUTING_PLAN_ID = 'routing-plan-live'
+
+function activityMs(data: FirebaseFirestore.DocumentData | undefined): number {
+  if (!data) return 0
+  const u = data.updatedAt
+  const c = data.createdAt
+  const uMs =
+    u && typeof u.toMillis === 'function'
+      ? u.toMillis()
+      : typeof u === 'number'
+        ? u
+        : 0
+  const cMs =
+    c && typeof c.toMillis === 'function'
+      ? c.toMillis()
+      : typeof c === 'number'
+        ? c
+        : 0
+  return Math.max(uMs, cMs)
 }
 
 /**
- * When a multi-part routing plan is the progress surface, fold daily paid-out
- * desk cards into it (deskHidden). Client keeps a short grace window so the
- * celebration beat can still play before the card disappears.
+ * Paid-outs are distinct proof-bearing events — never fold them into the plan.
+ * Undo the earlier mistaken subsume (deskHidden + deskSubsumedIntoPlan).
  */
-export async function subsumePaidOutsIntoRoutingPlan(userId: string): Promise<number> {
+export async function restoreSubsumedPaidOuts(userId: string): Promise<number> {
   const col = db().collection('users').doc(userId).collection('activityEvents')
-  const planSnap = await col.where('routingAction', 'in', ['routing_plan', 'liquid_now']).limit(20).get()
-  let multiPart = false
-  for (const doc of planSnap.docs) {
-    const data = doc.data() || {}
-    const plan = (data.routingPlan || {}) as {
-      legs?: unknown[]
-      zarTotal?: number
-      zarLiquid?: number
-      mznResidual?: number
-    }
-    if (!plan || typeof plan !== 'object') continue
-    const legs = Array.isArray(plan.legs) ? plan.legs.length : 0
-    const residual =
-      Number(data.mznResidual) || Number(plan.mznResidual) || 0
-    const zarTotal = Number(plan.zarTotal) || 0
-    const zarLiquid = Number(plan.zarLiquid) || 0
-    if (legs >= 2 || residual > 0.005 || (zarTotal > zarLiquid + 0.005 && zarLiquid > 0)) {
-      multiPart = true
-      break
-    }
-  }
-  if (!multiPart) return 0
-
   const paidSnap = await col
     .where('routingAction', 'in', ['daily_liquid_zar_payout', 'payout_confirmed'])
     .limit(40)
     .get()
-  const nowMs = Date.now()
-  let updated = 0
+  let restored = 0
   for (const doc of paidSnap.docs) {
     const data = doc.data() || {}
-    if (data.deskSubsumedIntoPlan === true && data.deskHidden === true) continue
-    if (data.payoutScheduled === true) continue
-    if (/^scheduled$/i.test(String(data.deskPendingChip || ''))) continue
+    if (data.deskSubsumedIntoPlan !== true && data.deskHidden !== true) continue
+    // Only clear flags we set for plan-subsume — leave other deskHidden rows alone.
+    if (data.deskSubsumedIntoPlan !== true) continue
     await doc.ref.set(
       {
-        deskHidden: true,
-        deskSubsumedIntoPlan: true,
-        deskSubsumedAtMs: nowMs,
+        deskHidden: false,
+        deskSubsumedIntoPlan: false,
+        deskSubsumedAtMs: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       },
       { merge: true }
     )
-    updated += 1
+    restored += 1
   }
-  return updated
+  return restored
 }
 
 /**
- * Refresh every open routing_plan / liquid_now-with-plan for this user to Part 56
- * within-24h packing (replaces frozen dual-rail ~R30k/day legs).
+ * Keep a single live routing_plan card. Duplicate "All of it lands by…" posts
+ * are the same continuously updated status — hide extras; prefer the canonical id.
+ */
+export async function dedupeUserRoutingPlans(userId: string): Promise<{
+  keptId: string | null
+  hidden: number
+}> {
+  const col = db().collection('users').doc(userId).collection('activityEvents')
+  const planSnap = await col.where('routingAction', '==', 'routing_plan').limit(40).get()
+  if (planSnap.empty) return { keptId: null, hidden: 0 }
+
+  const docs = [...planSnap.docs]
+  const canonical = docs.find((d) => d.id === CANONICAL_ROUTING_PLAN_ID)
+  const keep =
+    canonical ||
+    docs.slice().sort((a, b) => activityMs(b.data()) - activityMs(a.data()))[0]!
+
+  // If the live doc is missing, copy the keeper onto the canonical id once.
+  if (keep.id !== CANONICAL_ROUTING_PLAN_ID) {
+    const data = keep.data() || {}
+    await col.doc(CANONICAL_ROUTING_PLAN_ID).set(
+      {
+        ...data,
+        id: CANONICAL_ROUTING_PLAN_ID,
+        txId: CANONICAL_ROUTING_PLAN_ID,
+        deskHidden: false,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        recordingSource: 'SYSTEM',
+      },
+      { merge: true }
+    )
+  } else if (keep.data()?.deskHidden === true) {
+    await keep.ref.set(
+      {
+        deskHidden: false,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    )
+  }
+
+  let hidden = 0
+  for (const doc of docs) {
+    if (doc.id === CANONICAL_ROUTING_PLAN_ID) continue
+    if (doc.data()?.deskHidden === true) continue
+    await doc.ref.set(
+      {
+        deskHidden: true,
+        deskDuplicateOfPlan: CANONICAL_ROUTING_PLAN_ID,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    )
+    hidden += 1
+  }
+  return { keptId: CANONICAL_ROUTING_PLAN_ID, hidden }
+}
+
+/** Restore mistaken paid-out hides + collapse duplicate plan status cards. */
+export async function repairDeskRoutingPlanFeed(userId: string): Promise<void> {
+  try {
+    await restoreSubsumedPaidOuts(userId)
+  } catch (error) {
+    functions.logger.warn('[repairDeskRoutingPlanFeed] restore paid-outs failed', {
+      userId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+  try {
+    await dedupeUserRoutingPlans(userId)
+  } catch (error) {
+    functions.logger.warn('[repairDeskRoutingPlanFeed] dedupe plans failed', {
+      userId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
+/** @deprecated Use repairDeskRoutingPlanFeed — paid-outs must stay visible. */
+export async function subsumePaidOutsIntoRoutingPlan(userId: string): Promise<number> {
+  await repairDeskRoutingPlanFeed(userId)
+  return 0
+}
+
+/**
+ * Refresh the single live routing_plan (and open liquid_now hosts) to Part 56
+ * within-24h packing. Duplicate plan status cards are hidden, not re-posted.
  */
 export async function refreshUserRoutingPlans(params: {
   userId: string
@@ -581,62 +665,106 @@ export async function refreshUserRoutingPlans(params: {
   sellRate: number
   bankTag?: string | null
 }): Promise<number> {
+  await repairDeskRoutingPlanFeed(params.userId)
   if (!(params.mznResidual > 0.005)) return 0
   const rate = Number(params.sellRate) || 0
   if (!(rate > 0)) return 0
   const booking = await readUserNextOpenBooking(params.userId)
-  const snap = await db()
-    .collection('users')
-    .doc(params.userId)
-    .collection('activityEvents')
-    .where('routingAction', 'in', ['routing_plan', 'liquid_now'])
-    .limit(20)
-    .get()
-  let updated = 0
-  for (const doc of snap.docs) {
+  const col = db().collection('users').doc(params.userId).collection('activityEvents')
+  const snap = await col.where('routingAction', 'in', ['routing_plan', 'liquid_now']).limit(20).get()
+
+  // Prefer the canonical live plan; fall back to any visible plan / liquid_now host.
+  const targets = snap.docs.filter((doc) => {
+    if (doc.id === CANONICAL_ROUTING_PLAN_ID) return true
     const data = doc.data() || {}
-    const prevPlan = (data.routingPlan || {}) as {
-      zarLiquid?: number
-      fundedMzn?: number
-    }
-    const zarLiquid = roundMajor(
-      Math.max(
-        0,
-        Number(params.zarLiquid) ||
-          Number(prevPlan.zarLiquid) ||
-          Number(data.mznConverted) ||
-          0
-      )
+    if (data.deskHidden === true) return false
+    if (data.routingAction === 'liquid_now' && data.routingPlan) return true
+    return false
+  })
+  const docs =
+    targets.length > 0
+      ? targets
+      : snap.docs.filter((d) => d.id === CANONICAL_ROUTING_PLAN_ID || d.data()?.deskHidden !== true)
+
+  let seed = docs[0]?.data() || {}
+  if (!docs.length && snap.docs.length) {
+    seed = snap.docs[0]!.data() || {}
+  }
+
+  const prevPlan = (seed.routingPlan || {}) as {
+    zarLiquid?: number
+    fundedMzn?: number
+    payoutBankTag?: string
+  }
+  const zarLiquid = roundMajor(
+    Math.max(
+      0,
+      Number(params.zarLiquid) ||
+        Number(prevPlan.zarLiquid) ||
+        Number(seed.mznConverted) ||
+        0
     )
-    // Prefer funded from plan; fall back to liquid + residual MZN.
-    const fundedMzn = roundMajor(
-      Math.max(
-        0,
-        Number(params.fundedMzn) ||
-          Number(prevPlan.fundedMzn) ||
-          zarLiquid * rate + params.mznResidual
-      )
+  )
+  const fundedMzn = roundMajor(
+    Math.max(
+      0,
+      Number(params.fundedMzn) ||
+        Number(prevPlan.fundedMzn) ||
+        zarLiquid * rate + params.mznResidual
     )
-    const prevBank =
-      typeof (data.routingPlan as { payoutBankTag?: unknown } | undefined)?.payoutBankTag ===
-      'string'
-        ? String((data.routingPlan as { payoutBankTag: string }).payoutBankTag)
-        : typeof data.payoutBankTag === 'string'
-          ? data.payoutBankTag
-          : null
-    const routingPlan = assembleRoutingPlan({
-      nowMs: Date.now(),
-      fundedMzn,
-      zarLiquid,
-      mznResidual: params.mznResidual,
-      rate,
-      nextOpenBookedZar: booking?.bookedZar ?? 0,
-      nextOpenAtMs: booking?.openAtMs ?? null,
-      reservePoolZar: booking?.reservePoolZar ?? null,
-      queueAheadZar: booking?.queueAheadZar ?? 0,
-      payoutBankTag: params.bankTag || prevBank,
-    })
-    if (!routingPlan) continue
+  )
+  const prevBank =
+    typeof prevPlan.payoutBankTag === 'string'
+      ? prevPlan.payoutBankTag
+      : typeof seed.payoutBankTag === 'string'
+        ? seed.payoutBankTag
+        : null
+  const routingPlan = assembleRoutingPlan({
+    nowMs: Date.now(),
+    fundedMzn,
+    zarLiquid,
+    mznResidual: params.mznResidual,
+    rate,
+    nextOpenBookedZar: booking?.bookedZar ?? 0,
+    nextOpenAtMs: booking?.openAtMs ?? null,
+    reservePoolZar: booking?.reservePoolZar ?? null,
+    queueAheadZar: booking?.queueAheadZar ?? 0,
+    payoutBankTag: params.bankTag || prevBank,
+  })
+  if (!routingPlan) return 0
+
+  let updated = 0
+  // Always write the canonical live plan.
+  await upsertRoutingPlanActivity(params.userId, CANONICAL_ROUTING_PLAN_ID, {
+    kind: CONVERSION_ROUTING_KIND,
+    title: `${fmtZarMajor(routingPlan.zarTotal)} by ${routingPlan.fullLiquidLabel}.`,
+    body: routingPlan.sentence,
+    deskSentence: routingPlan.sentence,
+    dropdownTitle: 'When each part lands',
+    dropdownBody: routingPlan.sentence,
+    actorType: 'ai_manager',
+    avatarKind: 'convert_zar',
+    amountCurrency: 'MZN',
+    amountValue: roundMajor(params.mznResidual),
+    amountSign: 'debit',
+    txId: CANONICAL_ROUTING_PLAN_ID,
+    hasDownloadButton: false,
+    awaitingConfirm: false,
+    routingBlocked: false,
+    status: 'recorded',
+    routingAction: 'routing_plan',
+    deskSpeaker: 'sam',
+    deskHidden: false,
+    mznResidual: roundMajor(params.mznResidual),
+    liquidNowMode: 'none',
+    routingPlan,
+  })
+  updated += 1
+
+  // Keep liquid_now hosts in sync without creating extra routing_plan cards.
+  for (const doc of docs) {
+    if (doc.id === CANONICAL_ROUTING_PLAN_ID) continue
+    if (doc.data()?.routingAction !== 'liquid_now') continue
     await doc.ref.set(
       {
         routingPlan,
@@ -649,16 +777,8 @@ export async function refreshUserRoutingPlans(params: {
     )
     updated += 1
   }
-  if (updated > 0) {
-    try {
-      await subsumePaidOutsIntoRoutingPlan(params.userId)
-    } catch (error) {
-      functions.logger.warn('[refreshUserRoutingPlans] subsume paid-outs failed', {
-        userId: params.userId,
-        error: error instanceof Error ? error.message : String(error),
-      })
-    }
-  }
+
+  await dedupeUserRoutingPlans(params.userId)
   return updated
 }
 
@@ -1363,9 +1483,9 @@ export async function confirmFirstPayout(params: {
         bankTag: result.bankTag || null,
       })
       try {
-        await subsumePaidOutsIntoRoutingPlan(params.userId)
+        await repairDeskRoutingPlanFeed(params.userId)
       } catch (subErr) {
-        functions.logger.warn('[confirmFirstPayout] subsume paid-outs failed', {
+        functions.logger.warn('[confirmFirstPayout] repair routing plan feed failed', {
           userId: params.userId,
           error: subErr instanceof Error ? subErr.message : String(subErr),
         })

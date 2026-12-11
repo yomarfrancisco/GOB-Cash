@@ -2004,6 +2004,14 @@ export function NotificationsList({
     void celebrationTick
     void routingGateTick
     const normalizedQuery = searchQuery.trim().toLowerCase()
+    // One live "All of it lands by…" card — prefer the canonical id, else newest.
+    const planCandidates = allItems.filter(
+      (item) => item.routingAction === 'routing_plan' && item.deskHidden !== true
+    )
+    const keepPlanId =
+      planCandidates.find((item) => item.id === 'routing-plan-live')?.id ||
+      planCandidates[0]?.id ||
+      null
     const items = allItems.filter((item) => {
       if (item.id === KYC_GATE_ID) return false
       // Routing plan already covers liquidity summary — hide legacy report posts.
@@ -2011,6 +2019,13 @@ export function NotificationsList({
         item.routingAction === 'liquidity_report' ||
         item.routingAction === 'liquidity_status' ||
         Boolean(item.liquidityReport)
+      ) {
+        return false
+      }
+      if (
+        item.routingAction === 'routing_plan' &&
+        keepPlanId &&
+        item.id !== keepPlanId
       ) {
         return false
       }
