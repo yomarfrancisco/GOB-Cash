@@ -7,7 +7,7 @@
 import * as admin from 'firebase-admin'
 
 if (!admin.apps.length) {
-  admin.initializeApp()
+  admin.initializeApp({ projectId: 'gobankless-dev' })
 }
 
 async function main() {
