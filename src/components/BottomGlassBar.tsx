@@ -1,6 +1,7 @@
 'use client'
 
 import type { CSSProperties } from 'react'
+import { useRef } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import clsx from 'clsx'
@@ -20,6 +21,9 @@ import {
 import '@/styles/bottom-glass.css'
 import '@/styles/home-card-sides.css'
 
+/** Signed-in home FAB: wait this long to distinguish single open vs double side-toggle. */
+const FAB_DOUBLE_TAP_MS = 280
+
 interface BottomGlassBarProps {
   currentPath?: string
   /** Optional override. Default: open the routing desk. */
@@ -34,6 +38,8 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
   const { isAuthed, requireAuth } = useAuthStore()
   const openNotifications = useNotificationsStore((state) => state.openNotifications)
   const deskMode = useDeskChromeStore((s) => s.mode)
+  const homeSide = useDeskChromeStore((s) => s.homeSide)
+  const setHomeSide = useDeskChromeStore((s) => s.setHomeSide)
   const homeSideProgress = useDeskChromeStore((s) => s.homeSideProgress)
   const isEarnFab = deskMode === 'earn' || homeSideProgress >= 0.5
   const isHighlighted = useAiFabHighlightStore((state) => state.isHighlighted)
@@ -47,6 +53,8 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
   const earnMarkWidth = isBinanceHeaderTrialActive(BINANCE_HEADER_TRIAL_ACTIVE)
     ? earnHomeMarkWidth()
     : 34
+  const lastFabTapAtRef = useRef(0)
+  const fabSingleTapTimerRef = useRef<number | null>(null)
 
   const openRoutingDesk = () => {
     if (!isHome) {
@@ -54,6 +62,11 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
     }
     // Keep last desk/earn chrome so the FAB and sheet reopen in the same mode.
     openNotifications()
+  }
+
+  const toggleHomeSideLikeSwipe = () => {
+    // Same path as card swipe: send ↔ fund (desk ↔ Phantom).
+    setHomeSide(homeSide === 'fund' ? 'send' : 'fund')
   }
 
   const handleCenterButtonClick = () => {
@@ -66,6 +79,31 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
     // Desk opens only from an intentional FAB tap while already signed in.
     if (!isAuthed) {
       requireAuth(() => {})
+      return
+    }
+
+    // Home + signed in: double-tap flips desk ↔ Phantom (card swipe shortcut).
+    // Single tap still opens the desk sheet.
+    if (isHome) {
+      const now = Date.now()
+      const sinceLast = now - lastFabTapAtRef.current
+      lastFabTapAtRef.current = now
+      if (sinceLast > 0 && sinceLast < FAB_DOUBLE_TAP_MS) {
+        if (fabSingleTapTimerRef.current != null) {
+          window.clearTimeout(fabSingleTapTimerRef.current)
+          fabSingleTapTimerRef.current = null
+        }
+        lastFabTapAtRef.current = 0
+        toggleHomeSideLikeSwipe()
+        return
+      }
+      if (fabSingleTapTimerRef.current != null) {
+        window.clearTimeout(fabSingleTapTimerRef.current)
+      }
+      fabSingleTapTimerRef.current = window.setTimeout(() => {
+        fabSingleTapTimerRef.current = null
+        openRoutingDesk()
+      }, FAB_DOUBLE_TAP_MS)
       return
     }
 
@@ -89,7 +127,11 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
               } as CSSProperties)
             : undefined
         }
-        aria-label={isEarnFab ? 'Open Earn desk' : 'Open FX desk'}
+        aria-label={
+          isEarnFab
+            ? 'Open Earn desk. Double-tap to switch to desk cards.'
+            : 'Open FX desk. Double-tap to switch to Phantom cards.'
+        }
         onClick={handleCenterButtonClick}
         onMouseEnter={() => {
           if (!isAuthed) prefetchAuthImages()
