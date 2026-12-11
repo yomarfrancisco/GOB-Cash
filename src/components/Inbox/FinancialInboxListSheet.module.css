@@ -567,14 +567,17 @@
   max-width: 100%;
 }
 
-/* Routing desk: pin short feeds to the bottom (chat-style). Earn stays top-anchored. */
+/*
+ * Short feeds stay top-anchored under the header. Bottom-pinning (margin-top: auto)
+ * left a large empty band above the first post — looked like a missing card,
+ * especially with the welcome toast still visible over a single fund_intro.
+ */
 .activityContent .conversationList:not([data-earn-panel='true']) {
   display: flex;
   flex-direction: column;
 }
 
 .activityContent .conversationList:not([data-earn-panel='true']) > :first-child {
-  margin-top: auto;
   width: 100%;
   max-width: 100%;
   min-width: 0;

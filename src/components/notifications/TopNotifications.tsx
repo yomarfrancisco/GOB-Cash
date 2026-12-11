@@ -51,7 +51,7 @@ const ANIMATION_DURATION_MS = 400
 export default function TopNotifications() {
   const router = useRouter()
   const { notifications, dismissNotification } = useNotificationStore()
-  const { isInboxOpen } = useFinancialInboxStore() // Check if financial inbox is open
+  const { isInboxOpen } = useFinancialInboxStore()
   const { isAuthed, requireAuth } = useAuthStore()
   const profile = useUserProfileStore((s) => s.profile)
   const [visibleIds, setVisibleIds] = useState<Set<string>>(new Set())
@@ -178,8 +178,9 @@ export default function TopNotifications() {
 
   const visibleNotifications = notifications.filter((n) => visibleIds.has(n.id) || exitingIds.has(n.id))
 
-  // Hide notifications only if there are none (don't hide when inbox is open - we'll close inbox before showing convert notifications)
-  if (visibleNotifications.length === 0) {
+  // Desk already shows the same routing cards — keep toasts off while open so a
+  // short feed + welcome toast don't read as a blank post gap.
+  if (isInboxOpen || visibleNotifications.length === 0) {
     return null
   }
 
