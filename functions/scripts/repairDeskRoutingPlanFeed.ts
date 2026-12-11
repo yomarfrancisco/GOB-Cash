@@ -5,7 +5,6 @@
  *   npx tsx scripts/repairDeskRoutingPlanFeed.ts <userId>
  */
 import * as admin from 'firebase-admin'
-import { repairDeskRoutingPlanFeed } from '../src/treasury/firstPayoutFlow'
 
 if (!admin.apps.length) {
   admin.initializeApp()
@@ -17,6 +16,7 @@ async function main() {
     console.error('Usage: npx tsx scripts/repairDeskRoutingPlanFeed.ts <userId>')
     process.exit(1)
   }
+  const { repairDeskRoutingPlanFeed } = await import('../src/treasury/firstPayoutFlow')
   await repairDeskRoutingPlanFeed(userId)
   console.log(`Repaired desk routing plan feed for ${userId}`)
 }
