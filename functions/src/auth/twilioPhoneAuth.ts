@@ -1,5 +1,5 @@
 /**
- * Twilio Verify OTP for phone sign-in (MZ / ZA / US).
+ * Twilio Verify OTP for phone sign-in (all signup countries).
  * Unauthenticated callables → custom Firebase token after successful check.
  */
 
@@ -7,14 +7,18 @@ import * as functions from 'firebase-functions'
 import * as admin from 'firebase-admin'
 import { defineSecret } from 'firebase-functions/params'
 import { createHash } from 'crypto'
+import { WORLD_PHONE_E164 } from './worldPhoneCountries.generated'
 
 const twilioAccountSid = defineSecret('TWILIO_ACCOUNT_SID')
 const twilioApiKeySid = defineSecret('TWILIO_API_KEY_SID')
 const twilioApiKeySecret = defineSecret('TWILIO_API_KEY_SECRET')
 const twilioVerifyServiceSid = defineSecret('TWILIO_VERIFY_SERVICE_SID')
 
-/** MZ (+258), ZA (+27), US (+1 NANP 10-digit). */
-const ALLOWED_E164 = /^\+(258\d{8,9}|27\d{9}|1\d{10})$/
+const E164_SHAPE = /^\+[1-9]\d{6,14}$/
+
+const DIAL_MATCHERS = [...WORLD_PHONE_E164].sort(
+  (a, b) => b.dialDigits.length - a.dialDigits.length
+)
 const SEND_COOLDOWN_MS = 45_000
 const MAX_SENDS_PER_PHONE_HOUR = 8
 const MAX_SENDS_PER_IP_HOUR = 20
@@ -36,10 +40,20 @@ function normalizeE164(raw: unknown): string {
     throw new functions.https.HttpsError('invalid-argument', 'Phone number required')
   }
   const phone = raw.replace(/[^\d+]/g, '')
-  if (!ALLOWED_E164.test(phone)) {
+  if (!E164_SHAPE.test(phone)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Use a valid mobile number')
+  }
+  const digits = phone.slice(1)
+  const match = DIAL_MATCHERS.find((row) => digits.startsWith(row.dialDigits))
+  const national = match ? digits.slice(match.dialDigits.length) : ''
+  if (
+    !match ||
+    national.length < match.minDigits ||
+    national.length > match.maxDigits
+  ) {
     throw new functions.https.HttpsError(
       'invalid-argument',
-      'Use a Mozambique (+258), South Africa (+27), or US (+1) mobile number'
+      'Use a valid mobile number with a supported country code'
     )
   }
   return phone

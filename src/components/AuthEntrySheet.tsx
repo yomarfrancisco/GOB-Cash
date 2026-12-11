@@ -121,13 +121,15 @@ export default function AuthEntrySheet() {
   const [phoneNumber, setPhoneNumber] = useState('')
   const [phoneCountry, setPhoneCountry] = useState<LandingPhoneCountry>('MZ')
   const [countrySheetOpen, setCountrySheetOpen] = useState(false)
+  const [countryQuery, setCountryQuery] = useState('')
   const [isResolving, setIsResolving] = useState(false)
   const phoneInputRef = useRef<HTMLInputElement>(null)
 
   // Throttle: max 3 OTP attempts per 60 seconds
   const [otpAttempts, setOtpAttempts] = useState<number[]>([])
   const landingPhone = LANDING_PHONE_COUNTRIES[phoneCountry]
-  const canSendLandingOtp = phoneNumber.length >= 8 && !isResolving
+  const canSendLandingOtp =
+    phoneNumber.length >= landingPhone.minDigits && !isResolving
 
   const applyPhoneCountry = (iso2: LandingPhoneCountry, national = '') => {
     setPhoneCountry(iso2)
@@ -214,6 +216,7 @@ export default function AuthEntrySheet() {
       setPhoneNumber('')
       setPhoneCountry(resolveDefaultLandingPhoneCountry())
       setCountrySheetOpen(false)
+      setCountryQuery('')
       setIsResolving(false)
     }
   }, [authEntryOpen])
@@ -224,6 +227,7 @@ export default function AuthEntrySheet() {
 
   const closeCountrySheet = () => {
     setCountrySheetOpen(false)
+    setCountryQuery('')
   }
 
   const handleSelectCountry = (iso2: LandingPhoneCountry) => {
@@ -277,9 +281,20 @@ export default function AuthEntrySheet() {
   if (!authEntryOpen) return null
 
   const headlineId = 'auth-entry-headline'
+  const q = countryQuery.trim().toLowerCase()
+  const matchesQuery = (iso2: LandingPhoneCountry) => {
+    if (!q) return true
+    const meta = LANDING_PHONE_COUNTRIES[iso2]
+    return (
+      meta.label.toLowerCase().includes(q) ||
+      meta.dial.includes(q.replace(/\s/g, '')) ||
+      iso2.toLowerCase().includes(q)
+    )
+  }
   const restCountries = LANDING_PHONE_ORDER.filter(
-    (iso2) => !LANDING_PHONE_CORRIDOR.includes(iso2)
+    (iso2) => !LANDING_PHONE_CORRIDOR.includes(iso2) && matchesQuery(iso2)
   )
+  const corridorCountries = LANDING_PHONE_CORRIDOR.filter(matchesQuery)
 
   const renderCountryRow = (iso2: LandingPhoneCountry) => {
     const meta = LANDING_PHONE_COUNTRIES[iso2]
@@ -456,7 +471,7 @@ export default function AuthEntrySheet() {
                   placeholder={landingPhone.placeholder}
                   aria-label={`${landingPhone.label} mobile number`}
                 />
-                {phoneNumber.length >= 8 && (
+                {phoneNumber.length >= landingPhone.minDigits && (
                   <button
                     type="submit"
                     className={styles.landingPhoneSubmit}
@@ -541,9 +556,22 @@ export default function AuthEntrySheet() {
               <h2 id="choose-country-title" className={styles.countrySheetTitle}>
                 Choose your country
               </h2>
+              <input
+                type="search"
+                value={countryQuery}
+                onChange={(e) => setCountryQuery(e.target.value)}
+                placeholder="Search countries"
+                className={styles.countrySearch}
+                aria-label="Search countries"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
               <div className={styles.countryList}>
-                {LANDING_PHONE_CORRIDOR.map(renderCountryRow)}
-                <div className={styles.countryListDivider} role="separator" />
+                {corridorCountries.map(renderCountryRow)}
+                {corridorCountries.length > 0 && restCountries.length > 0 ? (
+                  <div className={styles.countryListDivider} role="separator" />
+                ) : null}
                 {restCountries.map(renderCountryRow)}
               </div>
             </div>
