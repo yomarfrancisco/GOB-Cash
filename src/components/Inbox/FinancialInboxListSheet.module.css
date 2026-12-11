@@ -519,6 +519,11 @@
   opacity: 0.9;
 }
 
+/* Binance header trial — keep app radius/shadow; colour comes from inline style. */
+.deskAskCalcEarnTrialOn {
+  color: inherit;
+}
+
 .deskAskComposer {
   flex: 1;
   min-width: 0;

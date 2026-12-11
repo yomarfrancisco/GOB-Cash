@@ -1,16 +1,22 @@
 'use client'
 
+import type { CSSProperties } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import clsx from 'clsx'
 import { DeskLampIcon } from '@/components/icons/DeskLampIcon'
-import { PhantomGhostIcon } from '@/components/icons/PhantomGhostIcon'
+import { EarnModeMark, earnHomeMarkWidth } from '@/components/icons/EarnModeMark'
 import { useAiFabHighlightStore } from '@/state/aiFabHighlight'
 import { useAuthStore } from '@/store/auth'
 import { FAB_SAFE_AVATAR, resolveFabAvatarUrl } from '@/lib/avatarAssets'
 import { prefetchAuthImages } from '@/lib/prefetchAuthImages'
 import { useNotificationsStore } from '@/state/notifications'
 import { useDeskChromeStore } from '@/store/deskChrome'
+import {
+  BINANCE_HEADER_TRIAL_ACTIVE,
+  getBinanceHeaderTrialChrome,
+  isBinanceHeaderTrialActive,
+} from '@/lib/trial/binanceHeaderTrial'
 import '@/styles/bottom-glass.css'
 import '@/styles/home-card-sides.css'
 
@@ -34,6 +40,13 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
   const lastAvatar = useAiFabHighlightStore((state) => state.lastAvatar)
   const lampOpacity = 1 - homeSideProgress
   const ghostOpacity = homeSideProgress
+  const trialChrome =
+    isBinanceHeaderTrialActive(BINANCE_HEADER_TRIAL_ACTIVE) && isEarnFab
+      ? getBinanceHeaderTrialChrome()
+      : null
+  const earnMarkWidth = isBinanceHeaderTrialActive(BINANCE_HEADER_TRIAL_ACTIVE)
+    ? earnHomeMarkWidth()
+    : 34
 
   const openRoutingDesk = () => {
     if (!isHome) {
@@ -67,7 +80,15 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
           'is-autonomous': !isAuthed,
           'fab-highlighted': isHighlighted,
           'fab-dollar--earn': isEarnFab,
+          'fab-dollar--binance-trial': Boolean(trialChrome),
         })}
+        style={
+          trialChrome
+            ? ({
+                ['--fab-binance-trial-bg' as string]: trialChrome.onBackground,
+              } as CSSProperties)
+            : undefined
+        }
         aria-label={isEarnFab ? 'Open Earn desk' : 'Open FX desk'}
         onClick={handleCenterButtonClick}
         onMouseEnter={() => {
@@ -83,7 +104,7 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
             <DeskLampIcon size={32} className="fab-desk-glyph" />
           </span>
           <span className="fab-icon-layer" style={{ opacity: ghostOpacity }}>
-            <PhantomGhostIcon width={34} className="fab-desk-glyph" />
+            <EarnModeMark width={earnMarkWidth} className="fab-desk-glyph" active />
           </span>
         </div>
         <div

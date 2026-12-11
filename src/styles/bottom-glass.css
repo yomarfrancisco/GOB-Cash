@@ -14,6 +14,12 @@
   color: #ffffff;
 }
 
+/* Binance header trial — earn/Phantom side only; lamp side stays purple. */
+.fab-dollar.fab-dollar--binance-trial {
+  background: var(--fab-binance-trial-bg, #f0b90b) !important;
+  color: #181a20;
+}
+
 .fab-desk-glyph {
   display: block;
   flex-shrink: 0;

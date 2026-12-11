@@ -4,7 +4,12 @@ import { useMemo, useEffect, useState, useRef, useCallback } from 'react'
 import Image from 'next/image'
 import { Check, Clock, Download, ExternalLink, X } from 'lucide-react'
 import { DeskLampIcon } from '@/components/icons/DeskLampIcon'
-import { PhantomGhostIcon } from '@/components/icons/PhantomGhostIcon'
+import { EarnModeMark, earnHeaderMarkWidth } from '@/components/icons/EarnModeMark'
+import {
+  BINANCE_HEADER_TRIAL_ACTIVE,
+  getBinanceHeaderTrialChrome,
+  isBinanceHeaderTrialActive,
+} from '@/lib/trial/binanceHeaderTrial'
 import { useActivityStore, type ActivityItem } from '@/store/activity'
 import { subscribeToActivityEvents } from '@/lib/activity/activityEvents'
 import {
@@ -2546,14 +2551,32 @@ export function NotificationsList({
               listStyles.deskAskCalc,
               listStyles.deskAskCalcEarn,
               deskChromeMode === 'earn' ? listStyles.deskAskCalcEarnSelected : '',
+              deskChromeMode === 'earn' && isBinanceHeaderTrialActive(BINANCE_HEADER_TRIAL_ACTIVE)
+                ? listStyles.deskAskCalcEarnTrialOn
+                : '',
             ]
               .filter(Boolean)
               .join(' ')}
+            style={
+              deskChromeMode === 'earn' && isBinanceHeaderTrialActive(BINANCE_HEADER_TRIAL_ACTIVE)
+                ? {
+                    background: getBinanceHeaderTrialChrome()?.onBackground,
+                    color: undefined,
+                  }
+                : undefined
+            }
             aria-label="Earn"
             aria-pressed={deskChromeMode === 'earn'}
             onClick={() => setDeskChromeMode('earn')}
           >
-            <PhantomGhostIcon width={33} />
+            <EarnModeMark
+              width={
+                isBinanceHeaderTrialActive(BINANCE_HEADER_TRIAL_ACTIVE)
+                  ? earnHeaderMarkWidth()
+                  : 33
+              }
+              active={deskChromeMode === 'earn'}
+            />
           </button>
         </div>
       )}
