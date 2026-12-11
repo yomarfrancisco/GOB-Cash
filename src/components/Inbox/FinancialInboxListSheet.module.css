@@ -524,11 +524,8 @@
   color: inherit;
 }
 
-/*
- * Binance trial only — when Earn/Binance is selected, idle lamp uses the same
- * grey as the idle earn mark. Phantom mode does not use this class.
- */
-.deskAskCalcLampIdleTrial {
+/* When Earn/Phantom is selected, idle lamp matches the idle earn mark grey. */
+.deskAskCalcLampIdle {
   color: #8a8a92;
 }
 

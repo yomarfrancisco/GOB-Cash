@@ -2519,12 +2519,8 @@ export function NotificationsList({
             className={[
               listStyles.deskAskCalc,
               deskChromeMode === 'desk' ? listStyles.deskAskCalcSelected : '',
-              // Binance trial only: grey the idle lamp like the idle earn mark (#8A8A92).
-              // Phantom mode keeps today's black idle lamp.
-              deskChromeMode !== 'desk' &&
-              isBinanceHeaderTrialActive(BINANCE_HEADER_TRIAL_ACTIVE)
-                ? listStyles.deskAskCalcLampIdleTrial
-                : '',
+              // Idle lamp is grey (#8A8A92) whenever Earn/Phantom is selected.
+              deskChromeMode !== 'desk' ? listStyles.deskAskCalcLampIdle : '',
             ]
               .filter(Boolean)
               .join(' ')}

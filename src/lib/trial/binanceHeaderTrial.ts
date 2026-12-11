@@ -5,16 +5,19 @@
  * `/public/assets/trial/binance-header-options/{A,B,C,D,F}/` — separate from
  * `/public/assets/phantom-*`.
  *
- * Cycle on chat "next": Phantom → A → B → C → D → F → Phantom
- * Change only `BINANCE_HEADER_TRIAL_ACTIVE` below.
+ * Preferred trial to toggle to later: C (yellow on black).
+ * Change only `BINANCE_HEADER_TRIAL_ACTIVE` below (usually `phantom` or `C`).
  */
 
 export const BINANCE_HEADER_TRIAL_ORDER = ['phantom', 'A', 'B', 'C', 'D', 'F'] as const
 
 export type BinanceHeaderTrialOption = (typeof BINANCE_HEADER_TRIAL_ORDER)[number]
 
-/** Currently showing. Start / reset: phantom (exact live look). */
-export const BINANCE_HEADER_TRIAL_ACTIVE: BinanceHeaderTrialOption = 'C'
+/** Preferred Binance look when we flip off Phantom for a trial. */
+export const BINANCE_HEADER_TRIAL_PREFERRED: BinanceHeaderTrialOption = 'C'
+
+/** Currently showing. Live default: phantom. */
+export const BINANCE_HEADER_TRIAL_ACTIVE: BinanceHeaderTrialOption = 'phantom'
 
 export const BINANCE_YELLOW = '#F0B90B'
 export const BINANCE_NEAR_BLACK = '#181A20'
