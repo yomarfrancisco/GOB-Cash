@@ -515,6 +515,61 @@ async function publishPostPayoutRoutingPlan(params: {
 }
 
 /**
+ * When a multi-part routing plan is the progress surface, fold daily paid-out
+ * desk cards into it (deskHidden). Client keeps a short grace window so the
+ * celebration beat can still play before the card disappears.
+ */
+export async function subsumePaidOutsIntoRoutingPlan(userId: string): Promise<number> {
+  const col = db().collection('users').doc(userId).collection('activityEvents')
+  const planSnap = await col.where('routingAction', 'in', ['routing_plan', 'liquid_now']).limit(20).get()
+  let multiPart = false
+  for (const doc of planSnap.docs) {
+    const data = doc.data() || {}
+    const plan = (data.routingPlan || {}) as {
+      legs?: unknown[]
+      zarTotal?: number
+      zarLiquid?: number
+      mznResidual?: number
+    }
+    if (!plan || typeof plan !== 'object') continue
+    const legs = Array.isArray(plan.legs) ? plan.legs.length : 0
+    const residual =
+      Number(data.mznResidual) || Number(plan.mznResidual) || 0
+    const zarTotal = Number(plan.zarTotal) || 0
+    const zarLiquid = Number(plan.zarLiquid) || 0
+    if (legs >= 2 || residual > 0.005 || (zarTotal > zarLiquid + 0.005 && zarLiquid > 0)) {
+      multiPart = true
+      break
+    }
+  }
+  if (!multiPart) return 0
+
+  const paidSnap = await col
+    .where('routingAction', 'in', ['daily_liquid_zar_payout', 'payout_confirmed'])
+    .limit(40)
+    .get()
+  const nowMs = Date.now()
+  let updated = 0
+  for (const doc of paidSnap.docs) {
+    const data = doc.data() || {}
+    if (data.deskSubsumedIntoPlan === true && data.deskHidden === true) continue
+    if (data.payoutScheduled === true) continue
+    if (/^scheduled$/i.test(String(data.deskPendingChip || ''))) continue
+    await doc.ref.set(
+      {
+        deskHidden: true,
+        deskSubsumedIntoPlan: true,
+        deskSubsumedAtMs: nowMs,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    )
+    updated += 1
+  }
+  return updated
+}
+
+/**
  * Refresh every open routing_plan / liquid_now-with-plan for this user to Part 56
  * within-24h packing (replaces frozen dual-rail ~R30k/day legs).
  */
@@ -593,6 +648,16 @@ export async function refreshUserRoutingPlans(params: {
       { merge: true }
     )
     updated += 1
+  }
+  if (updated > 0) {
+    try {
+      await subsumePaidOutsIntoRoutingPlan(params.userId)
+    } catch (error) {
+      functions.logger.warn('[refreshUserRoutingPlans] subsume paid-outs failed', {
+        userId: params.userId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
   }
   return updated
 }
@@ -1297,6 +1362,14 @@ export async function confirmFirstPayout(params: {
         groupId: String(result.groupId || paidId),
         bankTag: result.bankTag || null,
       })
+      try {
+        await subsumePaidOutsIntoRoutingPlan(params.userId)
+      } catch (subErr) {
+        functions.logger.warn('[confirmFirstPayout] subsume paid-outs failed', {
+          userId: params.userId,
+          error: subErr instanceof Error ? subErr.message : String(subErr),
+        })
+      }
     } catch (err) {
       functions.logger.error('[confirmFirstPayout] routing plan publish failed', {
         userId: params.userId,

@@ -16,7 +16,7 @@ import { planReserveSplit, payInstantFromReserve } from './reserveConvert'
 import { DAILY_LIQUID_ZAR_CAP } from './dailyLiquidZar'
 import { readUserNextOpenBooking, refreshNextOpenBookings } from './nextOpenBooking'
 import { assembleRoutingPlan } from './routingPlan'
-import { refreshUserRoutingPlans } from './firstPayoutFlow'
+import { refreshUserRoutingPlans, subsumePaidOutsIntoRoutingPlan } from './firstPayoutFlow'
 import { liquidCycleKeyAt } from './liquidZarCycle'
 import { sendResidualEftBankEmail } from './residualEftBankEmail'
 
@@ -142,6 +142,34 @@ async function publishResidualQueueNotice(params: {
   nextOpenAtMs: number | null
 }): Promise<void> {
   if (!(params.residualMzn > 0.005)) return
+
+  let sellRate = 0
+  try {
+    sellRate = await fetchQuotedMznPerZar(MZN_ZAR_MARKUP)
+  } catch {
+    sellRate = 0
+  }
+  const rate = sellRate > 0 ? sellRate : 4.47
+
+  // If a routing plan already exists, never post another plan-shaped card.
+  // refreshUserRoutingPlans (caller) updates the existing plan in place.
+  const existingPlans = await db()
+    .collection('users')
+    .doc(params.userId)
+    .collection('activityEvents')
+    .where('routingAction', '==', 'routing_plan')
+    .limit(1)
+    .get()
+  if (!existingPlans.empty) {
+    void sendResidualEftBankEmail({
+      userId: params.userId,
+      residualMzn: params.residualMzn,
+      sellRate: rate,
+      queueKey: params.windowKey,
+    })
+    return
+  }
+
   const when =
     params.nextOpenAtMs && params.nextOpenAtMs > 0
       ? formatOpenLabel(params.nextOpenAtMs)
@@ -168,14 +196,6 @@ async function publishResidualQueueNotice(params: {
   const bankTag =
     bankName && masked && masked !== '··' ? `${bankName} ${masked}` : bankName || null
 
-  let sellRate = 0
-  try {
-    sellRate = await fetchQuotedMznPerZar(MZN_ZAR_MARKUP)
-  } catch {
-    sellRate = 0
-  }
-
-  const rate = sellRate > 0 ? sellRate : 4.47
   const routingPlan = assembleRoutingPlan({
     nowMs: Date.now(),
     fundedMzn: params.residualMzn,
@@ -190,6 +210,7 @@ async function publishResidualQueueNotice(params: {
   })
   const sentence = routingPlan?.sentence || fallbackSentence
 
+  // No prior plan — publish once (this becomes the canonical plan doc for refresh).
   await db()
     .collection('users')
     .doc(params.userId)
@@ -612,40 +633,51 @@ export async function drainLiquidityQueues(params?: {
     })
   }
   for (const r of results) {
-    if (!(r.mznResidual > 0.005)) continue
-    try {
-      await publishResidualQueueNotice({
-        userId: r.userId,
-        residualMzn: r.mznResidual,
-        windowKey,
-        nextOpenAtMs: planNextOpenAt,
-      })
-    } catch (error) {
-      functions.logger.warn('[drainLiquidityQueues] residual queue notice failed', {
-        userId: r.userId,
-        error: error instanceof Error ? error.message : String(error),
-      })
-    }
-    try {
-      let sellRate = 0
+    if (r.mznResidual > 0.005) {
       try {
-        sellRate = await fetchQuotedMznPerZar(MZN_ZAR_MARKUP)
-      } catch {
-        sellRate = 0
-      }
-      if (sellRate > 0) {
-        await refreshUserRoutingPlans({
+        await publishResidualQueueNotice({
           userId: r.userId,
-          mznResidual: r.mznResidual,
-          zarLiquid: r.zarAmount,
-          sellRate,
+          residualMzn: r.mznResidual,
+          windowKey,
+          nextOpenAtMs: planNextOpenAt,
+        })
+      } catch (error) {
+        functions.logger.warn('[drainLiquidityQueues] residual queue notice failed', {
+          userId: r.userId,
+          error: error instanceof Error ? error.message : String(error),
         })
       }
-    } catch (error) {
-      functions.logger.warn('[drainLiquidityQueues] routing plan refresh failed', {
-        userId: r.userId,
-        error: error instanceof Error ? error.message : String(error),
-      })
+      try {
+        let sellRate = 0
+        try {
+          sellRate = await fetchQuotedMznPerZar(MZN_ZAR_MARKUP)
+        } catch {
+          sellRate = 0
+        }
+        if (sellRate > 0) {
+          await refreshUserRoutingPlans({
+            userId: r.userId,
+            mznResidual: r.mznResidual,
+            zarLiquid: r.zarAmount,
+            sellRate,
+          })
+        }
+      } catch (error) {
+        functions.logger.warn('[drainLiquidityQueues] routing plan refresh failed', {
+          userId: r.userId,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    } else if (!(r.skipped) && r.zarAmount > 0.005) {
+      // Cleared residual — still fold paid-outs into any multi-part plan.
+      try {
+        await subsumePaidOutsIntoRoutingPlan(r.userId)
+      } catch (error) {
+        functions.logger.warn('[drainLiquidityQueues] subsume paid-outs failed', {
+          userId: r.userId,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
     }
   }
 

@@ -335,9 +335,30 @@ function isStandaloneConversionPop(item: ActivityItem): boolean {
   return /^(ZAR sold at SELL|ZAR sourced at COST)\b/i.test(item.title || '')
 }
 
+/** Paid-out cards folded into a multi-day plan stay visible briefly for the celebration beat. */
+const SUBSUMED_PAID_OUT_GRACE_MS = 90_000
+
+function isSubsumedPaidOutInGrace(item: ActivityItem): boolean {
+  if (item.deskSubsumedIntoPlan !== true || item.deskHidden !== true) return false
+  if (item.routingAction !== 'daily_liquid_zar_payout' && item.routingAction !== 'payout_confirmed') {
+    return false
+  }
+  const paidAt =
+    (typeof item.payoutPaidAtMs === 'number' && item.payoutPaidAtMs > 0
+      ? item.payoutPaidAtMs
+      : null) ??
+    (typeof item.deskSubsumedAtMs === 'number' && item.deskSubsumedAtMs > 0
+      ? item.deskSubsumedAtMs
+      : null) ??
+    (typeof item.createdAt === 'number' && item.createdAt > 0 ? item.createdAt : 0)
+  if (!(paidAt > 0)) return false
+  return Date.now() - paidAt < SUBSUMED_PAID_OUT_GRACE_MS
+}
+
 function isPaymentActivity(item: ActivityItem): boolean {
   // Vault USDC credits belong on the piggy / Earn feed, not the desk timeline.
-  if (isVaultUsdcReceived(item) || item.deskHidden === true) return false
+  if (isVaultUsdcReceived(item)) return false
+  if (item.deskHidden === true && !isSubsumedPaidOutInGrace(item)) return false
   // Conversion POPs live on Step 4/5 as a zip, not as extra bubbles.
   if (isStandaloneConversionPop(item)) return false
   // Desk Steps / Send / Recycle must always stay in the feed.
@@ -1934,6 +1955,29 @@ export function NotificationsList({
   useEffect(() => onFirstPayoutRoutingChange(() => setRoutingGateTick((n) => n + 1)), [])
   const [celebrationTick, setCelebrationTick] = useState(0)
   useEffect(() => onPayoutCelebrationChange(() => setCelebrationTick((n) => n + 1)), [])
+  // Re-filter when subsumed paid-out grace windows expire so cards leave the desk.
+  useEffect(() => {
+    const now = Date.now()
+    let soonest = Number.POSITIVE_INFINITY
+    for (const item of remoteItems) {
+      if (!isSubsumedPaidOutInGrace(item)) continue
+      const paidAt =
+        (typeof item.payoutPaidAtMs === 'number' && item.payoutPaidAtMs > 0
+          ? item.payoutPaidAtMs
+          : null) ??
+        (typeof item.deskSubsumedAtMs === 'number' && item.deskSubsumedAtMs > 0
+          ? item.deskSubsumedAtMs
+          : null) ??
+        (typeof item.createdAt === 'number' && item.createdAt > 0 ? item.createdAt : 0)
+      if (!(paidAt > 0)) continue
+      const expiresAt = paidAt + SUBSUMED_PAID_OUT_GRACE_MS
+      if (expiresAt > now && expiresAt < soonest) soonest = expiresAt
+    }
+    if (!Number.isFinite(soonest)) return
+    const delay = Math.max(250, soonest - now + 50)
+    const t = window.setTimeout(() => setCelebrationTick((n) => n + 1), delay)
+    return () => window.clearTimeout(t)
+  }, [remoteItems, celebrationTick])
   const allItems = useMemo(() => {
     void routingGateTick
     const remoteIds = new Set(remoteItems.map((item) => item.id))

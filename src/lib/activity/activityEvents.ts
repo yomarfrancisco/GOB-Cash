@@ -116,6 +116,8 @@ export type ActivityEventDoc = {
   payoutScheduled?: boolean
   payoutPaidAtMs?: number
   payoutArrivedAtMs?: number
+  deskSubsumedIntoPlan?: boolean
+  deskSubsumedAtMs?: number
 }
 
 function asRoutingPlan(raw: unknown): ActivityItem['routingPlan'] {
@@ -619,6 +621,11 @@ export function activityEventToItem(eventId: string, data: ActivityEventDoc): Ac
         ? data.proofZipFilename.trim()
         : undefined,
     deskHidden: data.deskHidden === true,
+    deskSubsumedIntoPlan: data.deskSubsumedIntoPlan === true,
+    deskSubsumedAtMs:
+      typeof data.deskSubsumedAtMs === 'number' && data.deskSubsumedAtMs > 0
+        ? data.deskSubsumedAtMs
+        : undefined,
     avatarKind: data.avatarKind,
     status: data.status,
     dropdownTitle: data.dropdownTitle,

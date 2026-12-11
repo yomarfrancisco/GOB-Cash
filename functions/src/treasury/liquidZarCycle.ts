@@ -308,6 +308,15 @@ export async function payoutLiquidZarForUser(params: {
         error: error instanceof Error ? error.message : String(error),
       })
     }
+    try {
+      const { subsumePaidOutsIntoRoutingPlan } = await import('./firstPayoutFlow')
+      await subsumePaidOutsIntoRoutingPlan(result.userId)
+    } catch (error) {
+      console.warn('[payoutLiquidZarForUser] subsume paid-outs failed', {
+        userId: result.userId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
   }
 
   return result

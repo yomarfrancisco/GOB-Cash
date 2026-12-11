@@ -33,6 +33,9 @@ export type ActivityItem = {
   proofZipStoragePath?: string
   proofZipFilename?: string
   deskHidden?: boolean
+  /** Folded into multi-day routing plan; client may still show briefly for celebration. */
+  deskSubsumedIntoPlan?: boolean
+  deskSubsumedAtMs?: number
   avatarKind?: string
   hasKycLink?: boolean
   status?: string
