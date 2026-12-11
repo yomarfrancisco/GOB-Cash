@@ -14,7 +14,7 @@ export const BINANCE_HEADER_TRIAL_ORDER = ['phantom', 'A', 'B', 'C', 'D', 'F'] a
 export type BinanceHeaderTrialOption = (typeof BINANCE_HEADER_TRIAL_ORDER)[number]
 
 /** Currently showing. Start / reset: phantom (exact live look). */
-export const BINANCE_HEADER_TRIAL_ACTIVE: BinanceHeaderTrialOption = 'C'
+export const BINANCE_HEADER_TRIAL_ACTIVE: BinanceHeaderTrialOption = 'D'
 
 export const BINANCE_YELLOW = '#F0B90B'
 export const BINANCE_NEAR_BLACK = '#181A20'
