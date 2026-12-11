@@ -38,6 +38,100 @@ export function liquidCycleKeyAt(nowMs: number = Date.now()): string {
   return `${yest.year}-${String(yest.month).padStart(2, '0')}-${String(yest.day).padStart(2, '0')}`
 }
 
+/**
+ * Liquidity open is a ~15m bridge until 09:15 paid-out. Once paid, hide it —
+ * history keeps the Paid out card only.
+ */
+export async function hideSupersededLiquidityOpens(params: {
+  userId: string
+  cycleKey: string
+}): Promise<number> {
+  const cycleKey = String(params.cycleKey || '').trim()
+  if (!params.userId || !cycleKey) return 0
+  const col = db().collection('users').doc(params.userId).collection('activityEvents')
+  const snap = await col.where('routingAction', '==', 'liquidity_open').limit(40).get()
+  let hidden = 0
+  for (const doc of snap.docs) {
+    const data = doc.data() || {}
+    if (data.deskHidden === true) continue
+    const docCycle =
+      typeof data.liquidCycleKey === 'string' && data.liquidCycleKey.trim()
+        ? String(data.liquidCycleKey).trim()
+        : ''
+    const id = doc.id
+    const matches =
+      docCycle === cycleKey ||
+      id.includes(cycleKey) ||
+      (typeof data.groupId === 'string' && String(data.groupId).includes(cycleKey))
+    if (!matches) continue
+    await doc.ref.set(
+      {
+        deskHidden: true,
+        deskSupersededByPayout: true,
+        deskSupersededCycleKey: cycleKey,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    )
+    hidden += 1
+  }
+  return hidden
+}
+
+/** Hide every liquidity_open that already has a Paid out for the same cycle. */
+export async function hideAllSupersededLiquidityOpens(userId: string): Promise<number> {
+  const col = db().collection('users').doc(userId).collection('activityEvents')
+  const paidSnap = await col
+    .where('routingAction', 'in', ['daily_liquid_zar_payout', 'payout_confirmed'])
+    .limit(40)
+    .get()
+  const cycleKeys = new Set<string>()
+  for (const doc of paidSnap.docs) {
+    const data = doc.data() || {}
+    if (data.payoutScheduled === true) continue
+    if (/^scheduled$/i.test(String(data.deskPendingChip || ''))) continue
+    const key =
+      (typeof data.liquidCycleKey === 'string' && data.liquidCycleKey.trim()) ||
+      (doc.id.startsWith('liquid-zar-payout-')
+        ? doc.id.replace(/^liquid-zar-payout-/, '').slice(0, 10)
+        : '')
+    if (/^\d{4}-\d{2}-\d{2}$/.test(key)) cycleKeys.add(key)
+    // Also hide opens from the SAST day of the paid event.
+    const created = data.createdAt
+    const ms =
+      created && typeof created.toMillis === 'function'
+        ? created.toMillis()
+        : typeof data.payoutPaidAtMs === 'number'
+          ? data.payoutPaidAtMs
+          : 0
+    if (ms > 0) cycleKeys.add(liquidCycleKeyAt(ms))
+  }
+  let total = 0
+  for (const cycleKey of cycleKeys) {
+    total += await hideSupersededLiquidityOpens({ userId, cycleKey })
+  }
+  // Any remaining open older than ~1h with no cycle match — if any paid exists that day via id date.
+  const openSnap = await col.where('routingAction', '==', 'liquidity_open').limit(40).get()
+  for (const doc of openSnap.docs) {
+    const data = doc.data() || {}
+    if (data.deskHidden === true) continue
+    const m = String(doc.id).match(/(\d{4}-\d{2}-\d{2})/)
+    if (!m) continue
+    if (!cycleKeys.has(m[1]!)) continue
+    await doc.ref.set(
+      {
+        deskHidden: true,
+        deskSupersededByPayout: true,
+        deskSupersededCycleKey: m[1],
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    )
+    total += 1
+  }
+  return total
+}
+
 function fmtZar(n: number): string {
   return `R${roundMajor(n).toLocaleString('en-ZA', {
     minimumFractionDigits: 2,
@@ -304,6 +398,17 @@ export async function payoutLiquidZarForUser(params: {
       })
     } catch (error) {
       console.warn('[payoutLiquidZarForUser] youre_set_up cumulative bump failed', {
+        userId: result.userId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+    try {
+      await hideSupersededLiquidityOpens({
+        userId: result.userId,
+        cycleKey: result.cycleKey,
+      })
+    } catch (error) {
+      console.warn('[payoutLiquidZarForUser] hide liquidity_open failed', {
         userId: result.userId,
         error: error instanceof Error ? error.message : String(error),
       })

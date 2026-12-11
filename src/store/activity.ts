@@ -116,6 +116,7 @@ export type ActivityItem = {
   payoutCumulativeZar?: number
   payoutScheduled?: boolean
   payoutPaidAtMs?: number
+  liquidCycleKey?: string
   /** MZN receive / liquid time used for “N h after it arrived”. */
   payoutArrivedAtMs?: number
   /** Numbered next steps under a fund / intro card. */

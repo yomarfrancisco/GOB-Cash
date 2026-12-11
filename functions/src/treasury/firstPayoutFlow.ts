@@ -645,6 +645,15 @@ export async function repairDeskRoutingPlanFeed(userId: string): Promise<void> {
       error: error instanceof Error ? error.message : String(error),
     })
   }
+  try {
+    const { hideAllSupersededLiquidityOpens } = await import('./liquidZarCycle')
+    await hideAllSupersededLiquidityOpens(userId)
+  } catch (error) {
+    functions.logger.warn('[repairDeskRoutingPlanFeed] hide liquidity_open failed', {
+      userId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
 }
 
 /** @deprecated Use repairDeskRoutingPlanFeed — paid-outs must stay visible. */

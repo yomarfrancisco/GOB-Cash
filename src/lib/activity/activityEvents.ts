@@ -116,6 +116,7 @@ export type ActivityEventDoc = {
   payoutScheduled?: boolean
   payoutPaidAtMs?: number
   payoutArrivedAtMs?: number
+  liquidCycleKey?: string
   deskSubsumedIntoPlan?: boolean
   deskSubsumedAtMs?: number
 }
@@ -754,6 +755,10 @@ export function activityEventToItem(eventId: string, data: ActivityEventDoc): Ac
     payoutArrivedAtMs:
       typeof data.payoutArrivedAtMs === 'number' && data.payoutArrivedAtMs > 0
         ? data.payoutArrivedAtMs
+        : undefined,
+    liquidCycleKey:
+      typeof data.liquidCycleKey === 'string' && data.liquidCycleKey.trim()
+        ? data.liquidCycleKey.trim()
         : undefined,
   }
 }

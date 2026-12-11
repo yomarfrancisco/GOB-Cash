@@ -638,6 +638,27 @@ function isPaidOutActivity(item: ActivityItem): boolean {
   return true
 }
 
+/** Cycle key for a paid-out / liquidity-open desk card (YYYY-MM-DD). */
+function deskLiquidCycleKey(item: ActivityItem): string | null {
+  if (typeof item.liquidCycleKey === 'string' && /^\d{4}-\d{2}-\d{2}/.test(item.liquidCycleKey)) {
+    return item.liquidCycleKey.slice(0, 10)
+  }
+  const fromId = item.id.match(/(\d{4}-\d{2}-\d{2})/)
+  return fromId ? fromId[1]! : null
+}
+
+/** Liquidity open is only for the ~15m bridge — drop once Paid out exists for that cycle. */
+function isSupersededLiquidityOpen(item: ActivityItem, allItems: ActivityItem[]): boolean {
+  if (item.routingAction !== 'liquidity_open') return false
+  const openKey = deskLiquidCycleKey(item)
+  if (!openKey) return false
+  return allItems.some((row) => {
+    if (!isPaidOutActivity(row)) return false
+    const paidKey = deskLiquidCycleKey(row)
+    return paidKey === openKey
+  })
+}
+
 function ActivityItemCard({
   item,
   showRoutingActions,
@@ -1995,6 +2016,8 @@ export function NotificationsList({
       ) {
         return false
       }
+      // Liquidity open is transitory until Paid out for that cycle.
+      if (isSupersededLiquidityOpen(item, allItems)) return false
       if (shouldDeferDeskItemForPayoutSequence(item, allItems)) return false
       if (item.thinking) return !normalizedQuery || searchableText(item).includes(normalizedQuery)
       if (!isPaymentActivity(item)) return false

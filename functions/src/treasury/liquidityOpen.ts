@@ -547,6 +547,8 @@ export async function drainLiquidityQueues(params?: {
       }
 
       const zarLabel = fmtZar(instant.destMajor)
+      // SA Bank Liaison: scheduled 09:15 sweep (same event id the payout job completes).
+      const cycleKey = liquidCycleKeyAt(openMs)
       const eventId = `liquidity-open-${groupId}`.slice(0, 180)
       await db()
         .collection('users')
@@ -580,14 +582,14 @@ export async function drainLiquidityQueues(params?: {
             status: 'recorded',
             routingAction: 'liquidity_open',
             deskSpeaker: 'sam',
+            liquidCycleKey: cycleKey,
+            // Visible only until 09:15 Paid out supersedes this bridge notice.
+            deskHidden: false,
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
             recordingSource: 'SYSTEM',
           },
           { merge: true }
         )
-
-      // SA Bank Liaison: scheduled 09:15 sweep (same event id the payout job completes).
-      const cycleKey = liquidCycleKeyAt(openMs)
       try {
         await publishScheduledLiquidPayout({
           userId: row.userId,
