@@ -39,6 +39,7 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
   const openNotifications = useNotificationsStore((state) => state.openNotifications)
   const deskMode = useDeskChromeStore((s) => s.mode)
   const homeSide = useDeskChromeStore((s) => s.homeSide)
+  const homeSideMotion = useDeskChromeStore((s) => s.homeSideMotion)
   const setHomeSide = useDeskChromeStore((s) => s.setHomeSide)
   const homeSideProgress = useDeskChromeStore((s) => s.homeSideProgress)
   const isEarnFab = deskMode === 'earn' || homeSideProgress >= 0.5
@@ -65,8 +66,8 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
   }
 
   const toggleHomeSideLikeSwipe = () => {
-    // Same path as card swipe: send ↔ fund (desk ↔ Phantom).
-    setHomeSide(homeSide === 'fund' ? 'send' : 'fund')
+    // Same side flip as card swipe, but with the slower FAB motion.
+    setHomeSide(homeSide === 'fund' ? 'send' : 'fund', 'fab')
   }
 
   const handleCenterButtonClick = () => {
@@ -119,6 +120,7 @@ export default function BottomGlassBar({ currentPath = '/', onDollarClick }: Bot
           'fab-highlighted': isHighlighted,
           'fab-dollar--earn': isEarnFab,
           'fab-dollar--binance-trial': Boolean(trialChrome),
+          'fab-dollar--fab-flip': homeSideMotion === 'fab',
         })}
         style={
           trialChrome

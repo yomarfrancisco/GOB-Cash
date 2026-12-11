@@ -6,6 +6,8 @@ import { create } from 'zustand'
 
 export type DeskChromeMode = 'desk' | 'earn'
 export type HomeSide = 'send' | 'fund'
+/** Finger swipe stays snappy; FAB double-tap uses a slower readable slide. */
+export type HomeSideMotion = 'swipe' | 'fab'
 
 const HOME_SIDE_KEY = 'paga-home-side'
 
@@ -40,9 +42,12 @@ type DeskChromeState = {
   homeSide: HomeSide
   /** 0 = Send, 1 = Fund — includes mid-drag for FAB crossfade. */
   homeSideProgress: number
-  setMode: (mode: DeskChromeMode) => void
-  setHomeSide: (side: HomeSide) => void
+  /** How the latest side change should animate. */
+  homeSideMotion: HomeSideMotion
+  setMode: (mode: DeskChromeMode, motion?: HomeSideMotion) => void
+  setHomeSide: (side: HomeSide, motion?: HomeSideMotion) => void
   setHomeSideProgress: (progress: number) => void
+  setHomeSideMotion: (motion: HomeSideMotion) => void
   resetToDesk: () => void
   hydrateHomeSide: () => void
 }
@@ -51,30 +56,34 @@ export const useDeskChromeStore = create<DeskChromeState>((set, get) => ({
   mode: 'desk',
   homeSide: 'send',
   homeSideProgress: 0,
-  setMode: (mode) => {
+  homeSideMotion: 'swipe',
+  setMode: (mode, motion = 'swipe') => {
     const homeSide = sideForMode(mode)
     writeStoredHomeSide(homeSide)
     set({
       mode,
       homeSide,
       homeSideProgress: homeSide === 'fund' ? 1 : 0,
+      homeSideMotion: motion,
     })
   },
-  setHomeSide: (side) => {
+  setHomeSide: (side, motion = 'swipe') => {
     writeStoredHomeSide(side)
     set({
       homeSide: side,
       mode: modeForSide(side),
       homeSideProgress: side === 'fund' ? 1 : 0,
+      homeSideMotion: motion,
     })
   },
   setHomeSideProgress: (progress) => {
     const p = Math.max(0, Math.min(1, progress))
     set({ homeSideProgress: p })
   },
+  setHomeSideMotion: (motion) => set({ homeSideMotion: motion }),
   resetToDesk: () => {
     writeStoredHomeSide('send')
-    set({ mode: 'desk', homeSide: 'send', homeSideProgress: 0 })
+    set({ mode: 'desk', homeSide: 'send', homeSideProgress: 0, homeSideMotion: 'swipe' })
   },
   hydrateHomeSide: () => {
     const side = readStoredHomeSide()
@@ -84,6 +93,7 @@ export const useDeskChromeStore = create<DeskChromeState>((set, get) => ({
       homeSide: side,
       mode: modeForSide(side),
       homeSideProgress: side === 'fund' ? 1 : 0,
+      homeSideMotion: 'swipe',
     })
   },
 }))

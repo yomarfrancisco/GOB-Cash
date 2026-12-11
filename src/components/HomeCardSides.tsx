@@ -19,8 +19,10 @@ const PEEK_PX = 14
 const SNAP_RATIO = 1 / 3
 /** Quick flick threshold (px / ms). */
 const FLICK_VX = 0.55
-/** Must cover CSS `.home-card-sides-track` settle duration. */
-const SETTLE_MS = 650
+/** Finger swipe settle — matches `.is-settling` (320ms). */
+const SETTLE_MS_SWIPE = 340
+/** FAB double-tap settle — matches `.is-settling-fab` (500ms). */
+const SETTLE_MS_FAB = 520
 
 type HomeCardSidesProps = {
   onTopCardChange?: (cardType: CardType) => void
@@ -49,7 +51,9 @@ const HomeCardSides = forwardRef<CardStackHandle, HomeCardSidesProps>(function H
   ref
 ) {
   const homeSide = useDeskChromeStore((s) => s.homeSide)
+  const homeSideMotion = useDeskChromeStore((s) => s.homeSideMotion)
   const setHomeSide = useDeskChromeStore((s) => s.setHomeSide)
+  const setHomeSideMotion = useDeskChromeStore((s) => s.setHomeSideMotion)
   const setHomeSideProgress = useDeskChromeStore((s) => s.setHomeSideProgress)
   const hydrateHomeSide = useDeskChromeStore((s) => s.hydrateHomeSide)
 
@@ -62,6 +66,8 @@ const HomeCardSides = forwardRef<CardStackHandle, HomeCardSidesProps>(function H
   const dragPxRef = useRef(0)
   const homeSideRef = useRef(homeSide)
   homeSideRef.current = homeSide
+  const homeSideMotionRef = useRef(homeSideMotion)
+  homeSideMotionRef.current = homeSideMotion
   const sendTopRef = useRef<CardType>('mzn')
   const fundTopRef = useRef<CardType>('earn')
   const onTopCardChangeRef = useRef(onTopCardChange)
@@ -83,10 +89,15 @@ const HomeCardSides = forwardRef<CardStackHandle, HomeCardSidesProps>(function H
     onTopCardChangeRef.current?.(
       homeSide === 'fund' ? fundTopRef.current : sendTopRef.current
     )
+    const motion = homeSideMotionRef.current
     setSettling(true)
-    const t = window.setTimeout(() => setSettling(false), SETTLE_MS)
+    const settleMs = motion === 'fab' ? SETTLE_MS_FAB : SETTLE_MS_SWIPE
+    const t = window.setTimeout(() => {
+      setSettling(false)
+      if (motion === 'fab') setHomeSideMotion('swipe')
+    }, settleMs)
     return () => window.clearTimeout(t)
-  }, [homeSide])
+  }, [homeSide, setHomeSideMotion])
 
   useLayoutEffect(() => {
     const el = viewportRef.current
@@ -116,8 +127,8 @@ const HomeCardSides = forwardRef<CardStackHandle, HomeCardSidesProps>(function H
       dragPxRef.current = 0
       setDragging(false)
       setSettling(true)
-      setHomeSide(side)
-      window.setTimeout(() => setSettling(false), SETTLE_MS)
+      setHomeSide(side, 'swipe')
+      window.setTimeout(() => setSettling(false), SETTLE_MS_SWIPE)
     },
     [setHomeSide]
   )
@@ -245,7 +256,14 @@ const HomeCardSides = forwardRef<CardStackHandle, HomeCardSidesProps>(function H
         onPointerCancel={onPointerCancel}
       >
         <div
-          className={`home-card-sides-track${dragging ? ' is-dragging' : ''}${settling ? ' is-settling' : ''}`}
+          className={[
+            'home-card-sides-track',
+            dragging ? 'is-dragging' : '',
+            settling && homeSideMotion === 'fab' ? 'is-settling-fab' : '',
+            settling && homeSideMotion !== 'fab' ? 'is-settling' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           style={{
             transform: `translate3d(${tx}px, 0, 0)`,
             width: paneW > 0 ? paneW * 2 : '200%',
