@@ -128,8 +128,16 @@ export function storeLandingPhoneCountry(iso2: LandingPhoneCountry): void {
   }
 }
 
-/** Prefer last used; else device region if supported; else Mozambique. */
-export function resolveDefaultLandingPhoneCountry(): LandingPhoneCountry {
+/**
+ * Prefer IP country, then last used, then device region / timezone, else Mozambique.
+ */
+export function resolveDefaultLandingPhoneCountry(
+  ipCountry?: string | null
+): LandingPhoneCountry {
+  if (ipCountry && isLandingPhoneCountry(ipCountry)) {
+    return ipCountry.toUpperCase()
+  }
+
   const stored = readStoredLandingPhoneCountry()
   if (stored) return stored
 

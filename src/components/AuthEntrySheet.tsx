@@ -22,6 +22,7 @@ import {
   LANDING_PHONE_ORDER,
   type LandingPhoneCountry,
   formatLandingNationalDigits,
+  isLandingPhoneCountry,
   normalizeLandingNational,
   parseLandingPhonePaste,
   resolveDefaultLandingPhoneCountry,
@@ -122,6 +123,7 @@ export default function AuthEntrySheet() {
   const [phoneCountry, setPhoneCountry] = useState<LandingPhoneCountry>('MZ')
   const [countrySheetOpen, setCountrySheetOpen] = useState(false)
   const [countryQuery, setCountryQuery] = useState('')
+  const [countryTouched, setCountryTouched] = useState(false)
   const [isResolving, setIsResolving] = useState(false)
   const phoneInputRef = useRef<HTMLInputElement>(null)
 
@@ -133,6 +135,7 @@ export default function AuthEntrySheet() {
 
   const applyPhoneCountry = (iso2: LandingPhoneCountry, national = '') => {
     setPhoneCountry(iso2)
+    setCountryTouched(true)
     storeLandingPhoneCountry(iso2)
     setPhoneNumber(normalizeLandingNational(iso2, national))
   }
@@ -214,12 +217,24 @@ export default function AuthEntrySheet() {
       setAuthMode(authView === 'whatsapp-signin' ? 'loginEntry' : 'signup')
       setIdentifier('')
       setPhoneNumber('')
-      setPhoneCountry(resolveDefaultLandingPhoneCountry())
+      setCountryTouched(false)
+      setPhoneCountry(resolveDefaultLandingPhoneCountry(phoneSignals?.ipCountry))
       setCountrySheetOpen(false)
       setCountryQuery('')
       setIsResolving(false)
     }
+    // ipCountry is applied by the effect below if it arrives after open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only reset when the sheet opens
   }, [authEntryOpen])
+
+  // IP country often arrives after first paint — apply it unless they already chose or typed.
+  useEffect(() => {
+    if (!authEntryOpen || countryTouched || phoneNumber) return
+    const iso2 = phoneSignals?.ipCountry
+    if (!iso2 || !isLandingPhoneCountry(iso2)) return
+    if (iso2.toUpperCase() === phoneCountry) return
+    setPhoneCountry(iso2.toUpperCase())
+  }, [authEntryOpen, countryTouched, phoneNumber, phoneSignals?.ipCountry, phoneCountry])
 
   const openCountrySheet = () => {
     setCountrySheetOpen(true)

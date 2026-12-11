@@ -28,7 +28,7 @@ export interface ResolverSignals {
   geo?: { lat: number; lng: number; accuracyM?: number } | null
   timezone?: string | null
   locale?: string | null
-  ipCountry?: CountryISO2 | null
+  ipCountry?: string | null
 }
 
 export interface CountryCandidate {
