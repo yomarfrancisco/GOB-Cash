@@ -2,7 +2,8 @@
 .fab-dollar {
   background: #ab9ff2 !important;
   color: #ffffff;
-  transition: background-color 240ms linear;
+  /* Match home-card-sides horizontal travel so lamp ↔ mark feels in sync. */
+  transition: background-color 620ms cubic-bezier(0.33, 0.1, 0.25, 1);
   will-change: auto;
   position: relative;
   overflow: hidden;

@@ -13,6 +13,8 @@
   flex-direction: row;
   align-items: flex-start;
   will-change: transform;
+  /* Slow enough to read the horizontal travel (swipe + FAB double-tap). */
+  transition: transform 620ms cubic-bezier(0.33, 0.1, 0.25, 1);
 }
 
 .home-card-sides-track.is-dragging {
@@ -20,7 +22,7 @@
 }
 
 .home-card-sides-track.is-settling {
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 620ms cubic-bezier(0.33, 0.1, 0.25, 1);
 }
 
 .home-card-sides-pane {
@@ -74,6 +76,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: none;
+  transition: opacity 620ms cubic-bezier(0.33, 0.1, 0.25, 1);
   pointer-events: none;
 }

@@ -19,6 +19,8 @@ const PEEK_PX = 14
 const SNAP_RATIO = 1 / 3
 /** Quick flick threshold (px / ms). */
 const FLICK_VX = 0.55
+/** Must cover CSS `.home-card-sides-track` settle duration. */
+const SETTLE_MS = 650
 
 type HomeCardSidesProps = {
   onTopCardChange?: (cardType: CardType) => void
@@ -82,7 +84,7 @@ const HomeCardSides = forwardRef<CardStackHandle, HomeCardSidesProps>(function H
       homeSide === 'fund' ? fundTopRef.current : sendTopRef.current
     )
     setSettling(true)
-    const t = window.setTimeout(() => setSettling(false), 340)
+    const t = window.setTimeout(() => setSettling(false), SETTLE_MS)
     return () => window.clearTimeout(t)
   }, [homeSide])
 
@@ -115,7 +117,7 @@ const HomeCardSides = forwardRef<CardStackHandle, HomeCardSidesProps>(function H
       setDragging(false)
       setSettling(true)
       setHomeSide(side)
-      window.setTimeout(() => setSettling(false), 340)
+      window.setTimeout(() => setSettling(false), SETTLE_MS)
     },
     [setHomeSide]
   )
